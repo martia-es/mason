@@ -19,6 +19,7 @@ from catalog.domain.entities.api_version import ApiVersion
 from catalog.domain.exceptions import InvalidDeprecation
 from catalog.domain.services import compat, linter
 from catalog.domain.services.hashing import contract_sha256
+from catalog.domain.services.lint_policy import LintPolicies
 from catalog.domain.services.semver import SemVer
 
 
@@ -69,9 +70,15 @@ def predecessor(existing: list[ApiVersion], new: SemVer) -> tuple[ApiVersion, Se
 class ImportOpenApi:
     """Validate -> lint -> create the API if needed -> add an immutable version, atomically."""
 
-    def __init__(self, uow_factory: UnitOfWorkFactory, validator: ContractValidator) -> None:
+    def __init__(
+        self,
+        uow_factory: UnitOfWorkFactory,
+        validator: ContractValidator,
+        policies: LintPolicies | None = None,
+    ) -> None:
         self._uow_factory = uow_factory
         self._validator = validator
+        self._policies = policies
 
     def execute(self, cmd: ImportOpenApiCommand) -> ImportResult:
         errors = self._validator.validate(cmd.contract)
@@ -85,6 +92,17 @@ class ImportOpenApi:
                 [f"info.version '{version_label}' must be semantic versioning (MAJOR.MINOR.PATCH)"]
             )
         findings = linter.lint(cmd.contract)
+        lint_score = linter.score(findings)
+        block_below: int | None = None
+        if self._policies is not None:
+            findings, lint_score, block_below = self._policies.evaluate(cmd.owner_team_id, findings)
+        if block_below is not None and lint_score < block_below:
+            raise InvalidContract(
+                [
+                    f"Lint score {lint_score} is below the organization policy threshold "
+                    f"of {block_below} for team '{cmd.owner_team_id}'"
+                ]
+            )
 
         with self._uow_factory() as uow:
             if uow.versions.get(cmd.slug, version_label):
@@ -117,7 +135,7 @@ class ImportOpenApi:
                 contract=cmd.contract,
                 contract_sha256=contract_sha256(cmd.contract),
                 lint_findings=findings,
-                lint_score=linter.score(findings),
+                lint_score=lint_score,
             )
             uow.versions.add(version)
             uow.commit()

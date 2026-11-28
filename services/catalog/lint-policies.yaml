@@ -1,0 +1,7 @@
+# Versioned governance rules. Organization keys are owner team slugs.
+# A team without an entry inherits `default`; rule settings inherit built-in linter defaults.
+version: 1
+default:
+  block_below: null
+  rules: {}
+organizations: {}

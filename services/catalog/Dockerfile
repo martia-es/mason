@@ -9,6 +9,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 COPY alembic.ini ./
 COPY migrations ./migrations
+COPY lint-policies.yaml ./lint-policies.yaml
 RUN uv sync --frozen --no-dev
 
 RUN useradd --no-create-home --uid 10001 mason
