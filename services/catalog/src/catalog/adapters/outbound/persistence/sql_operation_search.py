@@ -1,4 +1,4 @@
-from sqlalchemy import ColumnElement, Engine, any_, func, literal, or_, select
+from sqlalchemy import ColumnElement, Engine, any_, case, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -10,6 +10,27 @@ from catalog.application.ports.outbound.operation_search import (
     OperationQuery,
 )
 from catalog.domain.entities.api import Lifecycle
+from catalog.domain.services import relevance as rel
+
+
+def _ranking(text: str | None) -> list[ColumnElement[int]]:
+    if not text:
+        return []
+    exact = text.lower()
+    like = f"%{escape_like(text)}%"
+    op_id = func.coalesce(OperationRow.operation_id, "")
+    tags = func.array_to_string(OperationRow.tags, " ")
+    score = case(
+        (func.lower(OperationRow.path) == exact, rel.OP_EXACT_PATH),
+        (func.lower(op_id) == exact, rel.OP_EXACT_ID),
+        (OperationRow.path.ilike(like, escape="\\"), rel.OP_PATH),
+        (op_id.ilike(like, escape="\\"), rel.OP_ID),
+        (OperationRow.summary.ilike(like, escape="\\"), rel.OP_SUMMARY),
+        (tags.ilike(like, escape="\\"), rel.OP_TAGS),
+        (OperationRow.description.ilike(like, escape="\\"), rel.OP_DESCRIPTION),
+        else_=0,
+    )
+    return [score.desc()]
 
 
 class SqlOperationSearch:
@@ -62,7 +83,9 @@ class SqlOperationSearch:
                 select(func.count()).select_from(base.order_by(None).subquery())
             ).scalar_one()
             rows = s.execute(
-                base.order_by(ApiRow.slug, OperationRow.path, OperationRow.method)
+                base.order_by(
+                    *_ranking(query.text), ApiRow.slug, OperationRow.path, OperationRow.method
+                )
                 .limit(query.limit)
                 .offset(query.offset)
             ).all()
