@@ -13,11 +13,9 @@
 
 | Punto | Detalle |
 |---|---|
-| Secretos | Solo `env://MASON_SECRET_*`. Falta un resolvedor para Vault/gestor cloud detrás del mismo puerto `SecretResolver`. |
+| Secretos | `env://` y `vault://` (KV v2). Faltan gestores cloud (AWS/GCP/Azure) detrás del mismo puerto `SecretResolver`. |
 | Auditoría | Se registra tras la llamada: si el registro falla, la petición ya se envió. Sin retención ni rotación. |
-| Proxy: binarios | Las respuestas (normales y en streaming) se entregan como texto UTF-8: un binario se vería con caracteres de sustitución. Sin WebSocket. |
 | Proxy: ficheros grandes | Los ficheros multipart viajan en base64 dentro del JSON y quedan limitados por `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB por defecto). Para ficheros grandes haría falta aceptar `multipart/form-data` directamente en Mason y reenviarlo sin pasar por base64. |
-| Proxy: SSE reenviado | El streaming llega envuelto en eventos propios de Mason (`start`/`chunk`/`end`); no se reenvían los eventos SSE del upstream como tales (el consumidor debe interpretar el texto). |
 | Entornos | Sin gestión de variantes por entorno (p. ej. credenciales distintas por operación). Solo se ejecutan los esquemas de seguridad declarados en el contrato. |
 | Búsqueda de operaciones | Solo indexa la última versión **publicada** de cada API (no `deprecated`: una API cuya última publicada pasa a deprecada deja de aparecer). Sin auth, no distingue visibilidad. |
 | Visibilidad | Sin auth, búsqueda y docs muestran también las APIs/versiones en `draft`. Con auth, filtrar por estado y equipo. |
@@ -27,6 +25,8 @@
 | Pruebas en Postgres/Redis | Requieren `TEST_DATABASE_URL` y `TEST_REDIS_URL`; sin ellas se saltan 78 tests (el CI no permite saltos). |
 
 ## Resueltos
+
+- **Vault, binarios y SSE nativo** (28 nov 2026): `vault://<mount>/<ruta>#<campo>` (KV v2, solo bajo `MASON_VAULT_PREFIX`, caché corta, https salvo loopback, el token no sale en errores; probado contra Vault real). `/try` devuelve `body_encoding: base64` para binarios, enmascarando los bytes antes de codificar. `/try/stream?format=raw` reenvía el cuerpo del upstream tal cual, como `text/plain` o `text/event-stream` con `nosniff` y CSP `sandbox`. WebSocket sigue sin soporte.
 
 - **Búsqueda con ranking y linter con `$ref`** (28 nov 2026): resultados por relevancia (slug exacto > prefijo > contiene > nombre > etiquetas > descripción; en operaciones, ruta/operationId exactos primero), idéntico en memoria y Postgres, con índices trigram (migración 0008). El linter resuelve `$ref` locales. Se mantiene la semántica de subcadena (no `tsvector`) para no perder búsquedas parciales como `/orders/{id}`.
 

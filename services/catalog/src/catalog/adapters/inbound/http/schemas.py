@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -277,6 +277,7 @@ class TryResponse(BaseModel):
     status: int
     headers: dict[str, str]
     body: str
+    body_encoding: Literal["text", "base64"] = "text"  # base64 for binary responses
     truncated: bool
     duration_ms: int
     request: TryRequestEcho

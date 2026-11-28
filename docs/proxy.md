@@ -76,3 +76,18 @@ event: error   data: {"message": "upstream timed out"}   (en lugar de `end`, si 
 - **Streaming y secretos:** un secreto puede llegar partido entre dos fragmentos de red, o quedar cortado por un tope. Se retiene el texto que podría ser el inicio de un secreto hasta poder decidir, y si el stream termina con medio secreto (≥ 4 caracteres) se enmascara en lugar de devolverlo. Vale también para `/try` cuando la respuesta se trunca. Dos secretos que se solapan en el texto se enmascaran como un único bloque.
 - **Streaming y recursos:** tope de bytes y de tiempo total por respuesta; los caracteres multibyte nunca se parten; **si el consumidor se desconecta, Mason cierra la conexión con el upstream al instante** y audita `aborted` (una sola vez). Esto se verificó con un servidor real: la limpieza automática de Starlette dependía del recolector de basura y dejaba la conexión abierta, por eso `/try/stream` usa su propia respuesta ASGI (`adapters/inbound/http/sse.py`).
 - **Multipart:** nombres, nombres de fichero y tipos de contenido con saltos de línea o caracteres de control se rechazan (no se puede inyectar una cabecera dentro de una parte); las comillas se codifican como `%22`; el *boundary* se regenera si apareciera en los datos.
+
+
+## Binarios, SSE nativo y secretos en Vault
+
+- **Binarios (`/try`)**: si el `Content-Type` de la respuesta no es textual (`text/*`, JSON, XML, JS, YAML, CSV,
+  `+json`/`+xml`, event-stream), el cuerpo va en `body` como base64 y `body_encoding` es `"base64"`.
+  El enmascarado de secretos se hace sobre los bytes **antes** de codificar. `/try/stream` sigue siendo solo texto.
+- **SSE nativo (`/try/stream?format=raw`)**: reenvía el cuerpo del upstream sin envolverlo en eventos de Mason (ya
+  enmascarado). Se sirve siempre como `text/event-stream` (si el upstream lo es) o `text/plain`, nunca como HTML,
+  con `X-Content-Type-Options: nosniff` y CSP `default-src 'none'; sandbox`: el contenido es del upstream y sale
+  desde el origen de Mason. Si el stream se corta por límite, se añade un comentario SSE (`: mason stopped the stream
+  (max_bytes)`); si falla a mitad, un evento `mason-error`. El estado HTTP es el del upstream.
+- **Vault**: `MASON_VAULT_ADDR`, `MASON_VAULT_TOKEN` (o `MASON_VAULT_TOKEN_FILE`) y `MASON_VAULT_PREFIX`
+  (p. ej. `secret/mason`). Las referencias son `vault://secret/mason/pagos#api_key`. Solo se pueden referenciar
+  rutas bajo el prefijo (el token de Mason puede leer más de lo que Mason necesita). Las respuestas se cachean 60 s.

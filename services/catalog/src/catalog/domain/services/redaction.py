@@ -13,6 +13,17 @@ MIN_PARTIAL = (
 class Redactor:
     def __init__(self, values: list[str]) -> None:
         self._values = sorted({v for v in values if v}, key=len, reverse=True)  # longest first
+        self._bytes_twin: Redactor | None = None
+
+    def mask_bytes(self, data: bytes, trailing_partial: bool = False) -> bytes:
+        """Same masking over raw bytes (binary bodies): secrets are matched by their UTF-8 bytes.
+
+        latin-1 maps bytes 1:1 to characters, so the text algorithm can be reused unchanged on a
+        twin whose secrets are spelled in latin-1; the mask itself is plain ASCII.
+        """
+        if self._bytes_twin is None:
+            self._bytes_twin = Redactor([v.encode("utf-8").decode("latin-1") for v in self._values])
+        return self._bytes_twin.mask(data.decode("latin-1"), trailing_partial).encode("latin-1")
 
     def spans(self, text: str) -> list[tuple[int, int]]:
         """Disjoint [begin, end) ranges covering every occurrence; overlapping ones are merged."""
