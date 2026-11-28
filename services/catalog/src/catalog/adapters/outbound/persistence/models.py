@@ -21,6 +21,7 @@ class ApiRow(Base):
     owner_team_id: Mapped[str] = mapped_column(String(100))
     lifecycle: Mapped[str] = mapped_column(String(20))
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+    repo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ApiVersionRow(Base):
@@ -115,3 +116,15 @@ class TeamMemberRow(Base):
     )
     subject: Mapped[str] = mapped_column(ForeignKey("app_user.subject"), primary_key=True)
     role: Mapped[str] = mapped_column(String(20))
+
+
+class ApiDependencyRow(Base):
+    __tablename__ = "api_dependency"
+
+    api_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("api.id", ondelete="CASCADE"), primary_key=True
+    )
+    depends_on_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("api.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    note: Mapped[str] = mapped_column(Text, default="")

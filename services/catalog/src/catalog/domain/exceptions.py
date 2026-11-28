@@ -12,3 +12,11 @@ class OwnerRequired(DomainError):
 
 class InvalidEnvironment(DomainError):
     pass
+
+
+class InvalidApi(DomainError):
+    pass
+
+
+class InvalidDependency(DomainError):
+    pass

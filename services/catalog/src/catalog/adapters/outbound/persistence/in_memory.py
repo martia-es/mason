@@ -17,6 +17,7 @@ from catalog.application.ports.outbound.operation_search import (
 from catalog.domain.entities.api import Api, Lifecycle
 from catalog.domain.entities.api_version import ApiVersion
 from catalog.domain.entities.audit_event import AuditEvent
+from catalog.domain.entities.dependency import Dependency
 from catalog.domain.entities.environment import Environment
 from catalog.domain.entities.principal import Principal
 from catalog.domain.entities.team import Member, Team, TeamRole
@@ -245,3 +246,22 @@ class InMemoryTeamRepository:
 
     def touch_user(self, principal: Principal) -> None:
         self._users[principal.subject] = principal
+
+
+class InMemoryDependencyRepository:
+    def __init__(self) -> None:
+        self._items: dict[tuple[str, str], Dependency] = {}
+
+    def put(self, dep: Dependency) -> None:
+        self._items[(dep.api_slug, dep.depends_on_slug)] = dep
+
+    def delete(self, api_slug: str, depends_on_slug: str) -> bool:
+        return self._items.pop((api_slug, depends_on_slug), None) is not None
+
+    def dependencies_of(self, api_slug: str) -> list[Dependency]:
+        return [d for (a, _), d in sorted(self._items.items()) if a == api_slug]
+
+    def dependents_of(self, api_slug: str) -> list[Dependency]:
+        return sorted(
+            (d for (_, b), d in self._items.items() if b == api_slug), key=lambda d: d.api_slug
+        )

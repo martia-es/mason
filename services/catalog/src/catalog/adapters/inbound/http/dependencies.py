@@ -8,12 +8,18 @@ from catalog.application.ports.outbound.token_verifier import InvalidToken, Toke
 from catalog.application.use_cases.access import AccessPolicy
 from catalog.application.use_cases.apis import GetApi, RegisterApi, SearchApis, TransitionApi
 from catalog.application.use_cases.audit import ListAuditEvents
+from catalog.application.use_cases.dependencies import (
+    DeleteDependency,
+    ListDependencies,
+    PutDependency,
+)
 from catalog.application.use_cases.docs import GetApiDocs
 from catalog.application.use_cases.environments import (
     DeleteEnvironment,
     ListEnvironments,
     PutEnvironment,
 )
+from catalog.application.use_cases.metadata import UpdateApi
 from catalog.application.use_cases.operations import SearchOperations
 from catalog.application.use_cases.proxy import TryOperation
 from catalog.application.use_cases.teams import (
@@ -61,6 +67,10 @@ class UseCases(Protocol):
     set_member: SetMember
     remove_member: RemoveMember
     record_sign_in: RecordSignIn
+    update_api: UpdateApi
+    put_dependency: PutDependency
+    delete_dependency: DeleteDependency
+    list_dependencies: ListDependencies
 
 
 def use_cases(request: Request) -> UseCases:

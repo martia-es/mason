@@ -98,6 +98,11 @@ def render(result: DocsResult) -> str:
             f"responsable: <strong>{_e(api.owner_team_id)}</strong></p>"
         ),
     ]
+    if api.repo_url:  # validated as http(s) without credentials when stored
+        h.append(
+            f"<p class='meta'>Repositorio: <a href='{_e(api.repo_url)}' "
+            f"rel='noopener noreferrer'>{_e(api.repo_url)}</a></p>"
+        )
     if deprecated:
         h.append(
             "<p class='banner'>Esta API (o esta versión) está <strong>deprecada</strong>. Planifica tu migración.</p>"

@@ -36,6 +36,7 @@ def _json(r: DocsResult) -> DocsResponse:
         {
             "api_slug": r.api.slug,
             "owner_team_id": r.api.owner_team_id,
+            "repo_url": r.api.repo_url,
             "api_lifecycle": r.api.lifecycle,
             "version_lifecycle": r.version.lifecycle,
             "deprecated": Lifecycle.DEPRECATED in (r.api.lifecycle, r.version.lifecycle),
