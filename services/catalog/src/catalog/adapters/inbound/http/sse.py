@@ -8,7 +8,7 @@ watched explicitly and the session is closed in a `finally` that always runs.
 
 import json
 from collections.abc import Iterator, Mapping
-from typing import Any
+from typing import Any, Literal
 
 import anyio
 from starlette.responses import Response
@@ -17,6 +17,7 @@ from starlette.types import Receive, Scope, Send
 from catalog.application.use_cases.proxy_stream import (
     StreamChunk,
     StreamEnd,
+    StreamError,
     StreamEvent,
     StreamSession,
 )
@@ -61,17 +62,60 @@ def frames(session: StreamSession) -> Iterator[bytes]:
         yield _event_frame(event)
 
 
+def upstream_media_type(session: StreamSession) -> str:
+    for k, v in session.headers.items():
+        if k.lower() == "content-type":
+            return v.split(";", 1)[0].strip().lower()
+    return ""
+
+
+def raw_frames(session: StreamSession, event_stream: bool) -> Iterator[bytes]:
+    """The upstream body as it arrived (already masked). Mason's own signals travel as SSE
+    comments / a `mason-error` event, which standard SSE clients ignore or can listen for."""
+    for event in session.events():
+        if isinstance(event, StreamChunk):
+            yield event.text.encode("utf-8")
+        elif isinstance(event, StreamEnd) and event.truncated and event_stream:
+            yield f"\n: mason stopped the stream ({event.reason})\n\n".encode()
+        elif isinstance(event, StreamError) and event_stream:
+            yield frame("mason-error", {"message": event.message})
+
+
+# Upstream content is not ours: whatever it declares, it is served as inert text.
+RAW_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
 class SessionSseResponse(Response):
     media_type = "text/event-stream"
 
-    def __init__(self, session: StreamSession, headers: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        session: StreamSession,
+        headers: Mapping[str, str] | None = None,
+        mode: Literal["mason", "raw"] = "mason",
+    ) -> None:
         self._session = session
+        self._mode = mode
         self.status_code = 200
         self.background = None
-        self.init_headers(headers)  # no `body`, so no Content-Length is added
+        extra = dict(headers or {})
+        if mode == "raw":
+            self._event_stream = upstream_media_type(session) == "text/event-stream"
+            self.media_type = "text/event-stream" if self._event_stream else "text/plain"
+            self.charset = "utf-8"
+            self.status_code = session.status if 200 <= session.status <= 599 else 502
+            extra.update(RAW_HEADERS)
+        self.init_headers(extra)  # no `body`, so no Content-Length is added
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        iterator = frames(self._session)
+        iterator = (
+            raw_frames(self._session, self._event_stream)
+            if self._mode == "raw"
+            else frames(self._session)
+        )
         done = object()
 
         def next_frame() -> bytes | object:
@@ -86,7 +130,11 @@ class SessionSseResponse(Response):
             tg.start_soon(watch_disconnect, tg.cancel_scope)
             try:
                 await send(
-                    {"type": "http.response.start", "status": 200, "headers": self.raw_headers}
+                    {
+                        "type": "http.response.start",
+                        "status": self.status_code,
+                        "headers": self.raw_headers,
+                    }
                 )
                 while True:
                     # abandon_on_cancel: do not wait for a read that may block until the upstream speaks

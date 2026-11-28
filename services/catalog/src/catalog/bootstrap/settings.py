@@ -116,3 +116,37 @@ def load_http_settings(env: Mapping[str, str] | None = None) -> HttpSettings:
         max_body_bytes=_int(env, "MASON_MAX_BODY_BYTES", 5_242_880),
         trusted_proxy_hops=hops,
     )
+
+
+@dataclass(frozen=True)
+class VaultSettings:
+    addr: str
+    token: str
+    prefix: str
+    allow_insecure: bool = False
+
+
+def load_vault_settings(env: Mapping[str, str] | None = None) -> VaultSettings | None:
+    """None when Vault is not configured. Partial configuration is an error, not a silent skip."""
+    env = env if env is not None else os.environ
+    addr = env.get("MASON_VAULT_ADDR", "").strip()
+    token = env.get("MASON_VAULT_TOKEN", "").strip()
+    if not token and env.get("MASON_VAULT_TOKEN_FILE", "").strip():
+        with open(env["MASON_VAULT_TOKEN_FILE"].strip(), encoding="utf-8") as f:
+            token = f.read().strip()
+    prefix = env.get("MASON_VAULT_PREFIX", "").strip()
+    if not (addr or token or prefix):
+        return None
+    missing = [
+        n
+        for n, v in (
+            ("MASON_VAULT_ADDR", addr),
+            ("MASON_VAULT_TOKEN", token),
+            ("MASON_VAULT_PREFIX", prefix),
+        )
+        if not v
+    ]
+    if missing:
+        raise ValueError("Vault is partially configured; also set " + ", ".join(missing))
+    insecure = env.get("MASON_INSECURE_DEV", "").strip().lower() in ("1", "true", "yes")
+    return VaultSettings(addr, token, prefix, insecure)

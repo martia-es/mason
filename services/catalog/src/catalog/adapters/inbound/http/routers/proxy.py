@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -102,6 +102,7 @@ def try_operation(
         status=r.status,
         headers=r.headers,
         body=r.body,
+        body_encoding=r.body_encoding,
         truncated=r.truncated,
         duration_ms=r.duration_ms,
         request=TryRequestEcho(
@@ -112,7 +113,15 @@ def try_operation(
 
 @router.post("/apis/{slug}/versions/{version}/try/stream", response_class=SessionSseResponse)
 def try_operation_stream(
-    slug: str, version: str, body: TryRequest, request: Request, who: Who
+    slug: str,
+    version: str,
+    body: TryRequest,
+    request: Request,
+    who: Who,
+    format: Annotated[
+        Literal["mason", "raw"],
+        Query(description="`raw` reenvía el cuerpo del upstream tal cual (SSE nativo)"),
+    ] = "mason",
 ) -> SessionSseResponse:
     """Like `/try`, but relays the response as it arrives (SSE, chunked, LLM token streams...).
 
@@ -124,7 +133,9 @@ def try_operation_stream(
         _c(request).access.ensure_version_visible(who, slug, version)
         session = _c(request).try_operation.open_stream(_command(slug, version, body, request, who))
     return SessionSseResponse(
-        session, headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+        session,
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        mode=format,
     )
 
 
