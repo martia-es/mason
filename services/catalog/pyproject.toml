@@ -1,0 +1,62 @@
+[project]
+name = "mason-catalog"
+version = "0.1.0"
+description = "Mason catalog service"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.8",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.13",
+    "openapi-spec-validator>=0.7",
+    "pyyaml>=6",
+    "httpx>=0.27",
+    "redis>=5",
+    "pyjwt[crypto]>=2.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "import-linter>=2.0",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/catalog"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
+
+[tool.importlinter]
+root_package = "catalog"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Hexagonal layers (dependencies point inward)"
+type = "layers"
+layers = ["catalog.bootstrap", "catalog.adapters", "catalog.application", "catalog.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Domain and application are framework-free"
+type = "forbidden"
+source_modules = ["catalog.domain", "catalog.application"]
+forbidden_modules = ["fastapi", "pydantic", "starlette", "sqlalchemy"]

@@ -1,0 +1,13 @@
+from typing import Protocol
+
+from catalog.domain.entities.environment import Environment
+
+
+class EnvironmentRepository(Protocol):
+    def put(self, env: Environment) -> None:
+        """Insert or replace (api_slug, name). The API must exist."""
+        ...
+
+    def get(self, api_slug: str, name: str) -> Environment | None: ...
+    def list(self, api_slug: str) -> list[Environment]: ...
+    def delete(self, api_slug: str, name: str) -> bool: ...

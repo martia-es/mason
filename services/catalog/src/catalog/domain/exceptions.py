@@ -1,0 +1,14 @@
+class DomainError(Exception):
+    """Base class for domain errors."""
+
+
+class InvalidLifecycleTransition(DomainError):
+    pass
+
+
+class OwnerRequired(DomainError):
+    pass
+
+
+class InvalidEnvironment(DomainError):
+    pass

@@ -1,0 +1,247 @@
+from collections.abc import Sequence
+from types import TracebackType
+from typing import Self
+
+from catalog.application.errors import (
+    ApiAlreadyExists,
+    TeamAlreadyExists,
+    UserUnknown,
+    VersionAlreadyExists,
+)
+from catalog.application.ports.outbound.api_repository import ApiPage, ApiQuery
+from catalog.application.ports.outbound.operation_search import (
+    OperationHit,
+    OperationPage,
+    OperationQuery,
+)
+from catalog.domain.entities.api import Api, Lifecycle
+from catalog.domain.entities.api_version import ApiVersion
+from catalog.domain.entities.audit_event import AuditEvent
+from catalog.domain.entities.environment import Environment
+from catalog.domain.entities.principal import Principal
+from catalog.domain.entities.team import Member, Team, TeamRole
+from catalog.domain.services.operations import extract_operations
+
+
+def _haystack(api: Api) -> str:
+    return " ".join([api.slug, api.name, api.description, *api.tags]).lower()
+
+
+class InMemoryApiRepository:
+    def __init__(self) -> None:
+        self._apis: dict[str, Api] = {}
+
+    def add(self, api: Api) -> None:
+        if api.slug in self._apis:
+            raise ApiAlreadyExists(api.slug)
+        self._apis[api.slug] = api
+
+    def save(self, api: Api) -> None:
+        self._apis[api.slug] = api
+
+    def get_by_slug(self, slug: str) -> Api | None:
+        return self._apis.get(slug)
+
+    def search(self, query: ApiQuery) -> ApiPage:
+        needle = query.text.lower() if query.text else None
+        matches = [
+            a
+            for a in sorted(self._apis.values(), key=lambda a: a.slug)
+            if (needle is None or needle in _haystack(a))
+            and (query.tag is None or query.tag in a.tags)
+            and (query.lifecycle is None or a.lifecycle is query.lifecycle)
+            and (query.owner_team_id is None or a.owner_team_id == query.owner_team_id)
+            and query.visibility.can_see(a.owner_team_id, a.lifecycle)
+        ]
+        return ApiPage(matches[query.offset : query.offset + query.limit], len(matches))
+
+    def snapshot(self) -> dict[str, Api]:
+        return dict(self._apis)
+
+    def restore(self, snapshot: dict[str, Api]) -> None:
+        self._apis = snapshot
+
+
+class InMemoryApiVersionRepository:
+    def __init__(self) -> None:
+        self._items: dict[tuple[str, str], ApiVersion] = {}
+
+    def add(self, version: ApiVersion) -> None:
+        key = (version.api_slug, version.version)
+        if key in self._items:
+            raise VersionAlreadyExists(f"{key[0]}@{key[1]}")
+        self._items[key] = version
+
+    def save_lifecycle(self, version: ApiVersion) -> None:
+        self._items[(version.api_slug, version.version)] = version
+
+    def get(self, api_slug: str, version: str) -> ApiVersion | None:
+        return self._items.get((api_slug, version))
+
+    def list(self, api_slug: str) -> list[ApiVersion]:
+        found = [v for (slug, _), v in self._items.items() if slug == api_slug]
+        return sorted(found, key=lambda v: (v.created_at, v.version))
+
+    def all_versions(self) -> Sequence[ApiVersion]:
+        return tuple(self._items.values())
+
+    def snapshot(self) -> dict[tuple[str, str], ApiVersion]:
+        return dict(self._items)
+
+    def restore(self, snapshot: dict[tuple[str, str], ApiVersion]) -> None:
+        self._items = snapshot
+
+
+class InMemoryUnitOfWork:
+    """Snapshot/restore semantics; meant for tests and local runs without a database."""
+
+    def __init__(self, apis: InMemoryApiRepository, versions: InMemoryApiVersionRepository) -> None:
+        self.apis = apis
+        self.versions = versions
+        self._committed = False
+        self._snapshots: tuple[dict[str, Api], dict[tuple[str, str], ApiVersion]] | None = None
+
+    def __enter__(self) -> Self:
+        self._committed = False
+        self._snapshots = (self.apis.snapshot(), self.versions.snapshot())
+        return self
+
+    def commit(self) -> None:
+        self._committed = True
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        if not self._committed and self._snapshots is not None:
+            self.apis.restore(self._snapshots[0])
+            self.versions.restore(self._snapshots[1])
+
+
+class InMemoryOperationSearch:
+    def __init__(self, apis: InMemoryApiRepository, versions: InMemoryApiVersionRepository) -> None:
+        self._apis = apis
+        self._versions = versions
+
+    def search(self, query: OperationQuery) -> OperationPage:
+        latest: dict[str, ApiVersion] = {}
+        for v in self._versions.all_versions():
+            if v.lifecycle is not Lifecycle.PUBLISHED:
+                continue
+            current = latest.get(v.api_slug)
+            if current is None or (v.created_at, v.version) > (current.created_at, current.version):
+                latest[v.api_slug] = v
+
+        needle = query.text.lower() if query.text else None
+        hits: list[OperationHit] = []
+        for slug, v in latest.items():
+            if query.api_slug and slug != query.api_slug:
+                continue
+            api = self._apis.get_by_slug(slug)
+            if api is not None and not query.visibility.can_see(api.owner_team_id, api.lifecycle):
+                continue
+            for op in extract_operations(v.contract):
+                haystack = " ".join(
+                    [op.path, op.operation_id or "", op.summary, op.description, *op.tags]
+                ).lower()
+                if (
+                    (needle is None or needle in haystack)
+                    and (query.method is None or op.method == query.method.upper())
+                    and (query.tag is None or query.tag in op.tags)
+                ):
+                    hits.append(
+                        OperationHit(
+                            slug,
+                            api.name if api else slug,
+                            v.version,
+                            op.method,
+                            op.path,
+                            op.operation_id,
+                            op.summary,
+                            op.tags,
+                            op.deprecated,
+                        )
+                    )
+        hits.sort(key=lambda h: (h.api_slug, h.path, h.method))
+        return OperationPage(hits[query.offset : query.offset + query.limit], len(hits))
+
+
+class InMemoryEnvironmentRepository:
+    def __init__(self) -> None:
+        self._items: dict[tuple[str, str], Environment] = {}
+
+    def put(self, env: Environment) -> None:
+        self._items[(env.api_slug, env.name)] = env
+
+    def get(self, api_slug: str, name: str) -> Environment | None:
+        return self._items.get((api_slug, name))
+
+    def list(self, api_slug: str) -> list[Environment]:
+        return sorted(
+            (e for (slug, _), e in self._items.items() if slug == api_slug), key=lambda e: e.name
+        )
+
+    def delete(self, api_slug: str, name: str) -> bool:
+        return self._items.pop((api_slug, name), None) is not None
+
+
+class InMemoryAuditLog:
+    def __init__(self) -> None:
+        self._events: list[AuditEvent] = []
+
+    def record(self, event: AuditEvent) -> None:
+        self._events.append(event)
+
+    def recent(self, limit: int = 50, api_slug: str | None = None) -> list[AuditEvent]:
+        events = [e for e in self._events if api_slug is None or e.api_slug == api_slug]
+        return list(reversed(events))[:limit]
+
+
+class InMemoryTeamRepository:
+    def __init__(self) -> None:
+        self._teams: dict[str, Team] = {}
+        self._members: dict[tuple[str, str], TeamRole] = {}
+        self._users: dict[str, Principal] = {}
+
+    def add(self, team: Team, first_owner: Principal) -> None:
+        if team.slug in self._teams:
+            raise TeamAlreadyExists(team.slug)
+        self._users[first_owner.subject] = first_owner
+        self._teams[team.slug] = team
+        self._members[(team.slug, first_owner.subject)] = TeamRole.OWNER
+
+    def get(self, slug: str) -> Team | None:
+        return self._teams.get(slug)
+
+    def list_all(self) -> list[Team]:
+        return sorted(self._teams.values(), key=lambda t: t.slug)
+
+    def role_of(self, slug: str, subject: str) -> TeamRole | None:
+        return self._members.get((slug, subject))
+
+    def teams_of(self, subject: str) -> frozenset[str]:
+        return frozenset(t for (t, sub) in self._members if sub == subject)
+
+    def members(self, slug: str) -> list[Member]:
+        out = []
+        for (team, subject), role in sorted(self._members.items()):
+            if team == slug:
+                user = self._users[subject]
+                out.append(Member(slug, subject, role, user.email, user.name))
+        return out
+
+    def set_member(self, slug: str, subject: str, role: TeamRole) -> None:
+        if subject not in self._users:
+            raise UserUnknown(subject)
+        self._members[(slug, subject)] = role
+
+    def remove_member(self, slug: str, subject: str) -> bool:
+        return self._members.pop((slug, subject), None) is not None
+
+    def owner_count(self, slug: str) -> int:
+        return sum(1 for (t, _), r in self._members.items() if t == slug and r is TeamRole.OWNER)
+
+    def touch_user(self, principal: Principal) -> None:
+        self._users[principal.subject] = principal

@@ -1,0 +1,242 @@
+import os
+from dataclasses import dataclass
+
+import redis
+from sqlalchemy import Engine, create_engine
+
+from catalog.adapters.outbound.auth.oidc import OidcJwtVerifier, jwks_key_resolver
+from catalog.adapters.outbound.http.forwarder import HttpxForwarder
+from catalog.adapters.outbound.persistence.in_memory import (
+    InMemoryApiRepository,
+    InMemoryApiVersionRepository,
+    InMemoryAuditLog,
+    InMemoryEnvironmentRepository,
+    InMemoryOperationSearch,
+    InMemoryTeamRepository,
+    InMemoryUnitOfWork,
+)
+from catalog.adapters.outbound.persistence.sql_audit_log import SqlAuditLog
+from catalog.adapters.outbound.persistence.sql_environment_repository import (
+    SqlEnvironmentRepository,
+)
+from catalog.adapters.outbound.persistence.sql_operation_search import SqlOperationSearch
+from catalog.adapters.outbound.persistence.sql_repository import SqlApiRepository
+from catalog.adapters.outbound.persistence.sql_team_repository import SqlTeamRepository
+from catalog.adapters.outbound.persistence.sql_unit_of_work import SqlUnitOfWork
+from catalog.adapters.outbound.persistence.sql_version_repository import SqlApiVersionRepository
+from catalog.adapters.outbound.rate_limit.redis_limiter import RedisRateLimiter
+from catalog.adapters.outbound.rate_limit.sliding_window import SlidingWindowRateLimiter
+from catalog.adapters.outbound.secrets.env import EnvSecretResolver
+from catalog.adapters.outbound.validation.openapi31 import OpenApi31Validator
+from catalog.application.ports.outbound.api_repository import ApiRepository
+from catalog.application.ports.outbound.api_version_repository import ApiVersionRepository
+from catalog.application.ports.outbound.audit_log import AuditLog
+from catalog.application.ports.outbound.environment_repository import EnvironmentRepository
+from catalog.application.ports.outbound.http_forwarder import HttpForwarder
+from catalog.application.ports.outbound.operation_search import OperationSearch
+from catalog.application.ports.outbound.rate_limiter import RateLimiter
+from catalog.application.ports.outbound.secret_resolver import SecretResolver
+from catalog.application.ports.outbound.team_repository import TeamRepository
+from catalog.application.ports.outbound.token_verifier import TokenVerifier
+from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
+from catalog.application.use_cases.access import AccessPolicy
+from catalog.application.use_cases.apis import GetApi, RegisterApi, SearchApis, TransitionApi
+from catalog.application.use_cases.audit import ListAuditEvents
+from catalog.application.use_cases.docs import GetApiDocs
+from catalog.application.use_cases.environments import (
+    DeleteEnvironment,
+    ListEnvironments,
+    PutEnvironment,
+)
+from catalog.application.use_cases.operations import SearchOperations
+from catalog.application.use_cases.proxy import ProxyPolicy, TryOperation
+from catalog.application.use_cases.teams import (
+    CreateTeam,
+    GetTeam,
+    ListMembers,
+    ListTeams,
+    RecordSignIn,
+    RemoveMember,
+    SetMember,
+)
+from catalog.application.use_cases.versions import (
+    CompareVersions,
+    GetVersion,
+    ImportOpenApi,
+    ListVersions,
+    TransitionVersion,
+)
+from catalog.bootstrap.migrations import upgrade_to_head
+from catalog.bootstrap.settings import (
+    check_proxy_needs_auth,
+    load_auth_settings,
+    load_proxy_settings,
+)
+
+
+@dataclass
+class ProxyWiring:
+    policy: ProxyPolicy
+    secrets: SecretResolver
+    forwarder: HttpForwarder
+    limiter: RateLimiter
+
+
+def default_proxy_wiring() -> ProxyWiring:
+    settings = load_proxy_settings()
+    limiter: RateLimiter
+    if settings.redis_url:  # shared across replicas
+        limiter = RedisRateLimiter(
+            redis.Redis.from_url(settings.redis_url, socket_timeout=2, socket_connect_timeout=2)
+        )
+    else:  # per process: fine for a single instance / local development
+        limiter = SlidingWindowRateLimiter()
+    return ProxyWiring(
+        policy=settings.policy,
+        secrets=EnvSecretResolver(),
+        forwarder=HttpxForwarder(settings.allowed_networks),
+        limiter=limiter,
+    )
+
+
+@dataclass
+class AuthWiring:
+    enabled: bool
+    verifier: TokenVerifier | None = None
+
+
+def default_auth_wiring() -> AuthWiring:
+    settings = load_auth_settings()
+    if not settings.enabled:
+        return AuthWiring(enabled=False)
+    return AuthWiring(
+        enabled=True,
+        verifier=OidcJwtVerifier(
+            settings.issuer,
+            settings.audience,
+            jwks_key_resolver(settings.jwks_url),
+            settings.admin_role,
+            settings.roles_claim,
+        ),
+    )
+
+
+@dataclass
+class Container:
+    register_api: RegisterApi
+    get_api: GetApi
+    search_apis: SearchApis
+    transition_api: TransitionApi
+    import_openapi: ImportOpenApi
+    list_versions: ListVersions
+    get_version: GetVersion
+    transition_version: TransitionVersion
+    compare_versions: CompareVersions
+    get_api_docs: GetApiDocs
+    search_operations: SearchOperations
+    put_environment: PutEnvironment
+    list_environments: ListEnvironments
+    delete_environment: DeleteEnvironment
+    try_operation: TryOperation
+    list_audit_events: ListAuditEvents
+    access: AccessPolicy
+    token_verifier: TokenVerifier | None
+    create_team: CreateTeam
+    get_team: GetTeam
+    list_teams: ListTeams
+    list_members: ListMembers
+    set_member: SetMember
+    remove_member: RemoveMember
+    record_sign_in: RecordSignIn
+
+
+def _assemble(
+    apis: ApiRepository,
+    versions: ApiVersionRepository,
+    uow_factory: UnitOfWorkFactory,
+    operations: OperationSearch,
+    envs: EnvironmentRepository,
+    audit: AuditLog,
+    proxy: ProxyWiring,
+    teams: TeamRepository,
+    auth: AuthWiring,
+) -> Container:
+    access = AccessPolicy(auth.enabled, teams, apis, versions)
+    return Container(
+        register_api=RegisterApi(apis),
+        get_api=GetApi(apis),
+        search_apis=SearchApis(apis),
+        transition_api=TransitionApi(apis),
+        import_openapi=ImportOpenApi(uow_factory, OpenApi31Validator()),
+        list_versions=ListVersions(apis, versions),
+        get_version=GetVersion(versions),
+        transition_version=TransitionVersion(versions),
+        compare_versions=CompareVersions(versions),
+        get_api_docs=GetApiDocs(apis, versions),
+        search_operations=SearchOperations(operations),
+        put_environment=PutEnvironment(apis, envs, proxy.secrets),
+        list_environments=ListEnvironments(apis, envs),
+        delete_environment=DeleteEnvironment(envs),
+        try_operation=TryOperation(
+            apis, versions, envs, proxy.secrets, proxy.forwarder, proxy.limiter, audit, proxy.policy
+        ),
+        list_audit_events=ListAuditEvents(audit),
+        access=access,
+        token_verifier=auth.verifier,
+        create_team=CreateTeam(teams),
+        get_team=GetTeam(teams),
+        list_teams=ListTeams(teams),
+        list_members=ListMembers(teams),
+        set_member=SetMember(teams, access),
+        remove_member=RemoveMember(teams, access),
+        record_sign_in=RecordSignIn(teams),
+    )
+
+
+def build_sql_container(
+    engine: Engine, proxy: ProxyWiring | None = None, auth: AuthWiring | None = None
+) -> Container:
+    return _assemble(
+        SqlApiRepository(engine),
+        SqlApiVersionRepository(engine),
+        lambda: SqlUnitOfWork(engine),
+        SqlOperationSearch(engine),
+        SqlEnvironmentRepository(engine),
+        SqlAuditLog(engine),
+        proxy or default_proxy_wiring(),
+        SqlTeamRepository(engine),
+        auth or AuthWiring(enabled=False),
+    )
+
+
+def build_memory_container(
+    proxy: ProxyWiring | None = None, auth: AuthWiring | None = None
+) -> Container:
+    apis, versions = InMemoryApiRepository(), InMemoryApiVersionRepository()
+    return _assemble(
+        apis,
+        versions,
+        lambda: InMemoryUnitOfWork(apis, versions),
+        InMemoryOperationSearch(apis, versions),
+        InMemoryEnvironmentRepository(),
+        InMemoryAuditLog(),
+        proxy or default_proxy_wiring(),
+        InMemoryTeamRepository(),
+        auth or AuthWiring(enabled=False),
+    )
+
+
+def build_container() -> Container:
+    """Production entry point: configuration from the environment, validated at startup.
+
+    PostgreSQL if DATABASE_URL is set, in-memory otherwise.
+    """
+    proxy = default_proxy_wiring()
+    auth = default_auth_wiring()
+    check_proxy_needs_auth(load_proxy_settings(), load_auth_settings())
+    url = os.environ.get("DATABASE_URL")
+    if url and os.environ.get("MASON_AUTO_MIGRATE", "").strip().lower() in ("1", "true", "yes"):
+        upgrade_to_head()
+    if url:
+        return build_sql_container(create_engine(url), proxy, auth)
+    return build_memory_container(proxy, auth)

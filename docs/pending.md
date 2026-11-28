@@ -1,0 +1,51 @@
+# Mason — Puntos pendientes
+
+Última actualización: 28 nov 2026. Estado del servicio `services/catalog`.
+
+## Pendiente de auth
+
+| Punto | Detalle |
+|---|---|
+| Lectura de entornos | `GET /apis/{slug}/environments` devuelve las *referencias* a secretos (no los secretos) a cualquier autenticado. |
+| Sincronización con el directorio | Los equipos se gestionan en Mason; no se sincronizan con grupos del IdP. |
+
+## Limitaciones conocidas
+
+| Punto | Detalle |
+|---|---|
+| Linter | Solo 6 reglas y no resuelve `$ref`: únicamente analiza lo que está inline. |
+| Entidades del modelo sin implementar | `api_dependency`. (`auth_scheme` se resolvió como `credentials` dentro de `environment`: esquema → referencia a secreto.) |
+| Secretos | Solo `env://MASON_SECRET_*`. Falta un resolvedor para Vault/gestor cloud detrás del mismo puerto `SecretResolver`. |
+| Auditoría | Se registra tras la llamada: si el registro falla, la petición ya se envió. Sin retención ni rotación. |
+| Proxy: binarios | Las respuestas (normales y en streaming) se entregan como texto UTF-8: un binario se vería con caracteres de sustitución. Sin WebSocket. |
+| Proxy: ficheros grandes | Los ficheros multipart viajan en base64 dentro del JSON y quedan limitados por `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB por defecto). Para ficheros grandes haría falta aceptar `multipart/form-data` directamente en Mason y reenviarlo sin pasar por base64. |
+| Proxy: SSE reenviado | El streaming llega envuelto en eventos propios de Mason (`start`/`chunk`/`end`); no se reenvían los eventos SSE del upstream como tales (el consumidor debe interpretar el texto). |
+| Entornos | Sin gestión de variantes por entorno (p. ej. credenciales distintas por operación). Solo se ejecutan los esquemas de seguridad declarados en el contrato. |
+| Búsqueda | Usa `ILIKE` (APIs y operaciones). Para volumen real, pasar a full-text (`tsvector`) o trigram, y a ranking por relevancia (hoy se ordena por slug/ruta). |
+| Búsqueda de operaciones | Solo indexa la última versión **publicada** de cada API (no `deprecated`: una API cuya última publicada pasa a deprecada deja de aparecer). Sin auth, no distingue visibilidad. |
+| Visibilidad | Sin auth, búsqueda y docs muestran también las APIs/versiones en `draft`. Con auth, filtrar por estado y equipo. |
+| Etiquetas | Se derivan de las `tags` del contrato solo al crear la API. No hay endpoint para editarlas (ni nombre/descripción). |
+| Docs generadas | Los textos se muestran sin Markdown (solo escapados). Los esquemas se enseñan como ejemplo JSON, sin tabla de campos. No hay «probar» (depende de la consola con proxy). |
+| Docs: `$ref` | Solo se resuelven referencias locales (`#/...`), con límite de profundidad y de tamaño; las externas quedan sin resolver. |
+| `GET /apis` | Cambió la forma de la respuesta: ahora es `{items, total, limit, offset}` en vez de una lista. Sin consumidores todavía. |
+| Pruebas en Postgres/Redis | Requieren `TEST_DATABASE_URL` y `TEST_REDIS_URL`; sin ellas se saltan 78 tests (el CI no permite saltos). |
+
+## Resueltos
+
+- **Control de breaking changes y semver** (28 nov 2026): `info.version` debe ser semver; al importar se compara con la versión publicada/deprecada inmediatamente anterior y, si rompe sin subir major (en 0.x, sin subir minor), se rechaza con 409 y el detalle de cambios. `GET /apis/{slug}/diff?from=&to=`. Ver `docs/compatibility.md`.
+- **Visibilidad de borradores** (28 nov 2026): APIs y versiones en `draft` solo las ven su equipo y los admins (el resto recibe 404); también en búsqueda, docs, proxy y auditoría (la auditoría se consulta por API, o entera solo siendo admin).
+
+- **Auth OIDC, equipos y autorización** (28 nov 2026): JWT validado por JWKS, `team`/`app_user`/`team_member`, autorización por equipo propietario (incluye importar sobre una API existente), admin de plataforma, auditoría y rate limit por usuario, el proxy no arranca sin auth. Verificado contra Keycloak real. Ver `docs/auth.md`.
+- **Hardening del proxy** (28 nov 2026): límite de cuerpo mientras se recibe (413, también en chunked) y `X-Forwarded-For` solo con `MASON_TRUSTED_PROXY_HOPS`.
+- **Inmutabilidad en BD** (28 nov 2026): trigger que impide cambiar contrato, hash, versión o fecha aunque se use SQL directo (migración 0006).
+- **Migraciones al arrancar, Docker, CI** (28 nov 2026): `MASON_AUTO_MIGRATE` con advisory lock (probado con 4 procesos), Dockerfile con lock, no-root y migraciones, imagen y compose probados con Keycloak, workflow de CI sin tests saltados.
+
+- **Rate limit compartido con Redis** (27 nov 2026): `MASON_REDIS_URL`. Ventana deslizante atómica (script Lua, reloj del servidor), una única cuota para todas las réplicas. Falla cerrado si Redis cae. Tests contra Redis real: réplicas, concurrencia (40 hilos, 10 permitidos), expiración, caída.
+- **Streaming en el proxy** (27 nov 2026): `POST .../try/stream` (SSE con eventos de Mason). Secretos partidos entre fragmentos, UTF-8 partido, topes de bytes/tiempo, errores a mitad, auditoría exacta y liberación inmediata del upstream si el consumidor se desconecta (probado con servidor real).
+- **Multipart y formularios** (27 nov 2026): `multipart` (texto y ficheros en base64) y `form` (urlencoded) en `/try` y `/try/stream`. Sin inyección de cabeceras, boundary seguro, límite de tamaño antes de decodificar.
+- **Hueco de enmascarado al truncar** (27 nov 2026): si el tope de tamaño cortaba una respuesta en mitad de un secreto, el trozo quedaba sin enmascarar (también en `/try`). Corregido.
+- **Consola de pruebas con proxy** (27 nov 2026): entornos por API (`environment`), inyección de credenciales por referencia, SSRF, rate limit, auditoría y límites. Ver `docs/proxy.md`. Apagado por defecto. 97 tests propios; 11 defensas verificadas por mutación.
+- **Búsqueda por endpoints** (27 nov 2026): `GET /operations?q=&method=&tag=&api=&limit=&offset=`. Índice `api_operation` escrito en la misma transacción que la versión; la migración `0003` rellena las versiones existentes (con test). Mismos resultados en memoria y Postgres.
+- **Búsqueda del catálogo** (27 nov 2026): `GET /apis?q=&tag=&lifecycle=&owner_team_id=&limit=&offset=` con total y paginación. Escapa `%` y `_`; mismo comportamiento en memoria y en Postgres (tests de contrato compartidos).
+- **Documentación generada** (27 nov 2026): `GET /apis/{slug}/docs` (última versión publicada) y `/apis/{slug}/versions/{v}/docs`, en JSON y en `.html`. Incluye guía de autenticación, parámetros, ejemplos (del contrato o generados, marcados) y `curl` con marcadores (`$API_KEY`), nunca secretos. El HTML escapa todo lo que viene del contrato y lleva CSP.
+- **Transacción única en el import** (27 nov 2026): `UnitOfWork` (puerto + adaptadores SQL y en memoria). Si falla cualquier paso no queda una API huérfana. Las carreras entre imports simultáneos devuelven 409 en vez de 500. Cubierto con tests, incluida una carrera real con dos hilos.

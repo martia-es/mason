@@ -1,0 +1,117 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class ApiRow(Base):
+    __tablename__ = "api"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    slug: Mapped[str] = mapped_column(String(100), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    owner_team_id: Mapped[str] = mapped_column(String(100))
+    lifecycle: Mapped[str] = mapped_column(String(20))
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+
+
+class ApiVersionRow(Base):
+    __tablename__ = "api_version"
+    __table_args__ = (UniqueConstraint("api_id", "version"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id"), index=True)
+    version: Mapped[str] = mapped_column(String(100))
+    contract: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    contract_sha256: Mapped[str] = mapped_column(String(64))
+    lifecycle: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LintReportRow(Base):
+    __tablename__ = "lint_report"
+
+    api_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("api_version.id"), primary_key=True
+    )
+    findings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    score: Mapped[int] = mapped_column(Integer)
+
+
+class OperationRow(Base):
+    """Search index of a version's operations; written in the same transaction as the version."""
+
+    __tablename__ = "api_operation"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    api_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api_version.id"), index=True)
+    method: Mapped[str] = mapped_column(String(10), index=True)
+    path: Mapped[str] = mapped_column(Text)
+    operation_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+    deprecated: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class EnvironmentRow(Base):
+    __tablename__ = "environment"
+    __table_args__ = (UniqueConstraint("api_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    base_url: Mapped[str] = mapped_column(Text)
+    credentials: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)  # references only
+
+
+class AuditEventRow(Base):
+    __tablename__ = "audit_event"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    action: Mapped[str] = mapped_column(String(50))
+    outcome: Mapped[str] = mapped_column(String(30))
+    actor: Mapped[str] = mapped_column(Text)
+    api_slug: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+    version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    environment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    method: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class UserRow(Base):
+    __tablename__ = "app_user"
+
+    subject: Mapped[str] = mapped_column(String(255), primary_key=True)
+    email: Mapped[str] = mapped_column(Text, default="")
+    name: Mapped[str] = mapped_column(Text, default="")
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TeamRow(Base):
+    __tablename__ = "team"
+
+    slug: Mapped[str] = mapped_column(String(100), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+
+
+class TeamMemberRow(Base):
+    __tablename__ = "team_member"
+
+    team_slug: Mapped[str] = mapped_column(
+        ForeignKey("team.slug", ondelete="CASCADE"), primary_key=True
+    )
+    subject: Mapped[str] = mapped_column(ForeignKey("app_user.subject"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))

@@ -1,0 +1,47 @@
+{
+  "realm": "mason",
+  "enabled": true,
+  "roles": { "realm": [{ "name": "mason-admin" }] },
+  "clients": [
+    {
+      "clientId": "mason-portal",
+      "name": "Mason portal (desarrollo)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:*"],
+      "webOrigins": ["+"],
+      "protocolMappers": [
+        {
+          "name": "audience-mason",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "mason",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice", "enabled": true, "emailVerified": true,
+      "email": "alice@example.com", "firstName": "Alice", "lastName": "Dev",
+      "credentials": [{ "type": "password", "value": "alice", "temporary": false }]
+    },
+    {
+      "username": "bob", "enabled": true, "emailVerified": true,
+      "email": "bob@example.com", "firstName": "Bob", "lastName": "Dev",
+      "credentials": [{ "type": "password", "value": "bob", "temporary": false }]
+    },
+    {
+      "username": "root", "enabled": true, "emailVerified": true,
+      "email": "root@example.com", "firstName": "Root", "lastName": "Admin",
+      "realmRoles": ["mason-admin"],
+      "credentials": [{ "type": "password", "value": "root", "temporary": false }]
+    }
+  ]
+}
