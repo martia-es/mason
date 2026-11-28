@@ -78,6 +78,7 @@ from catalog.application.use_cases.versions import (
     ListVersions,
     TransitionVersion,
 )
+from catalog.bootstrap.lint_policies import load_lint_policies
 from catalog.bootstrap.migrations import upgrade_to_head
 from catalog.bootstrap.settings import (
     check_proxy_needs_auth,
@@ -196,7 +197,7 @@ def _assemble(
         get_api=GetApi(apis),
         search_apis=SearchApis(apis),
         transition_api=TransitionApi(apis),
-        import_openapi=ImportOpenApi(uow_factory, OpenApi31Validator()),
+        import_openapi=ImportOpenApi(uow_factory, OpenApi31Validator(), load_lint_policies()),
         list_versions=ListVersions(apis, versions),
         get_version=GetVersion(versions),
         transition_version=TransitionVersion(versions),
