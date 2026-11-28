@@ -78,6 +78,10 @@ PROXY_CONTRACT: dict[str, Any] = {
         "/stream-forever": {"get": {"security": [], "responses": _ok()}},
         "/stream-multibyte": {"get": {"security": [], "responses": _ok()}},
         "/stream-big": {"get": {"security": [], "responses": _ok()}},
+        "/stream-html": {"get": {"security": [], "responses": _ok()}},
+        "/stream-plain": {"get": {"security": [], "responses": _ok()}},
+        "/binary": {"get": {"security": [{"key": []}], "responses": _ok()}},
+        "/binary-plain": {"get": {"security": [], "responses": _ok()}},
     },
 }
 
@@ -121,12 +125,20 @@ class Upstream:
                     return
                 if url.path == "/slow":
                     time.sleep(2.5)
+                content_type = "application/json"
                 if url.path == "/big":
                     payload = b"a" * (3 * 1024 * 1024)
+                elif url.path == "/binary":  # raw bytes with the injected secret inside
+                    key = record["headers"].get("x-key", "").encode()
+                    payload = b"\x00\x01\xff" + key + b"\xfe\x80\x00"
+                    content_type = "application/octet-stream"
+                elif url.path == "/binary-plain":
+                    payload = bytes(range(256))
+                    content_type = "image/png"
                 else:
                     payload = json.dumps(record).encode()
                 self.send_response(200)
-                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(payload)))
                 self.send_header("X-Upstream", "yes")
                 self.end_headers()
@@ -147,7 +159,11 @@ class Upstream:
             def _stream(self, path: str, record: dict[str, Any]) -> None:
                 self.close_connection = True
                 self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream")
+                kind = {
+                    "/stream-html": "text/html",
+                    "/stream-plain": "text/plain; charset=utf-8",
+                }.get(path, "text/event-stream")
+                self.send_header("Content-Type", kind)
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.flush()
@@ -162,6 +178,10 @@ class Upstream:
                     if self._write(text[:cut].encode()):
                         time.sleep(0.15)
                         self._write(text[cut:].encode())
+                elif path == "/stream-html":
+                    self._write(b"<script>alert(document.cookie)</script>")
+                elif path == "/stream-plain":
+                    self._write(b"line one\nline two\n")
                 elif path == "/stream-slow":
                     if self._write(b"first\n"):
                         time.sleep(1.5)

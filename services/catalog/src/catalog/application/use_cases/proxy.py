@@ -4,7 +4,7 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote, quote_plus, urlencode
 
 from catalog.application.errors import (
@@ -30,6 +30,7 @@ from catalog.application.ports.outbound.secret_resolver import SecretResolver
 from catalog.application.use_cases.proxy_stream import StreamSession
 from catalog.domain.entities.audit_event import AuditEvent
 from catalog.domain.services.auth_injection import build_injection, choose_requirement
+from catalog.domain.services.content_types import is_textual
 from catalog.domain.services.multipart import InvalidMultipart, Part, build_multipart
 from catalog.domain.services.operations import find_operation, operation_security
 from catalog.domain.services.redaction import MASK, Redactor
@@ -95,6 +96,7 @@ class TryResult:
     request_method: str
     request_url: str  # secrets masked
     request_headers: dict[str, str]  # secrets masked
+    body_encoding: Literal["text", "base64"] = "text"  # base64 for binary responses
 
 
 @dataclass(frozen=True)
@@ -288,13 +290,26 @@ class TryOperation:
         prepared = self._prepare(cmd)
         forwarded = self._forwarder.send(prepared.request)
         redactor = prepared.redactor
+        content_type = next(
+            (v for k, v in forwarded.headers.items() if k.lower() == "content-type"), None
+        )
+        encoding: Literal["text", "base64"]
+        if is_textual(content_type):
+            body, encoding = (
+                redactor.mask(
+                    forwarded.body.decode("utf-8", errors="replace"),
+                    trailing_partial=forwarded.truncated,  # a cut can leave half a secret at the end
+                ),
+                "text",
+            )
+        else:  # bytes: mask first, then encode, so a secret inside a binary is never exposed
+            masked = redactor.mask_bytes(forwarded.body, trailing_partial=forwarded.truncated)
+            body, encoding = base64.b64encode(masked).decode("ascii"), "base64"
         return TryResult(
             status=forwarded.status,
             headers={k: redactor.mask(v) for k, v in forwarded.headers.items()},
-            body=redactor.mask(
-                forwarded.body.decode("utf-8", errors="replace"),
-                trailing_partial=forwarded.truncated,  # a cut can leave half a secret at the end
-            ),
+            body=body,
+            body_encoding=encoding,
             truncated=forwarded.truncated,
             duration_ms=int((time.monotonic() - started) * 1000),
             request_method=prepared.method,

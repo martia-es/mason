@@ -49,7 +49,9 @@ class Api:
         if name is not None and not name.strip():
             raise InvalidApi("Name cannot be empty")
         new_repo = (
-            None if clear_repo else (validate_repo_url(repo_url) if repo_url is not None else self.repo_url)
+            None
+            if clear_repo
+            else (validate_repo_url(repo_url) if repo_url is not None else self.repo_url)
         )
         clean_tags = sorted({t.strip() for t in tags if t.strip()}) if tags is not None else None
         if name is not None:

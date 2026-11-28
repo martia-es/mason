@@ -20,6 +20,7 @@ from catalog.application.use_cases.environments import (
     PutEnvironment,
 )
 from catalog.application.use_cases.metadata import UpdateApi
+from catalog.application.use_cases.migrations import ListMigrations
 from catalog.application.use_cases.operations import SearchOperations
 from catalog.application.use_cases.proxy import TryOperation
 from catalog.application.use_cases.teams import (
@@ -71,6 +72,7 @@ class UseCases(Protocol):
     put_dependency: PutDependency
     delete_dependency: DeleteDependency
     list_dependencies: ListDependencies
+    list_migrations: ListMigrations
 
 
 def use_cases(request: Request) -> UseCases:
