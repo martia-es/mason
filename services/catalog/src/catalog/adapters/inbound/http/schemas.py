@@ -16,6 +16,25 @@ class RegisterApiRequest(BaseModel):
     tags: list[str] = []
 
 
+class UpdateApiRequest(BaseModel):
+    """Only the fields sent change. `repo_url: null` clears the repository."""
+
+    name: str | None = Field(default=None, max_length=200)
+    description: str | None = None
+    tags: list[str] | None = Field(default=None, max_length=50)
+    repo_url: str | None = None
+
+
+class DependencyRequest(BaseModel):
+    note: str = Field(default="", max_length=500)
+
+
+class DependencyResponse(BaseModel):
+    api_slug: str
+    depends_on_slug: str
+    note: str
+
+
 class TransitionRequest(BaseModel):
     target: Lifecycle
 
@@ -27,6 +46,7 @@ class ApiResponse(BaseModel):
     description: str
     lifecycle: Lifecycle
     tags: list[str]
+    repo_url: str | None = None
 
     @classmethod
     def from_domain(cls, api: Api) -> "ApiResponse":
@@ -178,6 +198,7 @@ class TagDocModel(BaseModel):
 class DocsResponse(BaseModel):
     api_slug: str
     owner_team_id: str
+    repo_url: str | None = None
     api_lifecycle: Lifecycle
     version_lifecycle: Lifecycle
     deprecated: bool

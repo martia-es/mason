@@ -30,6 +30,7 @@ def _to_domain(row: ApiRow) -> Api:
         description=row.description,
         lifecycle=Lifecycle(row.lifecycle),
         tags=list(row.tags),
+        repo_url=row.repo_url,
     )
 
 
@@ -58,6 +59,7 @@ class SqlApiRepository:
                     description=api.description,
                     lifecycle=api.lifecycle.value,
                     tags=api.tags,
+                    repo_url=api.repo_url,
                 )
             )
             try:
@@ -75,6 +77,7 @@ class SqlApiRepository:
             row.owner_team_id = api.owner_team_id
             row.lifecycle = api.lifecycle.value
             row.tags = api.tags
+            row.repo_url = api.repo_url
 
     def get_by_slug(self, slug: str) -> Api | None:
         with self._scope() as s:

@@ -99,3 +99,7 @@ class BreakingChange(Exception):
         self.against = against
         self.version = version
         self.changes = changes
+
+
+class DependencyNotFound(Exception):
+    pass

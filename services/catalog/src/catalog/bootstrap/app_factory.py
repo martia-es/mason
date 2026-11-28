@@ -7,6 +7,7 @@ from catalog.adapters.inbound.http.dependencies import current_principal
 from catalog.adapters.inbound.http.limits import BodyLimitMiddleware
 from catalog.adapters.inbound.http.routers import (
     apis,
+    dependencies,
     docs,
     environments,
     operations,
@@ -43,6 +44,7 @@ def create_app(container: Container | None = None, http: HttpSettings | None = N
         environments.router,
         proxy.router,
         teams.router,
+        dependencies.router,
     ):
         app.include_router(r, dependencies=secured)
 

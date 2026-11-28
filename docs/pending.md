@@ -14,7 +14,6 @@
 | Punto | Detalle |
 |---|---|
 | Linter | Solo 6 reglas y no resuelve `$ref`: únicamente analiza lo que está inline. |
-| Entidades del modelo sin implementar | `api_dependency`. (`auth_scheme` se resolvió como `credentials` dentro de `environment`: esquema → referencia a secreto.) |
 | Secretos | Solo `env://MASON_SECRET_*`. Falta un resolvedor para Vault/gestor cloud detrás del mismo puerto `SecretResolver`. |
 | Auditoría | Se registra tras la llamada: si el registro falla, la petición ya se envió. Sin retención ni rotación. |
 | Proxy: binarios | Las respuestas (normales y en streaming) se entregan como texto UTF-8: un binario se vería con caracteres de sustitución. Sin WebSocket. |
@@ -24,13 +23,14 @@
 | Búsqueda | Usa `ILIKE` (APIs y operaciones). Para volumen real, pasar a full-text (`tsvector`) o trigram, y a ranking por relevancia (hoy se ordena por slug/ruta). |
 | Búsqueda de operaciones | Solo indexa la última versión **publicada** de cada API (no `deprecated`: una API cuya última publicada pasa a deprecada deja de aparecer). Sin auth, no distingue visibilidad. |
 | Visibilidad | Sin auth, búsqueda y docs muestran también las APIs/versiones en `draft`. Con auth, filtrar por estado y equipo. |
-| Etiquetas | Se derivan de las `tags` del contrato solo al crear la API. No hay endpoint para editarlas (ni nombre/descripción). |
 | Docs generadas | Los textos se muestran sin Markdown (solo escapados). Los esquemas se enseñan como ejemplo JSON, sin tabla de campos. No hay «probar» (depende de la consola con proxy). |
 | Docs: `$ref` | Solo se resuelven referencias locales (`#/...`), con límite de profundidad y de tamaño; las externas quedan sin resolver. |
 | `GET /apis` | Cambió la forma de la respuesta: ahora es `{items, total, limit, offset}` en vez de una lista. Sin consumidores todavía. |
 | Pruebas en Postgres/Redis | Requieren `TEST_DATABASE_URL` y `TEST_REDIS_URL`; sin ellas se saltan 78 tests (el CI no permite saltos). |
 
 ## Resueltos
+
+- **Metadatos, repo y dependencias** (28 nov 2026): `PATCH /apis/{slug}` (nombre, descripción, etiquetas, `repo_url` validado y visible en docs), `api_dependency` con `PUT/DELETE /apis/{slug}/dependencies/{target}`, `GET .../dependencies` y `.../dependents` (sin filtrar borradores ajenos).
 
 - **Control de breaking changes y semver** (28 nov 2026): `info.version` debe ser semver; al importar se compara con la versión publicada/deprecada inmediatamente anterior y, si rompe sin subir major (en 0.x, sin subir minor), se rechaza con 409 y el detalle de cambios. `GET /apis/{slug}/diff?from=&to=`. Ver `docs/compatibility.md`.
 - **Visibilidad de borradores** (28 nov 2026): APIs y versiones en `draft` solo las ven su equipo y los admins (el resto recibe 404); también en búsqueda, docs, proxy y auditoría (la auditoría se consulta por API, o entera solo siendo admin).

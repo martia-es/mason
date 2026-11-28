@@ -9,10 +9,12 @@ from catalog.adapters.inbound.http.schemas import (
     ApiResponse,
     RegisterApiRequest,
     TransitionRequest,
+    UpdateApiRequest,
 )
 from catalog.application.errors import ApiAlreadyExists, ApiNotFound, TeamNotFound
 from catalog.application.ports.outbound.api_repository import ApiQuery
 from catalog.application.use_cases.apis import RegisterApiCommand
+from catalog.application.use_cases.metadata import UpdateApiCommand
 from catalog.domain.entities.api import Lifecycle
 from catalog.domain.entities.principal import Principal
 from catalog.domain.exceptions import DomainError
@@ -77,3 +79,21 @@ def transition(slug: str, body: TransitionRequest, request: Request, who: Who) -
         raise HTTPException(status.HTTP_404_NOT_FOUND, "API not found") from e
     except DomainError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+
+
+@router.patch("/{slug}", response_model=ApiResponse)
+def update_api(slug: str, body: UpdateApiRequest, request: Request, who: Who) -> ApiResponse:
+    """Edit name, description, tags or repository. Only the fields sent change."""
+    cmd = UpdateApiCommand(
+        name=body.name,
+        description=body.description,
+        tags=body.tags,
+        repo_url=body.repo_url,
+        clear_repo="repo_url" in body.model_fields_set and body.repo_url is None,
+    )
+    try:
+        return ApiResponse.from_domain(_c(request).update_api.execute(who, slug, cmd))
+    except ApiNotFound as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "API not found") from e
+    except DomainError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e

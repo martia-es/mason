@@ -10,12 +10,14 @@ from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryApiRepository,
     InMemoryApiVersionRepository,
     InMemoryAuditLog,
+    InMemoryDependencyRepository,
     InMemoryEnvironmentRepository,
     InMemoryOperationSearch,
     InMemoryTeamRepository,
     InMemoryUnitOfWork,
 )
 from catalog.adapters.outbound.persistence.sql_audit_log import SqlAuditLog
+from catalog.adapters.outbound.persistence.sql_dependency_repository import SqlDependencyRepository
 from catalog.adapters.outbound.persistence.sql_environment_repository import (
     SqlEnvironmentRepository,
 )
@@ -31,6 +33,7 @@ from catalog.adapters.outbound.validation.openapi31 import OpenApi31Validator
 from catalog.application.ports.outbound.api_repository import ApiRepository
 from catalog.application.ports.outbound.api_version_repository import ApiVersionRepository
 from catalog.application.ports.outbound.audit_log import AuditLog
+from catalog.application.ports.outbound.dependency_repository import DependencyRepository
 from catalog.application.ports.outbound.environment_repository import EnvironmentRepository
 from catalog.application.ports.outbound.http_forwarder import HttpForwarder
 from catalog.application.ports.outbound.operation_search import OperationSearch
@@ -42,12 +45,18 @@ from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
 from catalog.application.use_cases.access import AccessPolicy
 from catalog.application.use_cases.apis import GetApi, RegisterApi, SearchApis, TransitionApi
 from catalog.application.use_cases.audit import ListAuditEvents
+from catalog.application.use_cases.dependencies import (
+    DeleteDependency,
+    ListDependencies,
+    PutDependency,
+)
 from catalog.application.use_cases.docs import GetApiDocs
 from catalog.application.use_cases.environments import (
     DeleteEnvironment,
     ListEnvironments,
     PutEnvironment,
 )
+from catalog.application.use_cases.metadata import UpdateApi
 from catalog.application.use_cases.operations import SearchOperations
 from catalog.application.use_cases.proxy import ProxyPolicy, TryOperation
 from catalog.application.use_cases.teams import (
@@ -148,6 +157,10 @@ class Container:
     set_member: SetMember
     remove_member: RemoveMember
     record_sign_in: RecordSignIn
+    update_api: UpdateApi
+    put_dependency: PutDependency
+    delete_dependency: DeleteDependency
+    list_dependencies: ListDependencies
 
 
 def _assemble(
@@ -160,6 +173,7 @@ def _assemble(
     proxy: ProxyWiring,
     teams: TeamRepository,
     auth: AuthWiring,
+    deps: DependencyRepository,
 ) -> Container:
     access = AccessPolicy(auth.enabled, teams, apis, versions)
     return Container(
@@ -190,6 +204,10 @@ def _assemble(
         set_member=SetMember(teams, access),
         remove_member=RemoveMember(teams, access),
         record_sign_in=RecordSignIn(teams),
+        update_api=UpdateApi(apis, access),
+        put_dependency=PutDependency(apis, deps, access),
+        delete_dependency=DeleteDependency(deps, access),
+        list_dependencies=ListDependencies(apis, deps, access),
     )
 
 
@@ -206,6 +224,7 @@ def build_sql_container(
         proxy or default_proxy_wiring(),
         SqlTeamRepository(engine),
         auth or AuthWiring(enabled=False),
+        SqlDependencyRepository(engine),
     )
 
 
@@ -223,6 +242,7 @@ def build_memory_container(
         proxy or default_proxy_wiring(),
         InMemoryTeamRepository(),
         auth or AuthWiring(enabled=False),
+        InMemoryDependencyRepository(),
     )
 
 
