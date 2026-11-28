@@ -13,14 +13,12 @@
 
 | Punto | Detalle |
 |---|---|
-| Linter | Solo 6 reglas y no resuelve `$ref`: únicamente analiza lo que está inline. |
 | Secretos | Solo `env://MASON_SECRET_*`. Falta un resolvedor para Vault/gestor cloud detrás del mismo puerto `SecretResolver`. |
 | Auditoría | Se registra tras la llamada: si el registro falla, la petición ya se envió. Sin retención ni rotación. |
 | Proxy: binarios | Las respuestas (normales y en streaming) se entregan como texto UTF-8: un binario se vería con caracteres de sustitución. Sin WebSocket. |
 | Proxy: ficheros grandes | Los ficheros multipart viajan en base64 dentro del JSON y quedan limitados por `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB por defecto). Para ficheros grandes haría falta aceptar `multipart/form-data` directamente en Mason y reenviarlo sin pasar por base64. |
 | Proxy: SSE reenviado | El streaming llega envuelto en eventos propios de Mason (`start`/`chunk`/`end`); no se reenvían los eventos SSE del upstream como tales (el consumidor debe interpretar el texto). |
 | Entornos | Sin gestión de variantes por entorno (p. ej. credenciales distintas por operación). Solo se ejecutan los esquemas de seguridad declarados en el contrato. |
-| Búsqueda | Usa `ILIKE` (APIs y operaciones). Para volumen real, pasar a full-text (`tsvector`) o trigram, y a ranking por relevancia (hoy se ordena por slug/ruta). |
 | Búsqueda de operaciones | Solo indexa la última versión **publicada** de cada API (no `deprecated`: una API cuya última publicada pasa a deprecada deja de aparecer). Sin auth, no distingue visibilidad. |
 | Visibilidad | Sin auth, búsqueda y docs muestran también las APIs/versiones en `draft`. Con auth, filtrar por estado y equipo. |
 | Docs generadas | Los textos se muestran sin Markdown (solo escapados). Los esquemas se enseñan como ejemplo JSON, sin tabla de campos. No hay «probar» (depende de la consola con proxy). |
@@ -29,6 +27,8 @@
 | Pruebas en Postgres/Redis | Requieren `TEST_DATABASE_URL` y `TEST_REDIS_URL`; sin ellas se saltan 78 tests (el CI no permite saltos). |
 
 ## Resueltos
+
+- **Búsqueda con ranking y linter con `$ref`** (28 nov 2026): resultados por relevancia (slug exacto > prefijo > contiene > nombre > etiquetas > descripción; en operaciones, ruta/operationId exactos primero), idéntico en memoria y Postgres, con índices trigram (migración 0008). El linter resuelve `$ref` locales. Se mantiene la semántica de subcadena (no `tsvector`) para no perder búsquedas parciales como `/orders/{id}`.
 
 - **Metadatos, repo y dependencias** (28 nov 2026): `PATCH /apis/{slug}` (nombre, descripción, etiquetas, `repo_url` validado y visible en docs), `api_dependency` con `PUT/DELETE /apis/{slug}/dependencies/{target}`, `GET .../dependencies` y `.../dependents` (sin filtrar borradores ajenos).
 
