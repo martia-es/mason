@@ -125,4 +125,4 @@ def test_upgrade_to_head_is_idempotent_across_concurrent_replicas(pg_engine: Eng
     results = [(p.wait(timeout=60), (p.stderr.read() if p.stderr else b"")) for p in procs]
     assert [rc for rc, _ in results] == [0, 0, 0, 0], results
     with pg_engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"

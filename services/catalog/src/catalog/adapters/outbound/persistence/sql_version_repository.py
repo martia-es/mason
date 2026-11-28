@@ -29,6 +29,9 @@ def _to_domain(slug: str, row: ApiVersionRow, report: LintReportRow) -> ApiVersi
         lint_score=report.score,
         lifecycle=Lifecycle(row.lifecycle),
         created_at=row.created_at,
+        deprecated_at=row.deprecated_at,
+        sunset=row.sunset,
+        successor=row.successor,
     )
 
 
@@ -94,6 +97,9 @@ class SqlApiVersionRepository:
             row = self._row(s, version.api_slug, version.version)
             assert row is not None
             row.lifecycle = version.lifecycle.value
+            row.deprecated_at = version.deprecated_at
+            row.sunset = version.sunset
+            row.successor = version.successor
 
     def get(self, api_slug: str, version: str) -> ApiVersion | None:
         with self._scope() as s:
