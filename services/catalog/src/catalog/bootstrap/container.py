@@ -28,7 +28,9 @@ from catalog.adapters.outbound.persistence.sql_unit_of_work import SqlUnitOfWork
 from catalog.adapters.outbound.persistence.sql_version_repository import SqlApiVersionRepository
 from catalog.adapters.outbound.rate_limit.redis_limiter import RedisRateLimiter
 from catalog.adapters.outbound.rate_limit.sliding_window import SlidingWindowRateLimiter
+from catalog.adapters.outbound.secrets.composite import CompositeSecretResolver
 from catalog.adapters.outbound.secrets.env import EnvSecretResolver
+from catalog.adapters.outbound.secrets.vault import VaultSecretResolver
 from catalog.adapters.outbound.validation.openapi31 import OpenApi31Validator
 from catalog.application.ports.outbound.api_repository import ApiRepository
 from catalog.application.ports.outbound.api_version_repository import ApiVersionRepository
@@ -57,6 +59,7 @@ from catalog.application.use_cases.environments import (
     PutEnvironment,
 )
 from catalog.application.use_cases.metadata import UpdateApi
+from catalog.application.use_cases.migrations import ListMigrations
 from catalog.application.use_cases.operations import SearchOperations
 from catalog.application.use_cases.proxy import ProxyPolicy, TryOperation
 from catalog.application.use_cases.teams import (
@@ -80,6 +83,7 @@ from catalog.bootstrap.settings import (
     check_proxy_needs_auth,
     load_auth_settings,
     load_proxy_settings,
+    load_vault_settings,
 )
 
 
@@ -89,6 +93,16 @@ class ProxyWiring:
     secrets: SecretResolver
     forwarder: HttpForwarder
     limiter: RateLimiter
+
+
+def default_secret_resolver() -> SecretResolver:
+    resolvers: dict[str, SecretResolver] = {"env://": EnvSecretResolver()}
+    vault = load_vault_settings()
+    if vault is not None:
+        resolvers["vault://"] = VaultSecretResolver(
+            vault.addr, vault.token, vault.prefix, allow_insecure=vault.allow_insecure
+        )
+    return resolvers["env://"] if len(resolvers) == 1 else CompositeSecretResolver(resolvers)
 
 
 def default_proxy_wiring() -> ProxyWiring:
@@ -102,7 +116,7 @@ def default_proxy_wiring() -> ProxyWiring:
         limiter = SlidingWindowRateLimiter()
     return ProxyWiring(
         policy=settings.policy,
-        secrets=EnvSecretResolver(),
+        secrets=default_secret_resolver(),
         forwarder=HttpxForwarder(settings.allowed_networks),
         limiter=limiter,
     )
@@ -161,6 +175,7 @@ class Container:
     put_dependency: PutDependency
     delete_dependency: DeleteDependency
     list_dependencies: ListDependencies
+    list_migrations: ListMigrations
 
 
 def _assemble(
@@ -208,6 +223,7 @@ def _assemble(
         put_dependency=PutDependency(apis, deps, access),
         delete_dependency=DeleteDependency(deps, access),
         list_dependencies=ListDependencies(apis, deps, access),
+        list_migrations=ListMigrations(apis, versions, deps, access),
     )
 
 

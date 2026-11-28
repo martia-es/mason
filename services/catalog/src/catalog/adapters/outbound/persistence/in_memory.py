@@ -22,6 +22,7 @@ from catalog.domain.entities.environment import Environment
 from catalog.domain.entities.principal import Principal
 from catalog.domain.entities.team import Member, Team, TeamRole
 from catalog.domain.services.operations import extract_operations
+from catalog.domain.services.relevance import api_score, operation_score
 
 
 def _haystack(api: Api) -> str:
@@ -54,6 +55,8 @@ class InMemoryApiRepository:
             and (query.owner_team_id is None or a.owner_team_id == query.owner_team_id)
             and query.visibility.can_see(a.owner_team_id, a.lifecycle)
         ]
+        if needle:  # most relevant first; the slug order above breaks ties (sort is stable)
+            matches.sort(key=lambda a: -api_score(needle, a.slug, a.name, a.tags, a.description))
         return ApiPage(matches[query.offset : query.offset + query.limit], len(matches))
 
     def snapshot(self) -> dict[str, Api]:
@@ -136,7 +139,7 @@ class InMemoryOperationSearch:
                 latest[v.api_slug] = v
 
         needle = query.text.lower() if query.text else None
-        hits: list[OperationHit] = []
+        hits: list[tuple[int, OperationHit]] = []
         for slug, v in latest.items():
             if query.api_slug and slug != query.api_slug:
                 continue
@@ -152,21 +155,32 @@ class InMemoryOperationSearch:
                     and (query.method is None or op.method == query.method.upper())
                     and (query.tag is None or query.tag in op.tags)
                 ):
+                    score = (
+                        operation_score(
+                            needle, op.path, op.operation_id, op.summary, op.tags, op.description
+                        )
+                        if needle
+                        else 0
+                    )
                     hits.append(
-                        OperationHit(
-                            slug,
-                            api.name if api else slug,
-                            v.version,
-                            op.method,
-                            op.path,
-                            op.operation_id,
-                            op.summary,
-                            op.tags,
-                            op.deprecated,
+                        (
+                            score,
+                            OperationHit(
+                                slug,
+                                api.name if api else slug,
+                                v.version,
+                                op.method,
+                                op.path,
+                                op.operation_id,
+                                op.summary,
+                                op.tags,
+                                op.deprecated,
+                            ),
                         )
                     )
-        hits.sort(key=lambda h: (h.api_slug, h.path, h.method))
-        return OperationPage(hits[query.offset : query.offset + query.limit], len(hits))
+        hits.sort(key=lambda sh: (-sh[0], sh[1].api_slug, sh[1].path, sh[1].method))
+        page = [h for _, h in hits[query.offset : query.offset + query.limit]]
+        return OperationPage(page, len(hits))
 
 
 class InMemoryEnvironmentRepository:

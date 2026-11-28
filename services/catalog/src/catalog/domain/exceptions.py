@@ -20,3 +20,11 @@ class InvalidApi(DomainError):
 
 class InvalidDependency(DomainError):
     pass
+
+
+class InvalidDeprecation(DomainError):
+    pass
+
+
+class SunsetNotReached(DomainError):
+    pass

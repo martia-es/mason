@@ -29,7 +29,15 @@ jobs:
         options: >-
           --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s
           --health-retries 20
+      vault:
+        image: hashicorp/vault:1.17
+        env:
+          VAULT_DEV_ROOT_TOKEN_ID: root-test-token
+          VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+        ports: ["8200:8200"]
     env:
+      TEST_VAULT_ADDR: http://127.0.0.1:8200
+      TEST_VAULT_TOKEN: root-test-token
       TEST_DATABASE_URL: postgresql+psycopg://mason:mason@localhost:5432/catalog_test
       TEST_REDIS_URL: redis://localhost:6379/0
     steps:

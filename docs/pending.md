@@ -13,14 +13,10 @@
 
 | Punto | Detalle |
 |---|---|
-| Linter | Solo 6 reglas y no resuelve `$ref`: únicamente analiza lo que está inline. |
-| Secretos | Solo `env://MASON_SECRET_*`. Falta un resolvedor para Vault/gestor cloud detrás del mismo puerto `SecretResolver`. |
+| Secretos | `env://` y `vault://` (KV v2). Faltan gestores cloud (AWS/GCP/Azure) detrás del mismo puerto `SecretResolver`. |
 | Auditoría | Se registra tras la llamada: si el registro falla, la petición ya se envió. Sin retención ni rotación. |
-| Proxy: binarios | Las respuestas (normales y en streaming) se entregan como texto UTF-8: un binario se vería con caracteres de sustitución. Sin WebSocket. |
 | Proxy: ficheros grandes | Los ficheros multipart viajan en base64 dentro del JSON y quedan limitados por `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB por defecto). Para ficheros grandes haría falta aceptar `multipart/form-data` directamente en Mason y reenviarlo sin pasar por base64. |
-| Proxy: SSE reenviado | El streaming llega envuelto en eventos propios de Mason (`start`/`chunk`/`end`); no se reenvían los eventos SSE del upstream como tales (el consumidor debe interpretar el texto). |
 | Entornos | Sin gestión de variantes por entorno (p. ej. credenciales distintas por operación). Solo se ejecutan los esquemas de seguridad declarados en el contrato. |
-| Búsqueda | Usa `ILIKE` (APIs y operaciones). Para volumen real, pasar a full-text (`tsvector`) o trigram, y a ranking por relevancia (hoy se ordena por slug/ruta). |
 | Búsqueda de operaciones | Solo indexa la última versión **publicada** de cada API (no `deprecated`: una API cuya última publicada pasa a deprecada deja de aparecer). Sin auth, no distingue visibilidad. |
 | Visibilidad | Sin auth, búsqueda y docs muestran también las APIs/versiones en `draft`. Con auth, filtrar por estado y equipo. |
 | Docs generadas | Los textos se muestran sin Markdown (solo escapados). Los esquemas se enseñan como ejemplo JSON, sin tabla de campos. No hay «probar» (depende de la consola con proxy). |
@@ -29,6 +25,12 @@
 | Pruebas en Postgres/Redis | Requieren `TEST_DATABASE_URL` y `TEST_REDIS_URL`; sin ellas se saltan 78 tests (el CI no permite saltos). |
 
 ## Resueltos
+
+- **Deprecación con sunset** (28 nov 2026): al deprecar una versión se indica `sunset` (futuro) y `successor` (publicada); no se retira antes del sunset salvo admin con `force`. Docs con cabeceras `Deprecation`/`Sunset`/`Link`, y `GET /me/migrations` lista qué dependencias de tus APIs se están retirando. No hay canal de notificación activo (email/webhook).
+
+- **Vault, binarios y SSE nativo** (28 nov 2026): `vault://<mount>/<ruta>#<campo>` (KV v2, solo bajo `MASON_VAULT_PREFIX`, caché corta, https salvo loopback, el token no sale en errores; probado contra Vault real). `/try` devuelve `body_encoding: base64` para binarios, enmascarando los bytes antes de codificar. `/try/stream?format=raw` reenvía el cuerpo del upstream tal cual, como `text/plain` o `text/event-stream` con `nosniff` y CSP `sandbox`. WebSocket sigue sin soporte.
+
+- **Búsqueda con ranking y linter con `$ref`** (28 nov 2026): resultados por relevancia (slug exacto > prefijo > contiene > nombre > etiquetas > descripción; en operaciones, ruta/operationId exactos primero), idéntico en memoria y Postgres, con índices trigram (migración 0008). El linter resuelve `$ref` locales. Se mantiene la semántica de subcadena (no `tsvector`) para no perder búsquedas parciales como `/orders/{id}`.
 
 - **Metadatos, repo y dependencias** (28 nov 2026): `PATCH /apis/{slug}` (nombre, descripción, etiquetas, `repo_url` validado y visible en docs), `api_dependency` con `PUT/DELETE /apis/{slug}/dependencies/{target}`, `GET .../dependencies` y `.../dependents` (sin filtrar borradores ajenos).
 

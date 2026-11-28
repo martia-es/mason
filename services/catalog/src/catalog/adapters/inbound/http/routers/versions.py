@@ -12,22 +12,23 @@ from catalog.adapters.inbound.http.schemas import (
     DiffResponse,
     ImportRequest,
     ImportResponse,
-    TransitionRequest,
     VersionDetail,
     VersionSummary,
+    VersionTransitionRequest,
 )
 from catalog.application.errors import (
     ApiAlreadyExists,
     ApiNotFound,
     BreakingChange,
+    Forbidden,
     InvalidContract,
     TeamNotFound,
     VersionAlreadyExists,
     VersionNotFound,
 )
-from catalog.application.use_cases.versions import ImportOpenApiCommand
+from catalog.application.use_cases.versions import ImportOpenApiCommand, TransitionOptions
 from catalog.domain.entities.principal import Principal
-from catalog.domain.exceptions import DomainError
+from catalog.domain.exceptions import DomainError, InvalidDeprecation, SunsetNotReached
 from catalog.domain.services.compat import Change, Severity
 
 router = APIRouter(tags=["versions"])
@@ -125,13 +126,22 @@ def get_version(slug: str, version: str, request: Request, who: Who) -> VersionD
 
 @router.post("/apis/{slug}/versions/{version}/lifecycle", response_model=VersionSummary)
 def transition_version(
-    slug: str, version: str, body: TransitionRequest, request: Request, who: Who
+    slug: str, version: str, body: VersionTransitionRequest, request: Request, who: Who
 ) -> VersionSummary:
+    """Mover una versión de estado. Al deprecar se puede indicar `sunset` y `successor`."""
     try:
-        _c(request).access.require_api_writer(who, slug)
-        done = _c(request).transition_version.execute(slug, version, body.target)
+        access = _c(request).access
+        access.require_api_writer(who, slug)
+        if body.force and access.enabled and not who.is_admin:
+            raise Forbidden("Only platform admins can retire a version before its sunset date")
+        options = TransitionOptions(body.sunset, body.successor, body.force)
+        done = _c(request).transition_version.execute(slug, version, body.target, options)
     except (ApiNotFound, VersionNotFound) as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Version not found") from e
+    except SunsetNotReached as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    except InvalidDeprecation as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     except DomainError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     return VersionSummary.from_domain(done)

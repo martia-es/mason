@@ -3,6 +3,7 @@
 import json
 from html import escape
 from typing import Any
+from urllib.parse import quote
 
 from catalog.application.use_cases.docs import DocsResult
 from catalog.domain.entities.api import Lifecycle
@@ -105,7 +106,19 @@ def render(result: DocsResult) -> str:
         )
     if deprecated:
         h.append(
-            "<p class='banner'>Esta API (o esta versión) está <strong>deprecada</strong>. Planifica tu migración.</p>"
+            "<p class='banner'>Esta API (o esta versión) está <strong>deprecada</strong>. Planifica tu migración."
+            + (
+                f" Soporte hasta el <strong>{_e(ver.sunset.isoformat())}</strong>."
+                if ver.sunset
+                else ""
+            )
+            + (
+                f" Migra a la versión <a href='/apis/{_e(quote(api.slug, safe=''))}/versions/"
+                f"{_e(quote(ver.successor, safe=''))}/docs.html'>{_e(ver.successor)}</a>."
+                if ver.successor
+                else ""
+            )
+            + "</p>"
         )
     if d.description:
         h.append(f'<p class="text">{_e(d.description)}</p>')

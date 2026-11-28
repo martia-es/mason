@@ -2,6 +2,7 @@ import re
 from typing import Any
 
 from catalog.domain.entities.api_version import LintFinding
+from catalog.domain.services.schema_tools import resolve_refs
 
 HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 CAMEL_CASE = re.compile(r"^[a-z][a-zA-Z0-9]*$")
@@ -9,7 +10,7 @@ PAGINATION_PARAMS = {"limit", "page", "offset", "cursor", "page_size", "pagesize
 
 
 def lint(contract: dict[str, Any]) -> list[LintFinding]:
-    """Design linter. Does not resolve $ref: it only inspects what is inline."""
+    """Design linter. Local `#/...` references are resolved, so shared components count."""
     findings: list[LintFinding] = []
     global_security = bool(contract.get("security"))
 
@@ -19,9 +20,15 @@ def lint(contract: dict[str, Any]) -> list[LintFinding]:
     for path, item in (contract.get("paths") or {}).items():
         if not isinstance(item, dict):
             continue
-        for method, op in item.items():
-            if method not in HTTP_METHODS or not isinstance(op, dict):
+        if "$ref" in item:  # the whole path item lives in components
+            item = resolve_refs(contract, item)
+            if not isinstance(item, dict):
                 continue
+        shared_params = resolve_refs(contract, item.get("parameters") or [])
+        for method, raw_op in item.items():
+            if method not in HTTP_METHODS or not isinstance(raw_op, dict):
+                continue
+            op = resolve_refs(contract, raw_op)  # one budget per operation
             loc = f"{method.upper()} {path}"
             if not op.get("summary"):
                 warn("operation-summary", loc, "Operation has no summary")
@@ -36,7 +43,7 @@ def lint(contract: dict[str, Any]) -> list[LintFinding]:
             if "security" not in op and not global_security:
                 warn("security", loc, "No security requirement (operation or global)")
             if method == "get" and _returns_array(responses):
-                params = (item.get("parameters") or []) + (op.get("parameters") or [])
+                params = list(shared_params) + list(op.get("parameters") or [])
                 names = {str(p.get("name", "")).lower() for p in params if isinstance(p, dict)}
                 if not names & PAGINATION_PARAMS:
                     warn("pagination", loc, "List endpoint without pagination parameters")

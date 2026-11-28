@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import any_, func, literal, or_, select
+from sqlalchemy import ColumnElement, any_, case, func, literal, or_, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -10,6 +10,7 @@ from catalog.adapters.outbound.persistence.models import ApiRow
 from catalog.application.errors import ApiAlreadyExists
 from catalog.application.ports.outbound.api_repository import ApiPage, ApiQuery
 from catalog.domain.entities.api import Api, Lifecycle
+from catalog.domain.services import relevance as rel
 
 UNIQUE_VIOLATION = "23505"
 
@@ -32,6 +33,25 @@ def _to_domain(row: ApiRow) -> Api:
         tags=list(row.tags),
         repo_url=row.repo_url,
     )
+
+
+def _ranking(text: str | None) -> list[ColumnElement[int]]:
+    """Most relevant first (same tiers as domain.services.relevance); nothing without a query."""
+    if not text:
+        return []
+    exact = text.lower()
+    like = escape_like(text)
+    tags = func.array_to_string(ApiRow.tags, " ")
+    score = case(
+        (func.lower(ApiRow.slug) == exact, rel.API_EXACT_SLUG),
+        (ApiRow.slug.ilike(f"{like}%", escape="\\"), rel.API_SLUG_PREFIX),
+        (ApiRow.slug.ilike(f"%{like}%", escape="\\"), rel.API_SLUG_CONTAINS),
+        (ApiRow.name.ilike(f"%{like}%", escape="\\"), rel.API_NAME),
+        (tags.ilike(f"%{like}%", escape="\\"), rel.API_TAGS),
+        (ApiRow.description.ilike(f"%{like}%", escape="\\"), rel.API_DESCRIPTION),
+        else_=0,
+    )
+    return [score.desc()]
 
 
 class SqlApiRepository:
@@ -117,7 +137,7 @@ class SqlApiRepository:
                 s.execute(
                     select(ApiRow)
                     .where(*conditions)
-                    .order_by(ApiRow.slug)
+                    .order_by(*_ranking(query.text), ApiRow.slug)
                     .limit(query.limit)
                     .offset(query.offset)
                 )
