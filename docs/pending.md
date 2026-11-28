@@ -26,6 +26,8 @@
 
 ## Resueltos
 
+- **Deprecación con sunset** (28 nov 2026): al deprecar una versión se indica `sunset` (futuro) y `successor` (publicada); no se retira antes del sunset salvo admin con `force`. Docs con cabeceras `Deprecation`/`Sunset`/`Link`, y `GET /me/migrations` lista qué dependencias de tus APIs se están retirando. No hay canal de notificación activo (email/webhook).
+
 - **Vault, binarios y SSE nativo** (28 nov 2026): `vault://<mount>/<ruta>#<campo>` (KV v2, solo bajo `MASON_VAULT_PREFIX`, caché corta, https salvo loopback, el token no sale en errores; probado contra Vault real). `/try` devuelve `body_encoding: base64` para binarios, enmascarando los bytes antes de codificar. `/try/stream?format=raw` reenvía el cuerpo del upstream tal cual, como `text/plain` o `text/event-stream` con `nosniff` y CSP `sandbox`. WebSocket sigue sin soporte.
 
 - **Búsqueda con ranking y linter con `$ref`** (28 nov 2026): resultados por relevancia (slug exacto > prefijo > contiene > nombre > etiquetas > descripción; en operaciones, ruta/operationId exactos primero), idéntico en memoria y Postgres, con índices trigram (migración 0008). El linter resuelve `$ref` locales. Se mantiene la semántica de subcadena (no `tsvector`) para no perder búsquedas parciales como `/orders/{id}`.

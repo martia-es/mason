@@ -8,6 +8,7 @@ from catalog.adapters.inbound.http.schemas import (
     MemberRequest,
     MemberResponse,
     MeResponse,
+    MigrationItem,
     TeamRequest,
     TeamResponse,
 )
@@ -96,3 +97,10 @@ def remove_member(slug: str, subject: str, request: Request, who: Who) -> Respon
     if not removed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Member not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/me/migrations", response_model=list[MigrationItem])
+def my_migrations(request: Request, who: Who) -> list[MigrationItem]:
+    """What your teams must migrate: dependencies of your APIs that are deprecated or retired,
+    earliest sunset first."""
+    return [MigrationItem(**vars(i)) for i in _c(request).list_migrations.execute(who)]

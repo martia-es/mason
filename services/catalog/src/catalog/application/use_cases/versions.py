@@ -1,4 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from typing import Any
 
 from catalog.application.errors import (
@@ -14,6 +16,7 @@ from catalog.application.ports.outbound.contract_validator import ContractValida
 from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
 from catalog.domain.entities.api import Api, Lifecycle
 from catalog.domain.entities.api_version import ApiVersion
+from catalog.domain.exceptions import InvalidDeprecation
 from catalog.domain.services import compat, linter
 from catalog.domain.services.hashing import contract_sha256
 from catalog.domain.services.semver import SemVer
@@ -148,13 +151,46 @@ class GetVersion:
         return found
 
 
-class TransitionVersion:
-    def __init__(self, versions: ApiVersionRepository) -> None:
-        self._versions = versions
+def _today() -> date:
+    return datetime.now(UTC).date()
 
-    def execute(self, slug: str, version: str, target: Lifecycle) -> ApiVersion:
+
+@dataclass(frozen=True)
+class TransitionOptions:
+    sunset: date | None = None  # only when deprecating
+    successor: str | None = None  # only when deprecating
+    force: bool = False  # only when retiring before the sunset date
+
+
+class TransitionVersion:
+    def __init__(self, versions: ApiVersionRepository, today: Callable[[], date] = _today) -> None:
+        self._versions = versions
+        self._today = today
+
+    def execute(
+        self,
+        slug: str,
+        version: str,
+        target: Lifecycle,
+        options: TransitionOptions = TransitionOptions(),
+    ) -> ApiVersion:
         found = GetVersion(self._versions).execute(slug, version)
-        found.transition_to(target)
+        if target is not Lifecycle.DEPRECATED and (options.sunset or options.successor):
+            raise InvalidDeprecation("sunset and successor only apply when deprecating")
+        if target is not Lifecycle.RETIRED and options.force:
+            raise InvalidDeprecation("force only applies when retiring")
+        if target is Lifecycle.DEPRECATED:
+            if options.successor is not None:
+                nxt = self._versions.get(slug, options.successor)
+                if nxt is None:
+                    raise InvalidDeprecation(f"Successor '{options.successor}' does not exist")
+                if nxt.lifecycle is not Lifecycle.PUBLISHED:
+                    raise InvalidDeprecation(f"Successor '{options.successor}' is not published")
+            found.deprecate(today=self._today(), sunset=options.sunset, successor=options.successor)
+        elif target is Lifecycle.RETIRED:
+            found.retire(today=self._today(), force=options.force)
+        else:
+            found.transition_to(target)
         self._versions.save_lifecycle(found)
         return found
 

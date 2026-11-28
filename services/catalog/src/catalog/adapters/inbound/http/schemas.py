@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -37,6 +37,15 @@ class DependencyResponse(BaseModel):
 
 class TransitionRequest(BaseModel):
     target: Lifecycle
+
+
+class VersionTransitionRequest(BaseModel):
+    target: Lifecycle
+    sunset: date | None = Field(default=None, description="solo al deprecar: último día de soporte")
+    successor: str | None = Field(
+        default=None, description="solo al deprecar: versión a la que migrar"
+    )
+    force: bool = Field(default=False, description="solo admin: retirar antes del sunset")
 
 
 class ApiResponse(BaseModel):
@@ -80,6 +89,9 @@ class VersionSummary(BaseModel):
     lint_score: int
     lint_findings: list[LintFindingResponse]
     created_at: datetime
+    deprecated_at: datetime | None = None
+    sunset: date | None = None
+    successor: str | None = None
 
     @classmethod
     def from_domain(cls, v: ApiVersion) -> "VersionSummary":
@@ -90,6 +102,9 @@ class VersionSummary(BaseModel):
             lint_score=v.lint_score,
             lint_findings=[LintFindingResponse(**vars(f)) for f in v.lint_findings],
             created_at=v.created_at,
+            deprecated_at=v.deprecated_at,
+            sunset=v.sunset,
+            successor=v.successor,
         )
 
 
@@ -202,6 +217,8 @@ class DocsResponse(BaseModel):
     api_lifecycle: Lifecycle
     version_lifecycle: Lifecycle
     deprecated: bool
+    sunset: date | None = None
+    successor: str | None = None
     title: str
     version: str
     description: str
@@ -325,3 +342,14 @@ class MeResponse(BaseModel):
     name: str
     is_admin: bool
     auth_enabled: bool
+
+
+class MigrationItem(BaseModel):
+    """One thing a team has to act on: an API of theirs depends on something being phased out."""
+
+    api_slug: str
+    depends_on_slug: str
+    version: str | None  # None: the whole API is deprecated
+    status: Literal["deprecated", "retired"]
+    sunset: date | None
+    successor: str | None
