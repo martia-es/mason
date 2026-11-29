@@ -1,6 +1,7 @@
 import { Suspense, createContext, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, Outlet, useMatch, useMatches } from 'react-router-dom'
+import { useCurrentUser } from '../auth/useCurrentUser'
 import { OverlayHost } from '../components/overlay'
 import { Icon, cx } from '../components/ui'
 
@@ -47,6 +48,18 @@ function NavItem({ item }: { item: (typeof NAV)[number] }) {
   )
 }
 
+function Foot() {
+  const me = useCurrentUser()
+  return me.signOut
+    ? <div className="foot"><button className="btn sec sm" onClick={me.signOut}>Sign out</button></div>
+    : <div className="foot">Local mode · no sign-in</div>
+}
+
+function Profile() {
+  const me = useCurrentUser()
+  return <Link className="profile" to="/me"><span className="av">{me.initials}</span><span>{me.name}</span></Link>
+}
+
 export default function AppShell() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const bleed = useMatches().some((m) => (m.handle as { bleed?: boolean } | undefined)?.bleed)
@@ -56,12 +69,12 @@ export default function AppShell() {
         <aside className="side">
           <Link className="brand" to="/"><img src="/logo.png" alt="" /><span>Mason</span></Link>
           {NAV.map((n) => <NavItem key={n.to} item={n} />)}
-          <div className="foot">Local mode · no sign-in</div>
+          <Foot />
         </aside>
         <div className="main">
           <header className="top">
             <div className="crumb" ref={setSlot} />
-            <Link className="profile" to="/me"><span className="av">LF</span><span>Lena Fischer</span></Link>
+            <Profile />
           </header>
           <div className={cx('content', bleed && 'bleed')} id="content">
             <Suspense fallback={<div className="page"><div className="muted">Loading…</div></div>}>

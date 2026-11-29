@@ -1,3 +1,4 @@
+import { getToken, refreshSession } from '../auth/auth'
 import { createClient } from './http/client'
 import { createHttpRepository } from './http/repository'
 import { createMemoryRepository, type Repository } from './repository'
@@ -7,6 +8,6 @@ import { createMemoryRepository, type Repository } from './repository'
  * anything else uses the in-browser mock data.
  */
 export function selectRepository(): Repository {
-  if (import.meta.env.VITE_DATA === 'http') return createHttpRepository(createClient(import.meta.env.VITE_API_URL ?? '/api'))
+  if (import.meta.env.VITE_DATA === 'http') return createHttpRepository(createClient(import.meta.env.VITE_API_URL ?? '/api', undefined, getToken, refreshSession))
   return createMemoryRepository()
 }

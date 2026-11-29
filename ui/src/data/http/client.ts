@@ -23,8 +23,20 @@ export function describeDetail(detail: unknown): string {
 export type Fetcher = typeof fetch
 
 /** Small JSON client for services/catalog. `base` is where the API lives (the dev server proxies `/api`). */
-export function createClient(base = '/api', fetcher: Fetcher = (...a) => fetch(...a), token?: () => string | undefined) {
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export function createClient(
+  base = '/api',
+  fetcher: Fetcher = (...a) => fetch(...a),
+  token?: () => string | undefined,
+  /** Called on a 401; resolve true when a fresh token is available so the request is retried once. */
+  onUnauthorized?: () => Promise<boolean>,
+) {
+  const failure = (res: Response, json: unknown) => {
+    const detail = json && typeof json === 'object' && 'detail' in json ? (json as { detail: unknown }).detail : json
+    const fallback = res.status === 403 ? 'You don’t have permission to do this.' : res.statusText
+    return new ApiError(describeDetail(detail ?? fallback), res.status, detail)
+  }
+
+  async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     const t = token?.()
@@ -38,16 +50,14 @@ export function createClient(base = '/api', fetcher: Fetcher = (...a) => fetch(.
     if (res.status === 204) return undefined as T
     const text = await res.text()
     const json = text ? safeJson(text) : undefined
-    if (!res.ok) {
-      const detail = json && typeof json === 'object' && 'detail' in json ? (json as { detail: unknown }).detail : json
-      throw new ApiError(describeDetail(detail ?? res.statusText), res.status, detail)
-    }
+    if (res.status === 401 && retry && onUnauthorized && (await onUnauthorized())) return request<T>(method, path, body, false)
+    if (!res.ok) throw failure(res, json)
     return json as T
   }
   const safeJson = (s: string) => { try { return JSON.parse(s) } catch { return undefined } }
 
   /** POST that answers with a text/event-stream (Mason's `/try/stream`): calls `on` per event. */
-  async function stream(path: string, body: unknown, on: (event: string, data: Record<string, unknown>) => void, signal?: AbortSignal) {
+  async function stream(path: string, body: unknown, on: (event: string, data: Record<string, unknown>) => void, signal?: AbortSignal, retry = true): Promise<void> {
     const headers: Record<string, string> = { Accept: 'text/event-stream', 'Content-Type': 'application/json' }
     const t = token?.()
     if (t) headers.Authorization = `Bearer ${t}`
@@ -58,11 +68,8 @@ export function createClient(base = '/api', fetcher: Fetcher = (...a) => fetch(.
       if (signal?.aborted) return
       throw new ApiError('Can’t reach the catalog service. Is it running?', 0)
     }
-    if (!res.ok) {
-      const json = safeJson(await res.text())
-      const detail = json && typeof json === 'object' && 'detail' in json ? (json as { detail: unknown }).detail : json
-      throw new ApiError(describeDetail(detail ?? res.statusText), res.status, detail)
-    }
+    if (res.status === 401 && retry && onUnauthorized && (await onUnauthorized())) return stream(path, body, on, signal, false)
+    if (!res.ok) throw failure(res, safeJson(await res.text()))
     const reader = res.body?.getReader()
     if (!reader) return
     const decoder = new TextDecoder()

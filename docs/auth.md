@@ -45,6 +45,23 @@ salvo `MASON_INSECURE_DEV=true` (solo desarrollo local).
 `actor` en la auditoría es el `sub` del usuario (ya no la IP). El límite por cliente del proxy agrupa por
 usuario, así que varios usuarios tras el mismo proxy inverso no se penalizan entre sí.
 
+## Login en la UI
+
+Con `VITE_AUTH=oidc` la UI exige sesión; sin ella (por defecto) sigue el modo local con identidad mock.
+Flujo: Authorization Code + PKCE (S256) como cliente público (`mason-portal`), con `oidc-client-ts`.
+
+- Variables: `VITE_OIDC_AUTHORITY` (obligatoria, el *issuer*), `VITE_OIDC_CLIENT_ID` (`mason-portal`),
+  `VITE_OIDC_ADMIN_ROLE` (`mason-admin`), `VITE_OIDC_ROLES_CLAIM` (`realm_access.roles`).
+- **El token vive solo en memoria** (nunca en `localStorage`). Al recargar se pierde y la UI vuelve a pasar por el IdP,
+  que reabre la sesión sin pedir credenciales mientras su cookie siga viva. Solo el `state` y el *code verifier* de un
+  login en curso pasan por `sessionStorage`.
+- Se renueva solo con el *refresh token* (sin iframes). Un 401 intenta un refresh y reintenta una vez; si falla, va a login.
+  Un 403 muestra el motivo del servicio («no tienes permiso…»).
+- La identidad (nombre, email, admin) se lee del token **solo para mostrarla**; la autorización la decide siempre el servicio.
+- `make dev AUTH=oidc` levanta Keycloak (puerto `KC_PORT`, 8180 por defecto para no chocar con el 8080 de otras herramientas), el backend en modo `oidc` y la UI con login. El client del realm necesita
+  `pkce.code.challenge.method=S256` y `post.logout.redirect.uris`: si ya tenías el realm importado, recréalo
+  (`make db-reset` o `docker compose down -v`), porque Keycloak solo importa el JSON la primera vez.
+
 ## Despliegue
 
 - `MASON_MAX_BODY_BYTES` (5 MiB): tope de cualquier cuerpo, aplicado mientras se recibe (413).
