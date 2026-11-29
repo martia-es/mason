@@ -230,7 +230,8 @@ def test_missing_credentials_and_unavailable_secret(
 ) -> None:
     e = make("memory", request, upstream, wiring(), credentials={})
     r = e.call(path="/echo/{id}", path_params={"id": "1"})
-    assert r.status_code == 409 and "key" in r.json()["detail"]
+    assert r.status_code == 200  # las credenciales son opcionales: sale sin inyectar nada
+    assert "x-api-key" not in {k.lower() for k in seen(e)["headers"]}
     assert e.call(path="/public").status_code == 200  # las públicas no necesitan nada
     upstream.requests.clear()
     # referencia válida pero variable sin definir en el servidor

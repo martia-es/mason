@@ -42,12 +42,13 @@ export default function Overview() {
           </Card>
           <Card
             title="Design findings"
+            className={fs.length ? 'findings' : undefined}
             count={fs.length ? `${fs.length} to review` : 'none'}
             action={<span className="faint small" style={{ fontWeight: 500 }}>linter, version {v.v}</span>}
           >
             {fs.length ? fs.map((f, i) => (
               <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}>
-                <Chip cls={tone(f.rule)} mono>{f.rule}</Chip><span className="ell">{f.text}</span>
+                <Chip cls="bad" mono>{f.rule}</Chip><span className="ell">{f.text}</span>
               </div>
             )) : <Empty>No findings. This contract follows every design rule.</Empty>}
           </Card>

@@ -106,8 +106,8 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
         </div>
       </Card>
       {done.fs.length > 0 && (
-        <Card title="Design findings" count={done.fs.length}>
-          {done.fs.map((f, i) => <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><Chip mono>{f[0]}</Chip><span>{f[1]}</span></div>)}
+        <Card title="Design findings" count={done.fs.length} className="findings">
+          {done.fs.map((f, i) => <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><Chip cls="bad" mono>{f[0]}</Chip><span>{f[1]}</span></div>)}
           <div className="pad faint small" style={{ borderTop: '1px solid var(--line)' }}>The selected team’s policy decides whether this score blocks the import.</div>
         </Card>
       )}
@@ -129,7 +129,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
           <b>{st.errs.length} {st.errs.length === 1 ? 'problem' : 'problems'} to fix. Nothing will be created.</b>
           {st.errs.map((e, i) => <span key={i}><span className="mono">{e[0]}</span> · {e[1]}</span>)}
           {st.errs.some((e) => e[0] === 'openapi') && st.sp.ver && (
-            <div className="row"><button className="btn sm" onClick={() => { setText(upgradeTo31(text)); setDone(null) }}>Convert to 3.1</button><span className="help">Only changes the version number. Syntax specific to 3.0, like nullable, may still need fixing.</span></div>
+            <div className="row"><button className="btn sm fix" onClick={() => { setText(upgradeTo31(text)); setDone(null) }}>Convert to 3.1</button><span className="help">Only changes the version number. Syntax specific to 3.0, like nullable, may still need fixing.</span></div>
           )}
         </div></div>
       )}
@@ -156,8 +156,8 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
         </Card>
       )}
       {!st.errs.length && (
-        <Card title="Design findings" count={st.fs.length || 'none'}>
-          {st.fs.length ? st.fs.map((f, i) => <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><Chip mono>{f[0]}</Chip><span>{f[1]}</span></div>) : <div className="pad muted">Nothing to review.</div>}
+        <Card title="Design findings" count={st.fs.length || 'none'} className={st.fs.length ? 'findings' : undefined}>
+          {st.fs.length ? st.fs.map((f, i) => <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><Chip cls="bad" mono>{f[0]}</Chip><span>{f[1]}</span></div>) : <div className="pad muted">Nothing to review.</div>}
         </Card>
       )}
     </>

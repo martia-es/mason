@@ -54,8 +54,8 @@ export function baseUrlOk(u: string) {
 export type BindingStatus = { k: 'ok' } | { k: 'gap'; miss: string[] } | { k: 'none' }
 export function bindingStatus(api: Api, b: Binding | undefined): BindingStatus {
   if (!b) return { k: 'none' }
-  const miss = api.auth.filter((s) => !b.creds[s])
-  return miss.length ? { k: 'gap', miss } : { k: 'ok' }
+  // Credentials are optional: many operations are public or accept alternative schemes.
+  return { k: 'ok' }
 }
 
 export const envPolicy = (envs: GlobalEnv[], name: string): Policy =>

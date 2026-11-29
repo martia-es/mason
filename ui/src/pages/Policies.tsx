@@ -47,7 +47,7 @@ function PolicyEditor({ scope }: { scope: string }) {
   return (
     <>
       <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Policies' }]} />
-      <div className="ph">
+      <div className="ph wide">
         <div className="t"><h1>Lint policies</h1><div className="muted">Set contract quality rules by team. Policies are versioned as YAML.</div></div>
         <span className="sp" />{!readOnly && <button className="btn pri" onClick={submit}>Save policy</button>}
       </div>
@@ -67,6 +67,7 @@ function PolicyEditor({ scope }: { scope: string }) {
           </label>
         </div>
       </section>
+      <div className="pol">
       <Card title="Design rules" count={RULES_META.length}>
         <div className="tr th" style={{ gridTemplateColumns: 'minmax(0,1fr) 110px 150px' }}><span>Rule</span><span>Status</span><span>Severity</span></div>
         {RULES_META.map((r) => {
@@ -83,6 +84,7 @@ function PolicyEditor({ scope }: { scope: string }) {
         })}
       </Card>
       <Card title="Versioned policy source" action={<span className="chip">YAML</span>}><pre className="code">{toYaml(scope, draft)}</pre></Card>
+      </div>
     </>
   )
 }

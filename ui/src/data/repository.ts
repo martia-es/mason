@@ -81,6 +81,7 @@ export interface Repository {
   removeVar(scope: VarScope, key: string): Promise<void>
 
   listTeams(): Promise<Team[]>
+  createTeam(slug: string, name: string): Promise<void>
   addMember(team: string, name: string, role: 'owner' | 'member'): Promise<void>
   removeMember(team: string, index: number): Promise<void>
 
@@ -194,6 +195,11 @@ export function createMemoryRepository(seed: SeedState = createSeed(), opts: { o
     async removeVar(scope, key) { await wait(); s.vars[scope] = (s.vars[scope] ?? []).filter((r) => r.key !== key) },
 
     async listTeams() { await wait(); return clone(s.teams) },
+    async createTeam(slug, name) {
+      await wait()
+      if (s.teams.some((x) => x.slug === slug)) throw new Error(`Team '${slug}' already exists.`)
+      s.teams.push({ slug, name, members: [] })
+    },
     async addMember(team, name, role) {
       await wait()
       const t = s.teams.find((x) => x.slug === team)!

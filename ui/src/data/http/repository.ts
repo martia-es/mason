@@ -185,6 +185,7 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       }))
     },
     // Memberships are keyed by identity: the "name" typed in the dialog is the person's username (subject).
+    async createTeam(slug, name) { await client.post('/teams', { slug, name }) },
     async addMember(team, name, role) { await client.put(`/teams/${team}/members/${encodeURIComponent(name)}`, { role }) },
     async removeMember(team, index) {
       const m = (await client.get<MemberDto[]>(`/teams/${team}/members`))[index]

@@ -1,6 +1,7 @@
 # Mason: todo el entorno local con un comando.
 #
-#   make dev     backend (en memoria, vacío) + UI contra el backend   <- lo normal
+#   make dev     Postgres (Docker, persistente) + backend + UI   <- lo normal
+#   make dev-mem igual pero con el backend en memoria (se pierde todo al parar)
 #   make seed    (opcional) siembra datos de demo en un backend ya arrancado
 #   make mock    solo la UI, con datos en memoria (no necesita backend)
 #   make help    lista de comandos
@@ -9,14 +10,28 @@
 # (8765 y no 8000 por defecto para no chocar con otros servicios locales.)
 
 API_PORT ?= 8765
+# Postgres en 5455 y no 5432/5433, que suelen estar ocupados (los comentarios en línea meten espacios en el valor).
+PG_PORT  ?= 5455
 UI_PORT  ?= 5173
 API_URL  := http://localhost:$(API_PORT)
 RUN_DIR  := .run
 # Local development only: the test console (proxy) on, without sign-in, allowed to reach this machine.
+DB_URL   := postgresql+psycopg://mason:mason@localhost:$(PG_PORT)/catalog
+DB_ENV   := DATABASE_URL=$(DB_URL) MASON_AUTO_MIGRATE=true
+KC_PORT  ?= 8180
+COMPOSE  := POSTGRES_PORT=$(PG_PORT) KEYCLOAK_PORT=$(KC_PORT) docker compose -f infra/docker-compose.yml
 DEV_ENV  := MASON_PROXY_ENABLED=true MASON_INSECURE_DEV=true MASON_PROXY_ALLOWED_NETWORKS=127.0.0.0/8
 
+# `make dev AUTH=oidc`: sign-in with Keycloak (realm `mason`: alice/alice, bob/bob, root/root admin).
+AUTH     ?= off
+ifeq ($(AUTH),oidc)
+KC_ISSUER := http://localhost:$(KC_PORT)/realms/mason
+AUTH_ENV  := MASON_AUTH_MODE=oidc MASON_OIDC_ISSUER=$(KC_ISSUER) MASON_OIDC_AUDIENCE=mason MASON_OIDC_JWKS_URL=$(KC_ISSUER)/protocol/openid-connect/certs MASON_OIDC_ADMIN_ROLE=mason-admin
+UI_ENV    := VITE_AUTH=oidc VITE_OIDC_AUTHORITY=$(KC_ISSUER)
+endif
+
 .DEFAULT_GOAL := help
-.PHONY: help dev mock api seed install test check build stop clean
+.PHONY: help dev dev-mem db db-reset mock api seed install test check build stop clean
 
 help: ## Muestra esta ayuda
 	@echo "Uso: make <comando>   (API_PORT=$(API_PORT) UI_PORT=$(UI_PORT))\n"
@@ -34,7 +49,36 @@ services/catalog/.venv: services/catalog/uv.lock
 install: ui/node_modules services/catalog/.venv ## Instala las dependencias de la UI y del backend
 
 # ---------- ejecución ----------
-dev: install ## Backend vacío + UI contra el backend (Ctrl+C lo apaga todo)
+db: ## Levanta Postgres en Docker (volumen persistente)
+	$(COMPOSE) up -d --wait postgres
+
+db-reset: ## Borra la base de datos local (volumen incluido)
+	$(COMPOSE) down -v
+
+dev: install db ## Postgres + backend + UI (los datos persisten; Ctrl+C apaga backend y UI). AUTH=oidc añade login con Keycloak
+	@$(if $(AUTH_ENV),$(COMPOSE) up -d keycloak && echo "Keycloak en $(KC_ISSUER) (puede tardar ~20 s en responder)",true)
+	@for p in $(API_PORT) $(UI_PORT); do \
+	  if lsof -ti tcp:$$p -sTCP:LISTEN >/dev/null 2>&1; then \
+	    echo "El puerto $$p ya está en uso. Libéralo, usa 'make stop', o elige otro: make dev API_PORT=9000 UI_PORT=3000"; exit 1; \
+	  fi; \
+	done
+	@mkdir -p $(RUN_DIR)
+	@set -e; \
+	( cd services/catalog && exec env $(DEV_ENV) $(DB_ENV) $(AUTH_ENV) uv run uvicorn catalog.main:app --port $(API_PORT) ) > $(RUN_DIR)/backend.log 2>&1 & \
+	BACK=$$!; \
+	trap 'kill $$BACK 2>/dev/null; wait $$BACK 2>/dev/null; echo "\nApagado."' EXIT INT TERM; \
+	printf "Arrancando el backend en $(API_URL) "; \
+	for i in $$(seq 1 60); do \
+	  if curl -sf $(API_URL)/health >/dev/null 2>&1; then break; fi; \
+	  if ! kill -0 $$BACK 2>/dev/null; then echo "\nEl backend no arrancó:"; tail -15 $(RUN_DIR)/backend.log; exit 1; fi; \
+	  printf "."; sleep 0.5; \
+	done; \
+	curl -sf $(API_URL)/health >/dev/null || { echo "\nEl backend no responde. Mira $(RUN_DIR)/backend.log"; exit 1; }; \
+	echo " listo"; \
+	echo "\n  UI       http://localhost:$(UI_PORT)\n  Backend  $(API_URL)  (logs: $(RUN_DIR)/backend.log)\n"; \
+	cd ui && $(UI_ENV) MASON_API_URL=$(API_URL) npx vite --mode api --port $(UI_PORT) --strictPort
+
+dev-mem: install ## Como dev pero con el backend en memoria (vacío, no persiste)
 	@for p in $(API_PORT) $(UI_PORT); do \
 	  if lsof -ti tcp:$$p -sTCP:LISTEN >/dev/null 2>&1; then \
 	    echo "El puerto $$p ya está en uso. Libéralo, usa 'make stop', o elige otro: make dev API_PORT=9000 UI_PORT=3000"; exit 1; \
@@ -59,8 +103,8 @@ dev: install ## Backend vacío + UI contra el backend (Ctrl+C lo apaga todo)
 mock: install ## Solo la UI, con los datos en memoria del mock
 	cd ui && npx vite --port $(UI_PORT) --strictPort
 
-api: install ## Solo el backend en memoria (sin datos)
-	cd services/catalog && env $(DEV_ENV) uv run uvicorn catalog.main:app --port $(API_PORT)
+api: install db ## Solo el backend contra Postgres
+	cd services/catalog && env $(DEV_ENV) $(DB_ENV) uv run uvicorn catalog.main:app --port $(API_PORT)
 
 seed: ## Siembra datos de demo en un backend ya arrancado
 	cd ui && MASON_API_URL=$(API_URL) node scripts/seed-backend.ts

@@ -40,7 +40,7 @@ describe('variables and secrets', () => {
   it('reports how ready an API is in an environment', () => {
     const a = createSeed().apis.find((x) => x.slug === 'orders')!
     expect(bindingStatus(a, undefined)).toEqual({ k: 'none' })
-    expect(bindingStatus(a, { name: 'dev', url: 'x', creds: { bearer: 'r' } })).toEqual({ k: 'gap', miss: ['apiKey'] })
+    expect(bindingStatus(a, { name: 'dev', url: 'x', creds: {} })).toEqual({ k: 'ok' })
     expect(bindingStatus(a, { name: 'dev', url: 'x', creds: { bearer: 'r', apiKey: 'r' } })).toEqual({ k: 'ok' })
   })
 })

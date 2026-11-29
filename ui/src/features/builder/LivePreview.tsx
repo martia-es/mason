@@ -18,8 +18,8 @@ export default function LivePreview({ contract }: { contract: string }) {
           <span className="help">{sp.ops.length} {sp.ops.length === 1 ? 'operation' : 'operations'}. Score uses the default policy; the owner team’s policy applies on import.</span>
         </div>
       </Card>
-      <Card title="Design findings" count={fs.length || 'none'}>
-        {fs.length ? fs.map((f, i) => <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><Chip mono>{f[0]}</Chip><span>{f[1]}</span></div>) : <div className="pad muted">{sp.ops.length ? 'Nothing to review.' : 'Findings appear once there are endpoints.'}</div>}
+      <Card title="Design findings" count={fs.length || 'none'} className={fs.length ? 'findings' : undefined}>
+        {fs.length ? fs.map((f, i) => <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><Chip cls="bad" mono>{f[0]}</Chip><span>{f[1]}</span></div>) : <div className="pad muted">{sp.ops.length ? 'Nothing to review.' : 'Findings appear once there are endpoints.'}</div>}
       </Card>
     </div>
   )
