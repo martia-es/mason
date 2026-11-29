@@ -2,8 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, Chip, Icon, Method, Score, cx } from '../components/ui'
 import { toast } from '../components/overlay'
-import { useApis, useEnvs, useFetchContract, useImportVersion, usePolicies, useSaveBinding } from '../data/queries'
-import { DEPT } from '../data/seed'
+import { useCurrentUser } from '../auth/useCurrentUser'
+import { useApis, useEnvs, useFetchContract, useImportVersion, usePolicies, useSaveBinding, useTeams } from '../data/queries'
 import { SAMPLE, applyPolicy, baseUrlOf, parseSpec, secretRef, slugify, upgradeTo31 } from '../domain/openapi'
 import type { FindingRef } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
@@ -31,12 +31,16 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
   const [text, setText] = useState(fromBuilder ?? '')
   const [file, setFile] = useState('')
   const [slugInput, setSlugInput] = useState<string | null>(null)
-  const [owner, setOwner] = useState('team-payments')
+  const [ownerPick, setOwnerPick] = useState('')
   const [drag, setDrag] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
   const [serverErr, setServerErr] = useState('')
 
-  const owners = useMemo(() => [...new Set(apis.map((x) => x.owner))].sort(), [apis])
+  // The teams you can publish for: yours (all of them for a platform admin). The service enforces it too.
+  const me = useCurrentUser()
+  const teams = useTeams()
+  const choices = useMemo(() => teams.filter((t) => !me.subject || me.admin || t.members.some((m) => m.subject === me.subject)), [teams, me.subject, me.admin])
+  const owner = choices.some((t) => t.slug === ownerPick) ? ownerPick : (choices[0]?.slug ?? '')
 
   // Everything below is derived from the inputs, so there is nothing to keep in sync by hand.
   const st = useMemo(() => {
@@ -52,7 +56,8 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
     return { sp, slug, ex, errs, dup, fs, score, empty: !text.trim() }
   }, [text, slugInput, owner, apis, policies])
 
-  const ok = !done && !st.empty && !st.errs.length
+  const noTeam = !st.ex && !owner
+  const ok = !done && !st.empty && !st.errs.length && !noTeam
   const loadFile = (f?: File) => {
     if (!f) return
     if (f.size > 2e6) return toast('That file is over 2 MB')
@@ -91,7 +96,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
   }
 
   const hint = done ? 'It can’t change later.' : st.ex ? `Already exists: this adds a version to ${st.ex.name}.` : 'Lowercase letters, numbers and dashes. It can’t change later.'
-  const why = done ? 'Imported. Use “Import another” for the next one.' : st.empty ? 'Add a contract to start.' : st.errs.length ? 'Fix the problems on the right, then it updates.' : 'Valid. Ready to import.'
+  const why = done ? 'Imported. Use “Import another” for the next one.' : st.empty ? 'Add a contract to start.' : st.errs.length ? 'Fix the problems on the right, then it updates.' : noTeam ? 'Pick an owner team to continue.' : 'Valid. Ready to import.'
   const { sp } = st
 
   const preview = done ? (
@@ -208,10 +213,10 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
             <div className="lbl">2 · Details</div>
             <label className="f">Slug<input className="input mono" value={st.slug} onChange={(e) => setSlugInput(e.target.value)} placeholder="shipping-labels" autoComplete="off" /><span className="help">{hint}</span></label>
             <label className="f">Owner team
-              <select className="input" disabled={!!st.ex} value={st.ex ? st.ex.owner : owner} onChange={(e) => setOwner(e.target.value)}>
-                {owners.map((o) => <option key={o} value={o}>{DEPT[o] ?? o} · {o}</option>)}
+              <select className="input" disabled={!!st.ex || !choices.length} value={st.ex ? st.ex.owner : owner} onChange={(e) => setOwnerPick(e.target.value)}>
+                {choices.map((t) => <option key={t.slug} value={t.slug}>{t.name} · {t.slug}</option>)}
               </select>
-              <span className="help">{st.ex && !done ? 'Kept from the existing API.' : 'The team people ask when the docs are not enough.'}</span>
+              <span className="help">{st.ex && !done ? 'Kept from the existing API.' : noTeam ? <>You are not on any team yet. <Link to="/teams">Create one in Teams</Link>, or ask an owner to add you.</> : 'The team people ask when the docs are not enough.'}</span>
             </label>
           </div>
           <div className="row"><button className="btn pri" disabled={!ok} onClick={doImport}>Import as draft</button><span className="help">{why}</span></div>

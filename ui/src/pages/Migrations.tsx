@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Banner, Card, Chip, StatusChip } from '../components/ui'
 import { useApis, useDeps, useTeams } from '../data/queries'
 import { DEPT } from '../data/seed'
+import { useCurrentUser } from '../auth/useCurrentUser'
 import { Crumb } from '../layout/AppShell'
 
 const cols = 'minmax(0,1.15fr) minmax(0,1.15fr) 130px 140px minmax(0,1fr)'
@@ -11,7 +12,9 @@ export default function Migrations() {
   const deps = useDeps()
   const teams = useTeams()
   const [params, setParams] = useSearchParams()
-  const team = params.get('team') ?? 'team-payments'
+  const me = useCurrentUser()
+  const mine = teams.filter((t) => t.members.some((m) => (me.subject ? m.subject === me.subject : m.name === me.name)))
+  const team = params.get('team') ?? (mine[0] ?? teams[0])?.slug ?? ''
   const find = (slug: string) => apis.find((a) => a.slug === slug)
 
   const rows = deps

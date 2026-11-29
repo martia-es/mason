@@ -205,3 +205,40 @@ describe('add a team member', () => {
     expect(await screen.findByText(/People show up here after their first sign-in/)).toBeInTheDocument()
   })
 })
+
+
+describe('new API: owner team', () => {
+  const contract = JSON.stringify({ openapi: '3.1.0', info: { title: 'Pets', version: '1.0.0' }, paths: { '/pets': { get: { summary: 'List pets' } } } })
+
+  async function paste(user: ReturnType<typeof userEvent.setup>) {
+    await open('/new')
+    await user.click(await screen.findByRole('button', { name: 'Import a contract' }))
+    await user.click(await screen.findByRole('button', { name: 'Paste text' }))
+    await user.click(screen.getByPlaceholderText(/openapi: 3\.1\.0/))
+    await user.paste(contract)
+  }
+
+  it('offers the real teams (not the ones of existing APIs) and imports for the first by default', async () => {
+    const user = userEvent.setup()
+    const repo = createMemoryRepository()
+    const calls: string[] = []
+    setRepository({
+      ...repo,
+      listApis: async () => [],
+      listTeams: async () => [{ slug: 'sales', name: 'Sales', members: [] }],
+      importVersion: async (i) => { calls.push(i.owner); return (await repo.listApis())[0] },
+    })
+    await paste(user)
+    expect(await screen.findByRole('option', { name: 'Sales · sales' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Import as draft' }))
+    await waitFor(() => expect(calls).toEqual(['sales']))
+  })
+
+  it('says so and blocks the import when you are on no team', async () => {
+    const user = userEvent.setup()
+    setRepository({ ...createMemoryRepository(), listApis: async () => [], listTeams: async () => [] })
+    await paste(user)
+    expect(await screen.findByText(/You are not on any team yet/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Import as draft' })).toBeDisabled()
+  })
+})
