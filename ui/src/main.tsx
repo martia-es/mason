@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router-dom'
 import './styles/mason.css'
-import { initAuth, login } from './auth/auth'
+import { initAuth } from './auth/auth'
 import { prefetchAll, queryClient } from './data/queries'
 import { setRepository } from './data/repository'
 import { selectRepository } from './data/select'
@@ -17,7 +17,7 @@ function SignInError({ message }: { message: string }) {
       <div className="card"><div className="empty">
         <h3>Couldn’t sign you in.</h3>
         <p className="muted">{message}</p>
-        <button className="btn pri" onClick={() => { window.history.replaceState(null, '', '/'); void login('/') }}>Try again</button>
+        <button className="btn pri" onClick={() => window.location.assign('/')}>Try again</button>
       </div></div>
     </div>
   )

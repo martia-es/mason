@@ -28,6 +28,10 @@ ifeq ($(AUTH),oidc)
 KC_ISSUER := http://localhost:$(KC_PORT)/realms/mason
 AUTH_ENV  := MASON_AUTH_MODE=oidc MASON_OIDC_ISSUER=$(KC_ISSUER) MASON_OIDC_AUDIENCE=mason MASON_OIDC_JWKS_URL=$(KC_ISSUER)/protocol/openid-connect/certs MASON_OIDC_ADMIN_ROLE=mason-admin
 UI_ENV    := VITE_AUTH=oidc VITE_OIDC_AUTHORITY=$(KC_ISSUER)
+# Keycloak tarda ~20 s: sin esperar, la UI cargaría antes de que el IdP responda.
+KC_START  := $(COMPOSE) up -d keycloak && printf "Esperando a Keycloak " && for i in $$(seq 1 120); do curl -sf $(KC_ISSUER)/.well-known/openid-configuration >/dev/null && break; printf "."; sleep 1; done; curl -sf $(KC_ISSUER)/.well-known/openid-configuration >/dev/null && echo " listo ($(KC_ISSUER))" || { echo " Keycloak no responde"; exit 1; }
+else
+KC_START  := true
 endif
 
 .DEFAULT_GOAL := help
@@ -56,7 +60,7 @@ db-reset: ## Borra la base de datos local (volumen incluido)
 	$(COMPOSE) down -v
 
 dev: install db ## Postgres + backend + UI (los datos persisten; Ctrl+C apaga backend y UI). con login de Keycloak por defecto (AUTH=off lo desactiva)
-	@$(if $(AUTH_ENV),$(COMPOSE) up -d keycloak && echo "Keycloak en $(KC_ISSUER) (puede tardar ~20 s en responder)",true)
+	@$(KC_START)
 	@for p in $(API_PORT) $(UI_PORT); do \
 	  if lsof -ti tcp:$$p -sTCP:LISTEN >/dev/null 2>&1; then \
 	    echo "El puerto $$p ya está en uso. Libéralo, usa 'make stop', o elige otro: make dev API_PORT=9000 UI_PORT=3000"; exit 1; \
