@@ -25,6 +25,7 @@ from catalog.application.errors import (
     RateLimited,
     RateLimiterUnavailable,
     SecretUnavailable,
+    UnresolvedVariable,
     UpstreamError,
     UpstreamTimeout,
     VersionNotFound,
@@ -52,6 +53,8 @@ def _proxy_errors() -> Iterator[None]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Not found: {e}") from e
     except InvalidProxyRequest as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    except UnresolvedVariable as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     except MissingCredentials as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     except DestinationBlocked as e:

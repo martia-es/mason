@@ -12,19 +12,23 @@ from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryAuditLog,
     InMemoryDependencyRepository,
     InMemoryEnvironmentRepository,
+    InMemoryGlobalEnvironmentRepository,
     InMemoryOperationSearch,
     InMemoryTeamRepository,
     InMemoryUnitOfWork,
+    InMemoryVariableRepository,
 )
 from catalog.adapters.outbound.persistence.sql_audit_log import SqlAuditLog
 from catalog.adapters.outbound.persistence.sql_dependency_repository import SqlDependencyRepository
 from catalog.adapters.outbound.persistence.sql_environment_repository import (
     SqlEnvironmentRepository,
+    SqlGlobalEnvironmentRepository,
 )
 from catalog.adapters.outbound.persistence.sql_operation_search import SqlOperationSearch
 from catalog.adapters.outbound.persistence.sql_repository import SqlApiRepository
 from catalog.adapters.outbound.persistence.sql_team_repository import SqlTeamRepository
 from catalog.adapters.outbound.persistence.sql_unit_of_work import SqlUnitOfWork
+from catalog.adapters.outbound.persistence.sql_variable_repository import SqlVariableRepository
 from catalog.adapters.outbound.persistence.sql_version_repository import SqlApiVersionRepository
 from catalog.adapters.outbound.rate_limit.redis_limiter import RedisRateLimiter
 from catalog.adapters.outbound.rate_limit.sliding_window import SlidingWindowRateLimiter
@@ -37,6 +41,9 @@ from catalog.application.ports.outbound.api_version_repository import ApiVersion
 from catalog.application.ports.outbound.audit_log import AuditLog
 from catalog.application.ports.outbound.dependency_repository import DependencyRepository
 from catalog.application.ports.outbound.environment_repository import EnvironmentRepository
+from catalog.application.ports.outbound.global_environment_repository import (
+    GlobalEnvironmentRepository,
+)
 from catalog.application.ports.outbound.http_forwarder import HttpForwarder
 from catalog.application.ports.outbound.operation_search import OperationSearch
 from catalog.application.ports.outbound.rate_limiter import RateLimiter
@@ -44,8 +51,16 @@ from catalog.application.ports.outbound.secret_resolver import SecretResolver
 from catalog.application.ports.outbound.team_repository import TeamRepository
 from catalog.application.ports.outbound.token_verifier import TokenVerifier
 from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
+from catalog.application.ports.outbound.variable_repository import VariableRepository
 from catalog.application.use_cases.access import AccessPolicy
-from catalog.application.use_cases.apis import GetApi, RegisterApi, SearchApis, TransitionApi
+from catalog.application.use_cases.apis import (
+    DeleteApi,
+    GetApi,
+    RegisterApi,
+    RestoreApi,
+    SearchApis,
+    TransitionApi,
+)
 from catalog.application.use_cases.audit import ListAuditEvents
 from catalog.application.use_cases.dependencies import (
     DeleteDependency,
@@ -55,9 +70,13 @@ from catalog.application.use_cases.dependencies import (
 from catalog.application.use_cases.docs import GetApiDocs
 from catalog.application.use_cases.environments import (
     DeleteEnvironment,
+    DeleteGlobalEnvironment,
     ListEnvironments,
+    ListGlobalEnvironments,
     PutEnvironment,
+    PutGlobalEnvironment,
 )
+from catalog.application.use_cases.fetch_contract import FetchContract
 from catalog.application.use_cases.metadata import UpdateApi
 from catalog.application.use_cases.migrations import ListMigrations
 from catalog.application.use_cases.operations import SearchOperations
@@ -70,6 +89,12 @@ from catalog.application.use_cases.teams import (
     RecordSignIn,
     RemoveMember,
     SetMember,
+)
+from catalog.application.use_cases.variables import (
+    DeleteVariable,
+    ListVariables,
+    PutVariable,
+    ResolveVariables,
 )
 from catalog.application.use_cases.versions import (
     CompareVersions,
@@ -86,6 +111,7 @@ from catalog.bootstrap.settings import (
     load_proxy_settings,
     load_vault_settings,
 )
+from catalog.domain.services.lint_policy import LintPolicies
 
 
 @dataclass
@@ -151,7 +177,10 @@ class Container:
     get_api: GetApi
     search_apis: SearchApis
     transition_api: TransitionApi
+    delete_api: DeleteApi
+    restore_api: RestoreApi
     import_openapi: ImportOpenApi
+    fetch_contract: FetchContract
     list_versions: ListVersions
     get_version: GetVersion
     transition_version: TransitionVersion
@@ -161,6 +190,14 @@ class Container:
     put_environment: PutEnvironment
     list_environments: ListEnvironments
     delete_environment: DeleteEnvironment
+    put_global_environment: PutGlobalEnvironment
+    list_global_environments: ListGlobalEnvironments
+    delete_global_environment: DeleteGlobalEnvironment
+    put_variable: PutVariable
+    list_variables: ListVariables
+    delete_variable: DeleteVariable
+    resolve_variables: ResolveVariables
+    lint_policies: LintPolicies
     try_operation: TryOperation
     list_audit_events: ListAuditEvents
     access: AccessPolicy
@@ -190,25 +227,48 @@ def _assemble(
     teams: TeamRepository,
     auth: AuthWiring,
     deps: DependencyRepository,
+    global_envs: GlobalEnvironmentRepository,
+    variables: VariableRepository,
 ) -> Container:
     access = AccessPolicy(auth.enabled, teams, apis, versions)
+    lint_policies = load_lint_policies()
     return Container(
         register_api=RegisterApi(apis),
         get_api=GetApi(apis),
         search_apis=SearchApis(apis),
-        transition_api=TransitionApi(apis),
-        import_openapi=ImportOpenApi(uow_factory, OpenApi31Validator(), load_lint_policies()),
+        transition_api=TransitionApi(apis, versions),
+        delete_api=DeleteApi(apis, audit, access),
+        restore_api=RestoreApi(apis, audit, access),
+        import_openapi=ImportOpenApi(uow_factory, OpenApi31Validator(), lint_policies),
+        lint_policies=lint_policies,
+        fetch_contract=FetchContract(proxy.forwarder),
         list_versions=ListVersions(apis, versions),
         get_version=GetVersion(versions),
         transition_version=TransitionVersion(versions),
         compare_versions=CompareVersions(versions),
         get_api_docs=GetApiDocs(apis, versions),
         search_operations=SearchOperations(operations),
-        put_environment=PutEnvironment(apis, envs, proxy.secrets),
+        put_environment=PutEnvironment(apis, envs, proxy.secrets, global_envs),
         list_environments=ListEnvironments(apis, envs),
         delete_environment=DeleteEnvironment(envs),
+        put_global_environment=PutGlobalEnvironment(global_envs),
+        list_global_environments=ListGlobalEnvironments(global_envs),
+        delete_global_environment=DeleteGlobalEnvironment(global_envs, envs, variables),
+        put_variable=PutVariable(apis, variables, global_envs, proxy.secrets),
+        list_variables=ListVariables(apis, variables),
+        delete_variable=DeleteVariable(variables),
+        resolve_variables=ResolveVariables(variables, proxy.secrets),
         try_operation=TryOperation(
-            apis, versions, envs, proxy.secrets, proxy.forwarder, proxy.limiter, audit, proxy.policy
+            apis,
+            versions,
+            envs,
+            proxy.secrets,
+            proxy.forwarder,
+            proxy.limiter,
+            audit,
+            proxy.policy,
+            global_envs,
+            ResolveVariables(variables, proxy.secrets),
         ),
         list_audit_events=ListAuditEvents(audit),
         access=access,
@@ -242,6 +302,8 @@ def build_sql_container(
         SqlTeamRepository(engine),
         auth or AuthWiring(enabled=False),
         SqlDependencyRepository(engine),
+        SqlGlobalEnvironmentRepository(engine),
+        SqlVariableRepository(engine),
     )
 
 
@@ -260,6 +322,8 @@ def build_memory_container(
         InMemoryTeamRepository(),
         auth or AuthWiring(enabled=False),
         InMemoryDependencyRepository(),
+        InMemoryGlobalEnvironmentRepository(),
+        InMemoryVariableRepository(),
     )
 
 

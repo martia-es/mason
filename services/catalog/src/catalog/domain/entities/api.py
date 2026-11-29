@@ -1,8 +1,14 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from urllib.parse import urlsplit
 
-from catalog.domain.exceptions import InvalidApi, InvalidLifecycleTransition, OwnerRequired
+from catalog.domain.exceptions import (
+    ApiNotDeletable,
+    InvalidApi,
+    InvalidLifecycleTransition,
+    OwnerRequired,
+)
 
 
 class Lifecycle(StrEnum):
@@ -29,6 +35,8 @@ class Api:
     lifecycle: Lifecycle = Lifecycle.DRAFT
     tags: list[str] = field(default_factory=list)
     repo_url: str | None = None  # git repository holding the API's contract and code
+    deleted_at: datetime | None = None  # soft delete: hidden everywhere, slug stays reserved
+    deleted_by: str | None = None
 
     def __post_init__(self) -> None:
         if not self.owner_team_id.strip():
@@ -61,6 +69,20 @@ class Api:
         if clean_tags is not None:
             self.tags = clean_tags
         self.repo_url = new_repo
+
+    @property
+    def is_deleted(self) -> bool:
+        return self.deleted_at is not None
+
+    def soft_delete(self, by: str, at: datetime) -> None:
+        if self.is_deleted:
+            raise ApiNotDeletable("API is already deleted")
+        if self.lifecycle is Lifecycle.PUBLISHED:
+            raise ApiNotDeletable("A published API has consumers: deprecate it first")
+        self.deleted_at, self.deleted_by = at, by
+
+    def restore(self) -> None:
+        self.deleted_at = self.deleted_by = None
 
     def transition_to(self, target: Lifecycle) -> None:
         if target not in ALLOWED_TRANSITIONS[self.lifecycle]:

@@ -9,6 +9,15 @@
 | Lectura de entornos | `GET /apis/{slug}/environments` devuelve las *referencias* a secretos (no los secretos) a cualquier autenticado. |
 | Sincronización con el directorio | Los equipos se gestionan en Mason; no se sincronizan con grupos del IdP. |
 
+## Pendiente: consola de la UI
+
+| Punto | Detalle |
+|---|---|
+| Cuerpos no JSON | La consola solo envía cuerpos JSON; formulario, multipart y raw siguen siendo de muestra (los campos no se leen). El proxy ya los admite. |
+| Parámetros | La consola deriva los parámetros de la ruta (`{id}`) y de un ejemplo; no lee `parameters` del contrato. |
+| Variables en cabeceras, parámetros y cuerpo | Hoy `{{KEY}}` solo se resuelve en la URL base. Falta decidir si se amplía. |
+| Editar políticas de lint | Son código (`lint-policies.yaml`) y la UI las muestra en solo lectura con `GET /lint-policies`. Editarlas desde la UI exigiría guardarlas en BD y perder el versionado en git: decisión de producto pendiente. |
+
 ## Limitaciones conocidas
 
 | Punto | Detalle |
@@ -25,6 +34,14 @@
 | Pruebas en Postgres/Redis | Requieren `TEST_DATABASE_URL` y `TEST_REDIS_URL`; sin ellas se saltan 78 tests (el CI no permite saltos). |
 
 ## Resueltos
+
+- **Consola real y políticas en la UI** (29 nov 2026): en modo API la consola envía por `/try` y `/try/stream` (errores del proxy traducidos: 403 `readonly`, 409 variable o credencial sin valor, 429, 502/504…; el servicio audita, la UI solo refresca). `GET /lint-policies` (solo lectura) alimenta la página de políticas. `make dev` arranca el backend con `MASON_PROXY_ENABLED`, `MASON_INSECURE_DEV` y `MASON_PROXY_ALLOWED_NETWORKS=127.0.0.0/8` (solo desarrollo local).
+
+- **Variables y secretos por entorno** (29 nov 2026): `GET/PUT/DELETE /variables` (globales, solo admins escriben) y `/apis/{slug}/variables` (equipo propietario). Cada clave existe en todos los entornos (los valores vacíos no se guardan; un entorno nuevo aparece vacío) y la de la API gana sobre la global. Un secreto guarda solo la referencia (`env://`, `vault://`), validada al guardar. `{{KEY}}` se resuelve en la URL base en cada petición del proxy: sin valor → 409 sin salir a la red, URL resultante inválida → 422, y los secretos resueltos se enmascaran en respuesta, cabeceras, URL y auditoría. `GET /apis/{slug}/environments/{name}/resolved` da la vista previa con los secretos enmascarados. Migración 0012 (`env_variable`, `env_variable_value`); borrar un entorno global borra sus valores. La UI en modo API ya usa estos endpoints y `/environments` (el seed los siembra por la API real).
+
+- **Entornos globales** (29 nov 2026): `GET/PUT/DELETE /environments` (descripción y regla de consola `open`/`confirm`/`readonly`); escribir y borrar es solo de admins, leer de cualquier autenticado. Un entorno de API cuyo nombre no exista como global se **adopta** automáticamente (regla `open`), y la migración 0010 agrupa por nombre los existentes. La BD lo impone con FK `ON DELETE RESTRICT`, y la API devuelve 409 si se borra uno con APIs vinculadas. El proxy aplica `readonly` en servidor: solo GET/HEAD, el resto da 403 y se audita como `blocked` sin tocar el upstream (`confirm` es solo de UI). Se mantiene la tabla `environment` por API (no se renombra a `api_environment`).
+
+- **Importar desde URL** (29 nov 2026): `contract_url` en `POST /apis/import` y vista previa en `POST /contracts/fetch`. Acepta el enlace directo a la spec (JSON/YAML) o a una página de docs (Swagger UI, Redoc, `/docs`), de la que extrae la spec; si no hay pista, prueba rutas habituales (máx. 12 peticiones). Usa el forwarder con protección SSRF (redirecciones revalidadas, solo http/https, 5 MB, 10 s) y comparte `MASON_PROXY_ALLOWED_NETWORKS`, así que para APIs internas hay que añadir su red. Se autoriza antes de descargar. UI: pestaña “From URL” en Import. Pendiente: `/contracts/fetch` no tiene rate limit propio y no soporta specs que exijan autenticación.
 
 - **Deprecación con sunset** (28 nov 2026): al deprecar una versión se indica `sunset` (futuro) y `successor` (publicada); no se retira antes del sunset salvo admin con `force`. Docs con cabeceras `Deprecation`/`Sunset`/`Link`, y `GET /me/migrations` lista qué dependencias de tus APIs se están retirando. No hay canal de notificación activo (email/webhook).
 

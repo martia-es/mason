@@ -99,8 +99,10 @@ class ImportOpenApi:
         if block_below is not None and lint_score < block_below:
             raise InvalidContract(
                 [
-                    f"Lint score {lint_score} is below the organization policy threshold "
-                    f"of {block_below} for team '{cmd.owner_team_id}'"
+                    (
+                        f"Lint score {lint_score} is below the organization policy threshold "
+                        f"of {block_below} for team '{cmd.owner_team_id}'"
+                    )
                 ]
             )
 

@@ -10,6 +10,8 @@ from catalog.adapters.inbound.http.schemas import (
     ChangeResponse,
     CompatibilityResponse,
     DiffResponse,
+    FetchContractRequest,
+    FetchContractResponse,
     ImportRequest,
     ImportResponse,
     VersionDetail,
@@ -20,6 +22,7 @@ from catalog.application.errors import (
     ApiAlreadyExists,
     ApiNotFound,
     BreakingChange,
+    ContractFetchFailed,
     Forbidden,
     InvalidContract,
     TeamNotFound,
@@ -41,9 +44,14 @@ def _change(c: Change) -> ChangeResponse:
     )
 
 
-def _parse(body: ImportRequest) -> dict[str, Any]:
+def _parse(body: ImportRequest, request: Request) -> dict[str, Any]:
     if body.contract is not None:
         return body.contract
+    if body.contract_url is not None:
+        try:
+            return _c(request).fetch_contract.execute(body.contract_url).contract
+        except ContractFetchFailed as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": e.errors}) from e
     try:
         parsed = yaml.safe_load(body.contract_yaml or "")
     except yaml.YAMLError as e:
@@ -55,11 +63,22 @@ def _parse(body: ImportRequest) -> dict[str, Any]:
     return parsed
 
 
+@router.post("/contracts/fetch", response_model=FetchContractResponse)
+def fetch_contract(body: FetchContractRequest, request: Request, who: Who) -> FetchContractResponse:
+    """Preview of `contract_url`: downloads and returns the document without saving anything."""
+    try:
+        got = _c(request).fetch_contract.execute(body.url)
+    except ContractFetchFailed as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": e.errors}) from e
+    return FetchContractResponse(source_url=got.source_url, contract=got.contract)
+
+
 @router.post("/apis/import", status_code=status.HTTP_201_CREATED, response_model=ImportResponse)
 def import_openapi(body: ImportRequest, request: Request, who: Who) -> ImportResponse:
-    cmd = ImportOpenApiCommand(body.slug, body.owner_team_id, _parse(body))
     try:
+        # Authorize BEFORE fetching: an unauthorized caller must not make the server fetch URLs.
         _c(request).access.authorize_publish(who, body.slug, body.owner_team_id)
+        cmd = ImportOpenApiCommand(body.slug, body.owner_team_id, _parse(body, request))
         result = _c(request).import_openapi.execute(cmd)
     except TeamNotFound as e:
         raise HTTPException(

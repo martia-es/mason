@@ -13,6 +13,21 @@ Se parte de la **fase 2: catálogo y portal de consumo**. Ya existe `services/ca
 registro de APIs, importación de OpenAPI 3.1 con linter, versiones inmutables, ciclo de vida, búsqueda (APIs y endpoints),
 documentación generada (JSON/HTML) y consola de pruebas con proxy (`docs/proxy.md`).
 
+## Ejecutarlo
+
+```bash
+make dev    # backend + datos de demo + UI contra el backend → http://localhost:5173 (Ctrl+C lo apaga todo)
+make mock   # solo la UI, con datos en memoria
+make help   # resto de comandos: test, check, build, stop…
+```
+
+Necesita `node` y `uv`. Puertos configurables: `make dev API_PORT=9000 UI_PORT=3000`.
+
+## Interfaz
+
+- [`ui/`](ui/README.md): portal web real (Vite + React + TypeScript). Se ejecuta con datos en memoria hasta conectarlo a `services/catalog`.
+- `ui-mock/`: mock estático original, conservado como referencia de diseño.
+
 ## Plan inmediato
 
 1. Modelo de datos del catálogo (API, versión, responsable, estado del ciclo de vida, entorno, repo).

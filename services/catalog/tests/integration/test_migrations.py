@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
@@ -125,4 +126,41 @@ def test_upgrade_to_head_is_idempotent_across_concurrent_replicas(pg_engine: Eng
     results = [(p.wait(timeout=60), (p.stderr.read() if p.stderr else b"")) for p in procs]
     assert [rc for rc, _ in results] == [0, 0, 0, 0], results
     with pg_engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"
+        head = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini"))).get_current_head()
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == head
+
+
+def test_global_environment_migration_groups_existing_environments_by_name(
+    clean_pg: Engine,
+) -> None:
+    cfg = _cfg()
+    command.downgrade(cfg, "0009")  # per-API environments only
+    try:
+        with clean_pg.begin() as c:
+            for slug in ("orders", "billing"):
+                c.execute(
+                    text(
+                        "INSERT INTO api (id, slug, name, description, owner_team_id, lifecycle,"
+                        " tags) VALUES (:id, :slug, :slug, '', 't', 'draft', '{}')"
+                    ),
+                    {"id": uuid.uuid4(), "slug": slug},
+                )
+            c.execute(
+                text(
+                    "INSERT INTO environment (id, api_id, name, base_url, credentials)"
+                    " SELECT gen_random_uuid(), id, n, 'https://x.example.com', '{}'::jsonb"
+                    " FROM api, (VALUES ('dev'), ('prod')) AS v(n)"
+                )
+            )
+        command.upgrade(cfg, "0010")
+        with clean_pg.connect() as c:
+            rows = c.execute(
+                text("SELECT name, console_rule FROM global_environment ORDER BY name")
+            ).all()
+        assert [tuple(r) for r in rows] == [("dev", "open"), ("prod", "open")]  # 4 rows -> 2
+        with clean_pg.begin() as c, pytest.raises(DBAPIError):  # linked: cannot be removed
+            c.execute(text("DELETE FROM global_environment WHERE name = 'dev'"))
+        with clean_pg.begin() as c, pytest.raises(DBAPIError):
+            c.execute(text("UPDATE global_environment SET console_rule = 'weird'"))
+    finally:
+        command.upgrade(cfg, "head")

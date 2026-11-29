@@ -10,6 +10,7 @@ from catalog.bootstrap.container import build_memory_container, build_sql_contai
 from tests import auth_support as a
 from tests.contracts import RICH
 from tests.proxy_support import CREDENTIALS, PROXY_CONTRACT, Upstream, running_upstream, wiring
+from tests.publishing import publish_api as publish_with_version
 
 ADMIN = {"realm_access": {"roles": ["mason-admin"]}}
 
@@ -38,7 +39,7 @@ def api(c: TestClient, sub: str, slug: str = "orders", team_slug: str = "payment
 
 
 def publish_api(c: TestClient, sub: str, slug: str = "orders") -> None:
-    r = c.post(f"/apis/{slug}/lifecycle", json={"target": "published"}, headers=h(sub))
+    r = publish_with_version(c, slug, h(sub))
     assert r.status_code == 200, r.text
 
 
@@ -220,10 +221,7 @@ def test_platform_admin_can_act_on_any_team(c: TestClient) -> None:
     team(c, "alice")
     api(c, "alice")
     root = h("root", claims=ADMIN)
-    assert (
-        c.post("/apis/orders/lifecycle", json={"target": "published"}, headers=root).status_code
-        == 200
-    )
+    assert publish_with_version(c, "orders", root).status_code == 200
     c.get("/me", headers=h("bob"))
     r = c.put("/teams/payments/members/bob", json={"role": "member"}, headers=root)
     assert r.status_code == 204
@@ -253,12 +251,12 @@ def test_proxy_audit_records_the_user_not_the_ip(upstream: Upstream) -> None:
     )
     team(app, "alice")
     api(app, "alice")
-    publish_api(app, "alice")
     imp = {"slug": "orders", "owner_team_id": "payments", "contract": PROXY_CONTRACT}
     assert app.post("/apis/import", json=imp, headers=h("alice")).status_code == 201
     app.post(
         "/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"}, headers=h("alice")
     )
+    app.post("/apis/orders/lifecycle", json={"target": "published"}, headers=h("alice"))
     env = {"base_url": upstream.base_url, "credentials": CREDENTIALS}
     assert app.put("/apis/orders/environments/dev", json=env, headers=h("alice")).status_code == 200
     call = {"environment": "dev", "method": "GET", "path": "/public"}
@@ -278,12 +276,12 @@ def test_proxy_rate_limit_is_per_user_not_per_address(upstream: Upstream) -> Non
     )
     team(app, "alice")
     api(app, "alice")
-    publish_api(app, "alice")
     imp = {"slug": "orders", "owner_team_id": "payments", "contract": PROXY_CONTRACT}
     app.post("/apis/import", json=imp, headers=h("alice"))
     app.post(
         "/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"}, headers=h("alice")
     )
+    app.post("/apis/orders/lifecycle", json={"target": "published"}, headers=h("alice"))
     app.put(
         "/apis/orders/environments/dev",
         json={"base_url": upstream.base_url, "credentials": CREDENTIALS},
@@ -352,17 +350,29 @@ def test_leaving_the_team_hides_the_drafts_again(c: TestClient) -> None:
 
 
 def test_a_draft_version_of_a_published_api_is_hidden_from_other_teams(c: TestClient) -> None:
-    v = draft_api(c)
-    publish_api(c, "alice")  # the API is public, but its only version is still a draft
+    first = draft_api(c)
+    c.post(
+        f"/apis/orders/versions/{first}/lifecycle", json={"target": "published"}, headers=h("alice")
+    )
+    publish_api_lifecycle = c.post(
+        "/apis/orders/lifecycle", json={"target": "published"}, headers=h("alice")
+    )
+    assert publish_api_lifecycle.status_code == 200
+    v = "9.0.0"  # a new version of the now public API stays a draft
+    contract = {**RICH, "info": {**RICH["info"], "version": v}}
+    imp = {"slug": "orders", "owner_team_id": "payments", "contract": contract}
+    assert c.post("/apis/import", json=imp, headers=h("alice")).status_code == 201
     assert c.get("/apis/orders", headers=h("bob")).status_code == 200
-    assert c.get("/apis/orders/versions", headers=h("bob")).json() == []
+    assert [x["version"] for x in c.get("/apis/orders/versions", headers=h("bob")).json()] == [
+        first
+    ]
     assert c.get(f"/apis/orders/versions/{v}", headers=h("bob")).status_code == 404
     assert c.get(f"/apis/orders/versions/{v}/docs", headers=h("bob")).status_code == 404
-    assert len(c.get("/apis/orders/versions", headers=h("alice")).json()) == 1
+    assert len(c.get("/apis/orders/versions", headers=h("alice")).json()) == 2
     publish = {"target": "published"}
     c.post(f"/apis/orders/versions/{v}/lifecycle", json=publish, headers=h("alice"))
     assert c.get(f"/apis/orders/versions/{v}/docs", headers=h("bob")).status_code == 200
-    assert len(c.get("/apis/orders/versions", headers=h("bob")).json()) == 1
+    assert len(c.get("/apis/orders/versions", headers=h("bob")).json()) == 2
 
 
 def test_operation_search_skips_drafts_of_other_teams(c: TestClient) -> None:

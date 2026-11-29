@@ -4,9 +4,15 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from catalog.adapters.inbound.http.dependencies import current_principal
 from catalog.adapters.inbound.http.dependencies import use_cases as _c
-from catalog.adapters.inbound.http.schemas import EnvironmentRequest, EnvironmentResponse
-from catalog.application.errors import ApiNotFound, EnvironmentNotFound
+from catalog.adapters.inbound.http.schemas import (
+    EnvironmentRequest,
+    EnvironmentResponse,
+    GlobalEnvironmentRequest,
+    GlobalEnvironmentResponse,
+)
+from catalog.application.errors import ApiNotFound, EnvironmentInUse, EnvironmentNotFound
 from catalog.domain.entities.environment import Environment
+from catalog.domain.entities.global_environment import GlobalEnvironment
 from catalog.domain.entities.principal import Principal
 from catalog.domain.exceptions import InvalidEnvironment
 
@@ -50,4 +56,44 @@ def delete_environment(slug: str, name: str, request: Request, who: Who) -> Resp
         raise HTTPException(status.HTTP_404_NOT_FOUND, "API not found") from e
     except EnvironmentNotFound as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Environment not found") from e
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- global environments: shared by the organisation, written by platform admins ---
+
+global_router = APIRouter(prefix="/environments", tags=["environments"])
+
+
+def _global_out(e: GlobalEnvironment) -> GlobalEnvironmentResponse:
+    return GlobalEnvironmentResponse(
+        name=e.name, description=e.description, console_rule=e.console_rule.value
+    )
+
+
+@global_router.get("", response_model=list[GlobalEnvironmentResponse])
+def list_global_environments(request: Request, who: Who) -> list[GlobalEnvironmentResponse]:
+    return [_global_out(e) for e in _c(request).list_global_environments.execute()]
+
+
+@global_router.put("/{name}", response_model=GlobalEnvironmentResponse)
+def put_global_environment(
+    name: str, body: GlobalEnvironmentRequest, request: Request, who: Who
+) -> GlobalEnvironmentResponse:
+    _c(request).access.require_admin(who)
+    try:
+        env = _c(request).put_global_environment.execute(name, body.description, body.console_rule)
+    except InvalidEnvironment as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    return _global_out(env)
+
+
+@global_router.delete("/{name}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_global_environment(name: str, request: Request, who: Who) -> Response:
+    _c(request).access.require_admin(who)
+    try:
+        _c(request).delete_global_environment.execute(name)
+    except EnvironmentNotFound as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Environment not found") from e
+    except EnvironmentInUse as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     return Response(status_code=status.HTTP_204_NO_CONTENT)

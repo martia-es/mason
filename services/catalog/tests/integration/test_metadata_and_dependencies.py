@@ -8,6 +8,7 @@ from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container, build_sql_container
 from tests import auth_support as a
 from tests.contracts import RICH
+from tests.publishing import publish_api as publish_with_version
 
 
 @pytest.fixture(params=["memory", "sql"])
@@ -108,7 +109,7 @@ def test_only_the_owner_team_edits_metadata(secured: TestClient) -> None:
     c, alice, bob = secured, a.bearer("alice"), a.bearer("bob")
     c.post("/teams", json={"slug": "payments", "name": "P"}, headers=alice)
     reg(c, "orders", alice, "payments")
-    c.post("/apis/orders/lifecycle", json={"target": "published"}, headers=alice)
+    publish_with_version(c, "orders", alice)
     assert c.patch("/apis/orders", json={"name": "Hacked"}, headers=bob).status_code == 403
     assert c.patch("/apis/orders", json={"name": "Fine"}, headers=alice).status_code == 200
 
@@ -183,7 +184,7 @@ def test_only_the_dependent_apis_team_declares_it(secured: TestClient) -> None:
     reg(c, "payments", alice, "pay")
     reg(c, "orders", bob, "ord")
     for s, h in (("payments", alice), ("orders", bob)):
-        c.post(f"/apis/{s}/lifecycle", json={"target": "published"}, headers=h)
+        publish_with_version(c, s, h)
     assert dep(c, "orders", "payments", headers=alice).status_code == 403  # alice != orders' team
     assert dep(c, "orders", "payments", headers=bob).status_code == 200  # bob may depend on it
     assert c.delete("/apis/orders/dependencies/payments", headers=alice).status_code == 403
@@ -195,7 +196,7 @@ def test_hidden_drafts_do_not_leak_through_dependencies(secured: TestClient) -> 
     c.post("/teams", json={"slug": "ord", "name": "O"}, headers=bob)
     reg(c, "payments", alice, "pay")  # stays a draft
     reg(c, "orders", bob, "ord")
-    c.post("/apis/orders/lifecycle", json={"target": "published"}, headers=bob)
+    publish_with_version(c, "orders", bob)
     assert dep(c, "orders", "payments", headers=bob).status_code == 404  # bob cannot see it
     assert dep(c, "payments", "orders", headers=alice).status_code == 200  # alice can: it is hers
     # alice's draft depends on orders; bob sees orders' dependents without alice's draft
