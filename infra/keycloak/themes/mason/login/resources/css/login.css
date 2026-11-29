@@ -14,17 +14,17 @@ html, body, .login-pf, .login-pf body { background: var(--sunken) !important; ba
 body { font: 14px/1.6 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; margin: 0; }
 .login-pf-page {
   min-height: 100vh; padding: 0 16px; margin: 0; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
 }
 
 /* brand */
 .login-pf-page-header { position: static; margin: 0; padding: 0; text-align: center; background: none; }
 #kc-header-wrapper {
-  display: flex; align-items: center; gap: 10px; padding: 0;
-  font: 600 20px/1 var(--font); letter-spacing: -.03em; text-transform: none; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0;
+  font: 600 26px/1 var(--font); letter-spacing: -.03em; text-transform: none; color: var(--ink);
 }
 #kc-header-wrapper::before {
-  content: ""; width: 30px; height: 30px; border-radius: 3px;
+  content: ""; width: 72px; height: 72px; border-radius: 8px;
   background: url("../img/logo.png") center / cover no-repeat;
 }
 
