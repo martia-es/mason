@@ -162,11 +162,16 @@ def default_auth_wiring() -> AuthWiring:
     return AuthWiring(
         enabled=True,
         verifier=OidcJwtVerifier(
-            settings.issuer,
+            [settings.issuer, *settings.issuer_aliases]
+            if settings.issuer_aliases
+            else settings.issuer,
             settings.audience,
             jwks_key_resolver(settings.jwks_url),
             settings.admin_role,
             settings.roles_claim,
+            admin_emails=settings.admin_emails,
+            allowed_domains=settings.allowed_domains,
+            domain_claim=settings.domain_claim,
         ),
     )
 

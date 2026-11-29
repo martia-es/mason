@@ -63,3 +63,91 @@ def test_proxy_with_auth_starts() -> None:
 
 def test_disabled_proxy_never_needs_auth() -> None:
     check_proxy_needs_auth(load_proxy_settings({}), load_auth_settings({}), {})
+
+
+# ---- identity-provider profiles ----
+
+BASE = {"MASON_AUTH_MODE": "oidc"}
+
+
+def test_entra_profile_derives_issuer_jwks_and_roles() -> None:
+    s = load_auth_settings(
+        {
+            **BASE,
+            "MASON_OIDC_PROVIDER": "entra",
+            "MASON_OIDC_TENANT": "1111-2222",
+            "MASON_OIDC_AUDIENCE": "client-id",
+        }
+    )
+    assert s.issuer == "https://login.microsoftonline.com/1111-2222/v2.0"
+    assert s.jwks_url == "https://login.microsoftonline.com/1111-2222/discovery/v2.0/keys"
+    assert s.roles_claim == "roles" and s.audience == "client-id"
+
+
+@pytest.mark.parametrize("tenant", ["common", "organizations", "consumers", "a/b", ""])
+def test_entra_rejects_multi_tenant_aliases_and_junk(tenant: str) -> None:
+    env = {
+        **BASE,
+        "MASON_OIDC_PROVIDER": "entra",
+        "MASON_OIDC_TENANT": tenant,
+        "MASON_OIDC_AUDIENCE": "c",
+    }
+    with pytest.raises(ValueError, match="TENANT"):
+        load_auth_settings(env)
+
+
+def test_okta_profile_derives_jwks_audience_and_groups() -> None:
+    s = load_auth_settings(
+        {
+            **BASE,
+            "MASON_OIDC_PROVIDER": "okta",
+            "MASON_OIDC_ISSUER": "https://acme.okta.com/oauth2/default/",
+        }
+    )
+    assert s.jwks_url == "https://acme.okta.com/oauth2/default/v1/keys"
+    assert s.audience == "api://default" and s.roles_claim == "groups"
+
+
+def test_okta_needs_its_authorization_server() -> None:
+    with pytest.raises(ValueError, match="ISSUER"):
+        load_auth_settings({**BASE, "MASON_OIDC_PROVIDER": "okta"})
+
+
+def test_google_profile_and_mandatory_domain() -> None:
+    env = {
+        **BASE,
+        "MASON_OIDC_PROVIDER": "google",
+        "MASON_OIDC_AUDIENCE": "123.apps.googleusercontent.com",
+    }
+    with pytest.raises(ValueError, match="ALLOWED_DOMAINS"):
+        load_auth_settings(env)
+    s = load_auth_settings({**env, "MASON_OIDC_ALLOWED_DOMAINS": "Acme.com, acme.io"})
+    assert s.issuer == "https://accounts.google.com" and s.issuer_aliases == (
+        "accounts.google.com",
+    )
+    assert s.allowed_domains == ("acme.com", "acme.io") and s.domain_claim == "hd"
+
+
+def test_keycloak_profile_derives_jwks_and_explicit_values_win() -> None:
+    env = {
+        **BASE,
+        "MASON_OIDC_PROVIDER": "keycloak",
+        "MASON_OIDC_ISSUER": "https://kc.example.com/realms/acme",
+        "MASON_OIDC_AUDIENCE": "mason",
+    }
+    assert (
+        load_auth_settings(env).jwks_url
+        == "https://kc.example.com/realms/acme/protocol/openid-connect/certs"
+    )
+    custom = {
+        **env,
+        "MASON_OIDC_JWKS_URL": "https://other.example.com/keys",
+        "MASON_OIDC_ROLES_CLAIM": "x.y",
+    }
+    s = load_auth_settings(custom)
+    assert s.jwks_url == "https://other.example.com/keys" and s.roles_claim == "x.y"
+
+
+def test_unknown_provider_is_rejected() -> None:
+    with pytest.raises(ValueError, match="MASON_OIDC_PROVIDER"):
+        load_auth_settings({**OIDC, "MASON_OIDC_PROVIDER": "auth1"})

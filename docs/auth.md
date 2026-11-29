@@ -45,13 +45,45 @@ salvo `MASON_INSECURE_DEV=true` (solo desarrollo local).
 `actor` en la auditoría es el `sub` del usuario (ya no la IP). El límite por cliente del proxy agrupa por
 usuario, así que varios usuarios tras el mismo proxy inverso no se penalizan entre sí.
 
+## Proveedores de identidad
+
+Mason habla OIDC estándar: cada cliente trae su IdP y se elige con `MASON_OIDC_PROVIDER` (backend) y
+`VITE_OIDC_PROVIDER` (UI). Cada perfil rellena JWKS, roles y demás; lo que se pone explícito en `MASON_OIDC_*` gana.
+
+| | Entra ID | Okta | Google Workspace | Keycloak (dev / self-hosted) |
+|---|---|---|---|---|
+| `MASON_OIDC_PROVIDER` | `entra` | `okta` | `google` | `keycloak` |
+| Backend, obligatorio | `MASON_OIDC_TENANT`, `MASON_OIDC_AUDIENCE` (client id) | `MASON_OIDC_ISSUER` (authz server, p. ej. `https://acme.okta.com/oauth2/default`) | `MASON_OIDC_AUDIENCE` (client id), **`MASON_OIDC_ALLOWED_DOMAINS`** | `MASON_OIDC_ISSUER`, `MASON_OIDC_AUDIENCE` |
+| Se deriva solo | issuer v2, JWKS, claim `roles` | JWKS (`/v1/keys`), audiencia `api://default`, claim `groups` | issuer, JWKS, restricción por `hd` | JWKS |
+| Admin de plataforma | App role → `MASON_OIDC_ADMIN_ROLE=<valor del rol>` | Grupo → `MASON_OIDC_ADMIN_ROLE=<grupo>` | `MASON_OIDC_ADMIN_EMAILS` (el email debe venir verificado) | Rol de realm |
+| Token que valida el servicio | access token | access token | **ID token** (Google no emite access tokens JWT) | access token |
+| UI, obligatorio | `VITE_OIDC_TENANT`, `VITE_OIDC_CLIENT_ID`, `VITE_OIDC_API_SCOPE` | `VITE_OIDC_AUTHORITY`, `VITE_OIDC_CLIENT_ID` | `VITE_OIDC_CLIENT_ID`, `VITE_OIDC_CLIENT_SECRET` | `VITE_OIDC_AUTHORITY` |
+
+Cómo se prepara cada uno en el IdP:
+- **Entra ID**: registrar una app de tipo *Single-page application* con la redirect URI de la UI. En «Expose an API» crear
+  el scope `access_as_user` y poner `accessTokenAcceptedVersion: 2` en el manifiesto (si no, el emisor es el v1 y el
+  servicio lo rechaza). Para admins, crear un *app role* y asignarlo. `MASON_OIDC_TENANT` debe ser **un** tenant: los
+  alias `common`/`organizations` se rechazan porque emiten tokens con un emisor distinto por tenant.
+- **Okta**: app *OIDC – Single-Page Application* (PKCE) y un authorization server (el `default` sirve). Para admins,
+  añadir un claim `groups` al access token (filtro por grupos). Para ver nombre y email en Mason, añadir también
+  los claims `email` y `name` al access token: por defecto Okta no los incluye.
+- **Google**: cliente OAuth de tipo *Web*. Google **exige `client_secret` aunque se use PKCE**, y en un navegador no puede
+  ser secreto; por eso el servicio obliga a `MASON_OIDC_ALLOWED_DOMAINS` (comprueba el claim `hd`, que solo tienen las
+  cuentas de Workspace) y la audiencia. Sin refresh token fiable, al caducar la sesión (1 h) se vuelve a pasar por Google,
+  que no pide nada si la sesión sigue abierta.
+- **Keycloak**: ver más abajo.
+
+Pendiente de verificar contra cada IdP real (solo están probados con tokens firmados en tests y con Keycloak):
+Entra, Okta y Google.
+
 ## Login en la UI
 
 Con `VITE_AUTH=oidc` la UI exige sesión; sin ella (por defecto) sigue el modo local con identidad mock.
 Flujo: Authorization Code + PKCE (S256) como cliente público (`mason-portal`), con `oidc-client-ts`.
 
-- Variables: `VITE_OIDC_AUTHORITY` (obligatoria, el *issuer*), `VITE_OIDC_CLIENT_ID` (`mason-portal`),
-  `VITE_OIDC_ADMIN_ROLE` (`mason-admin`), `VITE_OIDC_ROLES_CLAIM` (`realm_access.roles`).
+- Variables: `VITE_OIDC_PROVIDER` (`keycloak` por defecto, `entra`, `okta`, `google`) y las de cada proveedor (ver
+  «Proveedores de identidad»). `VITE_OIDC_SCOPE` sustituye al scope del perfil.
+- El flag de admin y los permisos salen siempre del servicio (`GET /me`), nunca de los claims del token en el navegador.
 - **El token vive solo en memoria** (nunca en `localStorage`). Al recargar se pierde y la UI vuelve a pasar por el IdP,
   que reabre la sesión sin pedir credenciales mientras su cookie siga viva. Solo el `state` y el *code verifier* de un
   login en curso pasan por `sessionStorage`.

@@ -1,6 +1,6 @@
 """Validates OIDC access tokens (JWT) against the identity provider's published keys."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import jwt
@@ -33,22 +33,37 @@ def _dig(claims: dict[str, Any], path: str) -> Any:
     return node
 
 
+def _email_of(claims: dict[str, Any]) -> str:
+    """`email`, or the sign-in name when it is an address (Entra often omits `email`)."""
+    for key in ("email", "preferred_username", "upn"):
+        v = claims.get(key)
+        if isinstance(v, str) and "@" in v:
+            return v
+    return ""
+
+
 class OidcJwtVerifier:
     def __init__(
         self,
-        issuer: str,
+        issuer: str | Sequence[str],
         audience: str,
         key_resolver: KeyResolver,
         admin_role: str = "",
         roles_claim: str = "realm_access.roles",
         leeway_s: int = 30,
+        admin_emails: Sequence[str] = (),
+        allowed_domains: Sequence[str] = (),
+        domain_claim: str = "",
     ) -> None:
-        self._issuer = issuer
+        self._issuer = issuer if isinstance(issuer, str) else list(issuer)
         self._audience = audience
         self._keys = key_resolver
         self._admin_role = admin_role
         self._roles_claim = roles_claim
         self._leeway = leeway_s
+        self._admin_emails = {e.lower() for e in admin_emails}
+        self._allowed_domains = {d.lower() for d in allowed_domains}
+        self._domain_claim = domain_claim
 
     def verify(self, token: str) -> Principal:
         try:
@@ -66,11 +81,24 @@ class OidcJwtVerifier:
         subject = claims.get("sub")
         if not isinstance(subject, str) or not subject:
             raise InvalidToken("token has no subject")
-        roles = _dig(claims, self._roles_claim) if self._admin_role else None
+        email = _email_of(claims)
+        if self._allowed_domains:
+            domain = (
+                str(claims.get(self._domain_claim) or "")
+                if self._domain_claim
+                else email.rpartition("@")[2]
+            )
+            if domain.lower() not in self._allowed_domains:
+                raise InvalidToken("account domain not allowed")
+        roles = _dig(claims, self._roles_claim) if self._admin_role and self._roles_claim else None
         is_admin = isinstance(roles, list) and self._admin_role in roles
+        # An email is only evidence of identity when the IdP says it verified it.
+        verified = claims.get("email_verified") in (True, "true")
+        if not is_admin and email and verified and email.lower() in self._admin_emails:
+            is_admin = True
         return Principal(
             subject=subject,
-            email=str(claims.get("email", "")),
+            email=email,
             name=str(claims.get("name") or claims.get("preferred_username") or ""),
             is_admin=is_admin,
         )
