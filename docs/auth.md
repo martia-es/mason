@@ -62,6 +62,10 @@ Flujo: Authorization Code + PKCE (S256) como cliente público (`mason-portal`), 
   `pkce.code.challenge.method=S256` y `post.logout.redirect.uris`: si ya tenías el realm importado, recréalo
   (`make db-reset` o `docker compose down -v`), porque Keycloak solo importa el JSON la primera vez.
 
+El login lo pinta Keycloak, con el tema `mason` (`infra/keycloak/themes/mason/login`): mismos tokens que la UI
+(tipografía Host Grotesk, tinta sobre blanco, esquinas de 3 px, naranja solo como detalle). El realm lo activa con
+`loginTheme`. En `start-dev` los cambios de CSS se ven al recargar, sin reiniciar.
+
 ## Despliegue
 
 - `MASON_MAX_BODY_BYTES` (5 MiB): tope de cualquier cuerpo, aplicado mientras se recibe (413).

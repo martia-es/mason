@@ -1,6 +1,8 @@
 {
   "realm": "mason",
   "enabled": true,
+  "displayName": "Mason",
+  "loginTheme": "mason",
   "roles": { "realm": [{ "name": "mason-admin" }] },
   "clients": [
     {
