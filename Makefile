@@ -68,7 +68,7 @@ dev: install db ## Postgres + backend + UI (los datos persisten; Ctrl+C apaga ba
 	done
 	@mkdir -p $(RUN_DIR)
 	@set -e; \
-	( cd services/catalog && exec env $(DEV_ENV) $(DB_ENV) $(AUTH_ENV) uv run uvicorn catalog.main:app --port $(API_PORT) ) > $(RUN_DIR)/backend.log 2>&1 & \
+	( cd services/catalog && exec env $(DEV_ENV) $(DB_ENV) $(AUTH_ENV) uv run uvicorn catalog.main:app --port $(API_PORT) --reload --reload-dir src ) > $(RUN_DIR)/backend.log 2>&1 & \
 	BACK=$$!; \
 	trap 'kill $$BACK 2>/dev/null; wait $$BACK 2>/dev/null; echo "\nApagado."' EXIT INT TERM; \
 	printf "Arrancando el backend en $(API_URL) "; \
@@ -90,7 +90,7 @@ dev-mem: install ## Como dev pero con el backend en memoria (vacío, no persiste
 	done
 	@mkdir -p $(RUN_DIR)
 	@set -e; \
-	( cd services/catalog && exec env $(DEV_ENV) uv run uvicorn catalog.main:app --port $(API_PORT) ) > $(RUN_DIR)/backend.log 2>&1 & \
+	( cd services/catalog && exec env $(DEV_ENV) uv run uvicorn catalog.main:app --port $(API_PORT) --reload --reload-dir src ) > $(RUN_DIR)/backend.log 2>&1 & \
 	BACK=$$!; \
 	trap 'kill $$BACK 2>/dev/null; wait $$BACK 2>/dev/null; echo "\nApagado."' EXIT INT TERM; \
 	printf "Arrancando el backend en $(API_URL) "; \
