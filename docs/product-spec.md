@@ -1,23 +1,16 @@
-> **Nota (27 nov 2026): documento parcialmente superado.** El producto se llama **Mason** y su visión vigente es
-> `docs/vision-and-phases.md` (portal interno de APIs con gobierno e IA). Ante cualquier contradicción prevalece ese
-> documento. En concreto:
+ > **Note (November 27, 2026): this document is partly superseded.** The product is called **Mason**, and its current vision is
+> `docs/vision-and-phases.md` (an internal API governance portal with AI). That document takes precedence in case of any
+> contradiction. In particular:
 >
-> - **Posicionamiento:** Mason no es un entorno de desarrollo/cliente de APIs; Playground, mock y generación sirven al
->   catálogo y al ciclo de vida.
-> - **Fases:** MCP y agentes (§3.2, §3.3, §4.2, §4.3, §5.3, §5.4) pasan a la fase 5; el orden de §10 queda sustituido por
->   el de la visión (catálogo → gobierno → IA → agentes).
-> - **Modelo comercial (§12):** precios hipotéticos, no vigentes; es una pregunta abierta.
-> - **Sigue vigente:** contract-first, arquitectura hexagonal generada (§7), regeneración segura, linter, mock, contract
->   tests y gestión de secretos por referencia.
+> - **Positioning:** Mason is not an API development environment/client; the Playground, mock, and code generation support the
+>   catalog and API lifecycle.
+> - **Phases:** MCP and agents (§3.2, §3.3, §4.2, §4.3, §5.3, §5.4) move to Phase 5; the order in §10 is superseded by
+>   the vision (catalog → governance → AI → agents).
+> - **Commercial model (§12):** prices are hypothetical and not current; this remains an open question.
+> - **Still current:** contract-first, generated hexagonal architecture (§7), safe regeneration, linter, mock, contract
+>   tests, and secret references.
 
-# AI API Studio --- Product Specification (histórico)
-
-**Version:** 1.0\
-**Status:** Product concept\
-**Product category:** AI API design, contract management, testing, and
-code generation\
-**Positioning:** The contract-first development environment for AI APIs,
-agents, and MCP servers.
+# AI API Studio --- Product Specification (historical)
 
 ## 1. Product vision
 

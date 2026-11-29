@@ -1,31 +1,31 @@
-# Mason — Modelo de datos del catálogo (fase 2)
+# Mason — Catalog data model (Phase 2)
 
-> Borrador. Decisiones: self-hosted (Docker), solo REST/OpenAPI 3.1, Python + FastAPI + PostgreSQL, auth OIDC.
+> Draft. Decisions: self-hosted (Docker), REST/OpenAPI 3.1 only, Python + FastAPI + PostgreSQL, OIDC authentication.
 
-## Entidades
+## Entities
 
-| Entidad | Campos clave | Notas |
+| Entity | Key fields | Notes |
 |---|---|---|
-| `team` | `id`, `name`, `contact_email`, `external_id` | Sincronizable con el directorio (SSO). |
-| `user` | `id`, `oidc_sub`, `email`, `role` (`producer`/`consumer`/`admin`) | Rol global; permisos por equipo vía `team_member`. |
+| `team` | `id`, `name`, `contact_email`, `external_id` | Can be synchronized with the directory (SSO). |
+| `user` | `id`, `oidc_sub`, `email`, `role` (`producer`/`consumer`/`admin`) | Global role; team permissions via `team_member`. |
 | `team_member` | `team_id`, `user_id`, `role` (`owner`/`member`) | |
-| `api` | `id`, `slug` (único), `name`, `description`, `owner_team_id` (NOT NULL), `lifecycle` (`draft`/`published`/`deprecated`/`retired`), `repo_url`, `tags[]` | Responsable obligatorio. |
-| `api_version` | `id`, `api_id`, `version` (semver), `contract` (JSONB), `contract_sha256`, `lifecycle`, `created_by`, `created_at` | Inmutable una vez `published`. Único `(api_id, version)`. |
-| `environment` | `id`, `api_id`, `name` (`dev`/`staging`/`prod`/…), `base_url`, `credentials` (JSONB: esquema del contrato → referencia a secreto) | Implementado. Sustituye a `auth_scheme`. |
-| ~~`auth_scheme`~~ | — | Descartada: los esquemas ya están en el contrato; el entorno solo guarda la referencia por esquema. |
-| `api_dependency` | `api_id`, `depends_on_api_id` | Para análisis de impacto. |
-| `lint_report` | `api_version_id`, `findings` (JSONB), `score` | Resultado del linter al importar. |
-| `audit_event` | `id`, `at`, `action`, `outcome`, `actor` (IP hasta tener auth), `api_slug`, `version`, `environment`, `method`, `path` (plantilla), `status`, `duration_ms`, `detail` | Implementado para el proxy. Nunca guarda cuerpos ni secretos. |
+| `api` | `id`, `slug` (unique), `name`, `description`, `owner_team_id` (NOT NULL), `lifecycle` (`draft`/`published`/`deprecated`/`retired`), `repo_url`, `tags[]` | Owner is required. |
+| `api_version` | `id`, `api_id`, `version` (semver), `contract` (JSONB), `contract_sha256`, `lifecycle`, `created_by`, `created_at` | Immutable once `published`. Unique `(api_id, version)`. |
+| `environment` | `id`, `api_id`, `name` (`dev`/`staging`/`prod`/…), `base_url`, `credentials` (JSONB: contract scheme → secret reference) | Implemented. Replaces `auth_scheme`. |
+| ~~`auth_scheme`~~ | — | Dropped: schemes are already in the contract; the environment stores only the reference for each scheme. |
+| `api_dependency` | `api_id`, `depends_on_api_id` | For impact analysis. |
+| `lint_report` | `api_version_id`, `findings` (JSONB), `score` | Linter results on import. |
+| `audit_event` | `id`, `at`, `action`, `outcome`, `actor` (IP until authentication is enabled), `api_slug`, `version`, `environment`, `method`, `path` (template), `status`, `duration_ms`, `detail` | Implemented for the proxy. Never stores bodies or secrets. |
 
-## Reglas
+## Rules
 
-1. Una `api` no existe sin `owner_team_id`.
-2. Transiciones de `lifecycle`: `draft → published → deprecated → retired` (sin saltos atrás salvo `admin`).
-3. Una `api_version` publicada no se modifica; un cambio crea otra versión.
-4. Todo contrato se valida (OpenAPI 3.1) y se lintea antes de entrar al catálogo.
-5. Ningún secreto se persiste; solo `secret_ref`.
+1. An `api` cannot exist without `owner_team_id`.
+2. `lifecycle` transitions: `draft → published → deprecated → retired` (no backward transitions except for `admin`).
+3. A published `api_version` cannot be modified; a change creates another version.
+4. Every contract is validated (OpenAPI 3.1) and linted before entering the catalog.
+5. No secret is persisted; only `secret_ref` is stored.
 
-## Estructura de código propuesta
+## Proposed code structure
 
 ```
 mason/
@@ -34,8 +34,8 @@ mason/
 └── docs/
 ```
 
-## Siguientes pasos
+## Next steps
 
-1. Scaffold del servicio `catalog` (pyproject con uv, estructura hexagonal, tests de arquitectura).
-2. Migraciones (Alembic) con las entidades anteriores.
-3. Endpoint de importación de OpenAPI (validar → lint → crear `api` + `api_version`).
+1. Scaffold the `catalog` service (`pyproject` with uv, hexagonal structure, architecture tests).
+2. Add migrations (Alembic) for the entities above.
+3. Add an OpenAPI import endpoint (validate → lint → create `api` + `api_version`).
