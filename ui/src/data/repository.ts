@@ -1,5 +1,5 @@
 import type {
-  Api, AuditEvent, Binding, Dependency, GlobalEnv, Policy, PolicyState, Status, Team, VarRow, VarScope,
+  Api, AuditEvent, Binding, Dependency, GlobalEnv, Person, Policy, PolicyState, Status, Team, VarRow, VarScope,
 } from '../domain/types'
 import { NEXT } from '../domain/rules'
 import { createSeed, type SeedState } from './seed'
@@ -82,6 +82,9 @@ export interface Repository {
 
   listTeams(): Promise<Team[]>
   createTeam(slug: string, name: string): Promise<void>
+  /** People who can be added to a team, optionally filtered by name or email. */
+  listUsers(query?: string): Promise<Person[]>
+  /** `name` is the person's `subject` (see listUsers); the mock uses the display name. */
   addMember(team: string, name: string, role: 'owner' | 'member'): Promise<void>
   removeMember(team: string, index: number): Promise<void>
 
@@ -199,6 +202,12 @@ export function createMemoryRepository(seed: SeedState = createSeed(), opts: { o
       await wait()
       if (s.teams.some((x) => x.slug === slug)) throw new Error(`Team '${slug}' already exists.`)
       s.teams.push({ slug, name, members: [] })
+    },
+    async listUsers(query = '') {
+      await wait()
+      const q = query.trim().toLowerCase()
+      const names = [...new Set(s.teams.flatMap((t) => t.members.map((m) => m.name)))].sort()
+      return names.filter((n) => !q || n.toLowerCase().includes(q)).map((n) => ({ subject: n, name: n, email: '' }))
     },
     async addMember(team, name, role) {
       await wait()

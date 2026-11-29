@@ -1,4 +1,4 @@
-import { QueryClient, useMutation, useQueryClient, useSuspenseQuery, type QueryKey } from '@tanstack/react-query'
+import { QueryClient, keepPreviousData, useMutation, useQuery, useQueryClient, useSuspenseQuery, type QueryKey } from '@tanstack/react-query'
 import { repo } from './repository'
 import { toast } from '../components/overlay'
 import type { Api, Binding, GlobalEnv, PolicyState, Status, VarRow } from '../domain/types'
@@ -37,6 +37,9 @@ export const useBindings = (slug: string): Binding[] => useAllBindings()[slug] ?
 export const useAllVars = () => useSuspenseQuery({ queryKey: qk.vars, queryFn: () => repo().listVars() }).data
 export const useVars = (scope: string): VarRow[] => useAllVars()[scope] ?? []
 export const useTeams = () => useSuspenseQuery({ queryKey: qk.teams, queryFn: () => repo().listTeams() }).data
+/** People who can be added to a team. Not prefetched: it is only needed when the dialog opens. */
+export const useUsers = (query: string) =>
+  useQuery({ queryKey: ['users', query], queryFn: () => repo().listUsers(query), placeholderData: keepPreviousData })
 export const useDeps = () => useSuspenseQuery({ queryKey: qk.deps, queryFn: () => repo().listDeps() }).data
 export const useAudit = () => useSuspenseQuery({ queryKey: qk.audit, queryFn: () => repo().listAudit() }).data
 export const usePolicies = () => useSuspenseQuery({ queryKey: qk.policies, queryFn: () => repo().listPolicies() }).data

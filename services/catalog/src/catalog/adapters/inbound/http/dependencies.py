@@ -39,6 +39,7 @@ from catalog.application.use_cases.teams import (
     GetTeam,
     ListMembers,
     ListTeams,
+    ListUsers,
     RecordSignIn,
     RemoveMember,
     SetMember,
@@ -94,6 +95,7 @@ class UseCases(Protocol):
     get_team: GetTeam
     list_teams: ListTeams
     list_members: ListMembers
+    list_users: ListUsers
     set_member: SetMember
     remove_member: RemoveMember
     record_sign_in: RecordSignIn

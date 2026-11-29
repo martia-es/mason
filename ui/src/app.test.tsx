@@ -2,9 +2,10 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryRepository, setRepository } from './data/repository'
 import { prefetchAll, queryClient } from './data/queries'
+import { closeModal } from './components/overlay'
 import { routes } from './router'
 import { useSession } from './features/console/session'
 
@@ -170,5 +171,37 @@ describe('new API: one design mode', () => {
     await user.click(within(list).getByRole('button', { name: /^GET/ }))
     await user.click(screen.getByRole('button', { name: 'body' }))
     expect(screen.getByLabelText('Request body model')).toHaveValue('Label')
+  })
+})
+
+
+describe('add a team member', () => {
+  afterEach(() => closeModal()) // the overlay store outlives a test
+
+  it('picks a person from the list instead of typing an identifier, hiding people already on the team', async () => {
+    const user = userEvent.setup()
+    await open('/teams/team-payments')
+    await user.click(await screen.findByRole('button', { name: 'Add member' }))
+    const people = within(await screen.findByRole('listbox', { name: 'People' }))
+    const names = (await people.findAllByRole('option')).map((o) => o.textContent ?? '')
+    expect(names.some((n) => n.includes('Ana Ruiz'))).toBe(true)
+    expect(names.some((n) => n.includes('Lena Fischer'))).toBe(false) // already a member
+    const confirm = () => screen.getAllByRole('button', { name: /^Add / }).at(-1)!
+    expect(confirm()).toBeDisabled() // nobody picked yet
+    await user.type(screen.getByPlaceholderText('Search by name or email'), 'noah')
+    await waitFor(() => expect(people.getAllByRole('option')).toHaveLength(1))
+    await user.click(people.getByRole('option'))
+    expect(confirm()).toHaveTextContent('Add Noah Brandt')
+    await user.click(confirm())
+    expect(await screen.findByText('Noah Brandt')).toBeInTheDocument()
+  })
+
+  it('says why the list is empty when nobody else has signed in yet', async () => {
+    const user = userEvent.setup()
+    const repo = createMemoryRepository()
+    setRepository({ ...repo, listUsers: async () => [] })
+    await open('/teams/team-payments')
+    await user.click(await screen.findByRole('button', { name: 'Add member' }))
+    expect(await screen.findByText(/People show up here after their first sign-in/)).toBeInTheDocument()
   })
 })

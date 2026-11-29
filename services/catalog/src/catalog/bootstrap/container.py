@@ -86,6 +86,7 @@ from catalog.application.use_cases.teams import (
     GetTeam,
     ListMembers,
     ListTeams,
+    ListUsers,
     RecordSignIn,
     RemoveMember,
     SetMember,
@@ -211,6 +212,7 @@ class Container:
     get_team: GetTeam
     list_teams: ListTeams
     list_members: ListMembers
+    list_users: ListUsers
     set_member: SetMember
     remove_member: RemoveMember
     record_sign_in: RecordSignIn
@@ -282,6 +284,7 @@ def _assemble(
         get_team=GetTeam(teams),
         list_teams=ListTeams(teams),
         list_members=ListMembers(teams),
+        list_users=ListUsers(teams),
         set_member=SetMember(teams, access),
         remove_member=RemoveMember(teams, access),
         record_sign_in=RecordSignIn(teams),

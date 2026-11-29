@@ -401,3 +401,21 @@ def test_audit_events_are_scoped_to_the_apis_team(c: TestClient) -> None:
     assert c.get("/audit-events?api=orders", headers=h("bob")).status_code == 403
     assert c.get("/audit-events?api=orders", headers=h("alice")).status_code == 200
     assert c.get("/audit-events", headers=h("root", claims=ADMIN)).status_code == 200
+
+
+def test_users_lists_people_who_signed_in_and_needs_auth(c: TestClient) -> None:
+    assert c.get("/users").status_code == 401
+    team(c, "alice")  # alice and bob become known by making any authenticated request
+    team(c, "bob", "ops")
+    users = c.get("/users", headers=h("alice")).json()
+    assert {u["subject"] for u in users} == {"alice", "bob"}
+    assert users[0] == {"subject": "alice", "email": "alice@example.com", "name": "Alice"}
+    assert [u["subject"] for u in c.get("/users?q=bo", headers=h("alice")).json()] == ["bob"]
+    assert c.get("/users?limit=0", headers=h("alice")).status_code == 422
+    # A picked user can then be added to a team by their subject.
+    assert (
+        c.put(
+            "/teams/payments/members/bob", json={"role": "member"}, headers=h("alice")
+        ).status_code
+        == 204
+    )

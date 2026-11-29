@@ -1,7 +1,7 @@
 from typing import Protocol
 
 from catalog.domain.entities.principal import Principal
-from catalog.domain.entities.team import Member, Team, TeamRole
+from catalog.domain.entities.team import Member, Team, TeamRole, User
 
 
 class TeamRepository(Protocol):
@@ -20,6 +20,10 @@ class TeamRepository(Protocol):
 
     def remove_member(self, slug: str, subject: str) -> bool: ...
     def owner_count(self, slug: str) -> int: ...
+    def list_users(self, query: str = "", limit: int = 50) -> list[User]:
+        """Known users whose name, email or subject contains `query` (any when empty), by name."""
+        ...
+
     def touch_user(self, principal: Principal) -> None:
         """Remember the user's display data (upsert by subject)."""
         ...

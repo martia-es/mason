@@ -398,6 +398,12 @@ class MemberResponse(BaseModel):
     name: str
 
 
+class UserResponse(BaseModel):
+    subject: str
+    email: str
+    name: str
+
+
 class MeResponse(BaseModel):
     subject: str
     email: str

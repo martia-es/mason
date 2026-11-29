@@ -1,14 +1,15 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import Engine, delete, func, select
+from sqlalchemy import Engine, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from catalog.adapters.outbound.persistence.models import TeamMemberRow, TeamRow, UserRow
+from catalog.adapters.outbound.persistence.sql_repository import escape_like
 from catalog.application.errors import TeamAlreadyExists, UserUnknown
 from catalog.domain.entities.principal import Principal
-from catalog.domain.entities.team import Member, Team, TeamRole
+from catalog.domain.entities.team import Member, Team, TeamRole, User
 
 
 def _upsert_user(s: Session, p: Principal) -> None:
@@ -107,6 +108,23 @@ class SqlTeamRepository:
                     )
                 ).scalar_one()
             )
+
+    def list_users(self, query: str = "", limit: int = 50) -> list[User]:
+        stmt = select(UserRow)
+        q = query.strip()
+        if q:
+            like = f"%{escape_like(q)}%"
+            stmt = stmt.where(
+                or_(
+                    UserRow.name.ilike(like, escape="\\"),
+                    UserRow.email.ilike(like, escape="\\"),
+                    UserRow.subject.ilike(like, escape="\\"),
+                )
+            )
+        stmt = stmt.order_by(func.lower(UserRow.name), func.lower(UserRow.email), UserRow.subject)
+        with self._factory() as s:
+            rows = s.execute(stmt.limit(limit)).scalars()
+            return [User(r.subject, r.email, r.name) for r in rows]
 
     def touch_user(self, principal: Principal) -> None:
         with self._factory.begin() as s:

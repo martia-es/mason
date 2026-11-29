@@ -1,25 +1,48 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, Chip, Empty, StatusChip } from '../components/ui'
 import { ModalActions, closeModal, openModal } from '../components/overlay'
-import { useAddMember, useApis, useCreateTeam, usePolicies, useRemoveMember, useTeams } from '../data/queries'
+import { useAddMember, useApis, useCreateTeam, usePolicies, useRemoveMember, useTeams, useUsers } from '../data/queries'
 import { initials } from '../domain/format'
 import { slugify } from '../domain/openapi'
 import { Crumb } from '../layout/AppShell'
 import { NotFound } from '../layout/ApiLayout'
 
-function AddMember({ team }: { team: string }) {
+function AddMember({ team, existing }: { team: string; existing: string[] }) {
   const add = useAddMember()
-  const [name, setName] = useState('')
+  const [search, setSearch] = useState('')
+  const [q, setQ] = useState('')
+  const [picked, setPicked] = useState<string>()
   const [role, setRole] = useState<'member' | 'owner'>('member')
+  useEffect(() => { const t = setTimeout(() => setQ(search), 250); return () => clearTimeout(t) }, [search])
+  const users = useUsers(q)
+  const taken = new Set(existing)
+  const people = (users.data ?? []).filter((p) => !taken.has(p.subject))
+  const chosen = people.find((p) => p.subject === picked)
   return (
     <>
       <h3 style={{ fontSize: 16 }}>Add team member</h3>
-      <label className="f">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" autoFocus /></label>
+      <label className="f">Person<input className="input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or email" autoFocus /></label>
+      <div role="listbox" aria-label="People" style={{ border: '1px solid var(--line2)', borderRadius: 3, maxHeight: 220, overflow: 'auto' }}>
+        {users.isPending && <div className="muted small" style={{ padding: 12 }}>Loading…</div>}
+        {users.isError && <div className="muted small" style={{ padding: 12 }}>Couldn’t load people.</div>}
+        {users.data && !people.length && (
+          <div className="muted small" style={{ padding: 12 }}>
+            {q ? 'Nobody matches.' : 'Everyone who has signed in is already on this team. People show up here after their first sign-in.'}
+          </div>
+        )}
+        {people.map((p) => (
+          <button key={p.subject} role="option" aria-selected={p.subject === picked} className="tr hov" onClick={() => setPicked(p.subject)}
+            style={{ gridTemplateColumns: 'auto minmax(0,1fr)', width: '100%', textAlign: 'left', background: p.subject === picked ? 'var(--chipbg)' : 'none', border: 0, cursor: 'pointer' }}>
+            <span className="av">{initials(p.name)}</span>
+            <span className="stack" style={{ minWidth: 0 }}><b className="ell">{p.name}</b>{p.email && <span className="muted small ell">{p.email}</span>}</span>
+          </button>
+        ))}
+      </div>
       <label className="f">Role<select className="input" value={role} onChange={(e) => setRole(e.target.value as 'member' | 'owner')}><option value="member">Member</option><option value="owner">Owner</option></select></label>
       <ModalActions>
         <button className="btn ghost" onClick={closeModal}>Cancel</button>
-        <button className="btn pri" onClick={() => { if (name.trim()) { add.mutate({ team, name: name.trim(), role }); closeModal() } }}>Add member</button>
+        <button className="btn pri" disabled={!chosen} onClick={() => { if (chosen) { add.mutate({ team, name: chosen.subject, role }); closeModal() } }}>{chosen ? `Add ${chosen.name}` : 'Add member'}</button>
       </ModalActions>
     </>
   )
@@ -60,7 +83,7 @@ export default function Teams() {
         <Crumb items={[{ to: '/teams', label: 'Teams' }, { label: team.name }]} />
         <div className="ph wide">
           <div className="t"><div className="row wrap"><h1>{team.name}</h1><Chip mono>{team.slug}</Chip></div><div className="muted">Team workspace and API ownership.</div></div>
-          <span className="sp" /><button className="btn pri" onClick={() => openModal(<AddMember team={team.slug} />)}>Add member</button>
+          <span className="sp" /><button className="btn pri" onClick={() => openModal(<AddMember team={team.slug} existing={team.members.map((m) => m.subject ?? m.name)} />)}>Add member</button>
         </div>
         <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
           <Card title="Members" count={team.members.length}>

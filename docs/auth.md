@@ -24,6 +24,8 @@ salvo `MASON_INSECURE_DEV=true` (solo desarrollo local).
 
 - **Usuario** (`app_user`): se registra al autenticarse por primera vez (subject, email, nombre).
   Hay que haber entrado una vez para poder ser añadido a un equipo.
+- `GET /users?q=&limit=` lista a quienes ya han entrado (nombre, email, `subject`), para elegirlos al añadir un miembro
+  (cualquier autenticado; la UI lo usa en el diálogo «Add member»). No hay forma de añadir a alguien que nunca ha entrado.
 - **Equipo** (`team`) y **membresía** (`team_member`, rol `owner` o `member`). Quien crea un equipo es su
   primer owner. Un equipo siempre conserva al menos un owner.
 - **Admin de plataforma**: rol del IdP (`MASON_OIDC_ADMIN_ROLE`); actúa sobre cualquier equipo.

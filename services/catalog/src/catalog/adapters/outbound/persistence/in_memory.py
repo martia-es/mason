@@ -21,7 +21,7 @@ from catalog.domain.entities.dependency import Dependency
 from catalog.domain.entities.environment import Environment
 from catalog.domain.entities.global_environment import GlobalEnvironment
 from catalog.domain.entities.principal import Principal
-from catalog.domain.entities.team import Member, Team, TeamRole
+from catalog.domain.entities.team import Member, Team, TeamRole, User
 from catalog.domain.entities.variable import Variable
 from catalog.domain.services.operations import extract_operations
 from catalog.domain.services.relevance import api_score, operation_score
@@ -316,6 +316,15 @@ class InMemoryTeamRepository:
 
     def owner_count(self, slug: str) -> int:
         return sum(1 for (t, _), r in self._members.items() if t == slug and r is TeamRole.OWNER)
+
+    def list_users(self, query: str = "", limit: int = 50) -> list[User]:
+        q = query.strip().lower()
+        found = [
+            User(u.subject, u.email, u.name)
+            for u in self._users.values()
+            if not q or q in f"{u.name}\n{u.email}\n{u.subject}".lower()
+        ]
+        return sorted(found, key=lambda u: (u.name.lower(), u.email.lower(), u.subject))[:limit]
 
     def touch_user(self, principal: Principal) -> None:
         self._users[principal.subject] = principal

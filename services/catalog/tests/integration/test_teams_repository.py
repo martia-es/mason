@@ -67,3 +67,17 @@ def test_list_is_ordered_by_slug(repo: TeamRepository) -> None:
     repo.add(Team("zeta", "Z"), ALICE)
     repo.add(Team("alpha", "A"), ALICE)
     assert [t.slug for t in repo.list_all()] == ["alpha", "zeta"]
+
+
+def test_list_users_searches_name_email_and_subject_and_escapes_like(repo: TeamRepository) -> None:
+    repo.touch_user(BOB)
+    repo.touch_user(ALICE)
+    repo.touch_user(Principal("u-3", "100%@example.com", "Zoe"))
+    assert [u.subject for u in repo.list_users()] == ["alice", "bob", "u-3"]  # by name
+    assert [u.subject for u in repo.list_users("ALI")] == ["alice"]
+    assert [u.subject for u in repo.list_users("bob@")] == ["bob"]
+    assert [u.subject for u in repo.list_users("u-3")] == ["u-3"]
+    assert [u.subject for u in repo.list_users("100%")] == ["u-3"]  # % is literal, not a wildcard
+    assert repo.list_users("%") == [u for u in repo.list_users() if "%" in u.email]
+    assert len(repo.list_users(limit=2)) == 2
+    assert repo.list_users("nobody") == []

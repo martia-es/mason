@@ -76,6 +76,13 @@ export interface Member {
   subject?: string
   role: 'owner' | 'member'
 }
+/** Someone who has signed in to Mason: the people you can pick when adding a team member. */
+export interface Person {
+  /** What identifies them to the service (the mock uses the name). */
+  subject: string
+  name: string
+  email: string
+}
 export interface Team {
   slug: string
   name: string

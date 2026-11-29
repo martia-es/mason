@@ -99,6 +99,11 @@ function fakeService() {
       if (method === 'PUT') { const row = { key: vr[2], ...body }; vars[scope] = [...list.filter((v) => v.key !== vr[2]), row]; return json(fill(row)) }
       if (method === 'DELETE') { vars[scope] = list.filter((v) => v.key !== vr[2]); return new Response(null, { status: 204 }) }
     }
+    if (path.startsWith('/users')) {
+      const q = new URL('http://x' + path).searchParams.get('q')?.toLowerCase() ?? ''
+      const all = [{ subject: 'uuid-1', email: 'alice@example.com', name: 'Alice Dev' }, { subject: 'uuid-2', email: 'bob@example.com', name: '' }]
+      return json(all.filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q)))
+    }
     if (path === '/lint-policies') return json({ default: { block_below: null, rules: {} }, organizations: { 'team-payments': { block_below: 85, rules: { 'operation-id': { enabled: true, severity: 'error' }, 'request-example': { enabled: false, severity: null } } } } })
     if (path === '/apis/payments/versions/2.4.0/try') {
       if (body.environment === 'prod') return json({ detail: "Environment 'prod' is read-only: only GET and HEAD are allowed" }, 403)
@@ -122,6 +127,16 @@ describe('http repository', () => {
     // `undefined` storage: nothing is persisted between tests.
     return { svc, repo: createHttpRepository(createClient('/api', svc.fetcher), undefined) }
   }
+
+  it('lists the people to pick from, searchable, falling back to the email when there is no name', async () => {
+    const { repo, svc } = make()
+    expect(await repo.listUsers()).toEqual([
+      { subject: 'uuid-1', name: 'Alice Dev', email: 'alice@example.com' },
+      { subject: 'uuid-2', name: 'bob@example.com', email: 'bob@example.com' },
+    ])
+    expect((await repo.listUsers(' BOB ')).map((p) => p.subject)).toEqual(['uuid-2'])
+    expect(svc.calls.some((c) => c.path === '/users?limit=100&q=BOB')).toBe(true)
+  })
 
   it('assembles the UI model from several endpoints', async () => {
     const { repo } = make()

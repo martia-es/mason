@@ -1,5 +1,5 @@
 import { varsFor } from '../../domain/envs'
-import type { Api, AuditEvent, Binding, Dependency, GlobalEnv, Member, Policy, PolicyState, RulePolicy, Team, VarRow, VarScope } from '../../domain/types'
+import type { Api, AuditEvent, Binding, Dependency, GlobalEnv, Member, Person, Policy, PolicyState, RulePolicy, Team, VarRow, VarScope } from '../../domain/types'
 import { createMemoryRepository, type Repository, type TryInput } from '../repository'
 import { createSeed, type SeedState } from '../seed'
 import type { Client } from './client'
@@ -19,6 +19,7 @@ const tryBody = (i: TryInput) => ({
   ...(i.body !== undefined && { body: i.body }),
 })
 const tryPath = (i: TryInput) => `/apis/${i.slug}/versions/${i.version}/try`
+interface UserDto { subject: string; email: string; name: string }
 interface MemberDto { subject: string; role: Member['role']; name: string; email: string }
 interface DependencyDto { api_slug: string; depends_on_slug: string; note: string }
 
@@ -186,6 +187,10 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
     },
     // Memberships are keyed by identity: the "name" typed in the dialog is the person's username (subject).
     async createTeam(slug, name) { await client.post('/teams', { slug, name }) },
+    async listUsers(query = '') {
+      const users = await client.get<UserDto[]>(`/users?limit=100${query.trim() ? `&q=${encodeURIComponent(query.trim())}` : ''}`)
+      return users.map((u): Person => ({ subject: u.subject, name: u.name || u.email || u.subject, email: u.email }))
+    },
     async addMember(team, name, role) { await client.put(`/teams/${team}/members/${encodeURIComponent(name)}`, { role }) },
     async removeMember(team, index) {
       const m = (await client.get<MemberDto[]>(`/teams/${team}/members`))[index]
