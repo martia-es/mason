@@ -2,7 +2,7 @@ from catalog.application.errors import LastOwner, TeamAlreadyExists, TeamNotFoun
 from catalog.application.ports.outbound.team_repository import TeamRepository
 from catalog.application.use_cases.access import AccessPolicy
 from catalog.domain.entities.principal import Principal
-from catalog.domain.entities.team import Member, Team, TeamRole
+from catalog.domain.entities.team import Member, Team, TeamRole, User
 
 
 class CreateTeam:
@@ -33,6 +33,16 @@ class ListTeams:
 
     def execute(self) -> list[Team]:
         return self._teams.list_all()
+
+
+class ListUsers:
+    """The people a team owner can pick when adding a member: anyone who has signed in once."""
+
+    def __init__(self, teams: TeamRepository) -> None:
+        self._teams = teams
+
+    def execute(self, query: str = "", limit: int = 50) -> list[User]:
+        return self._teams.list_users(query, limit)
 
 
 class ListMembers:

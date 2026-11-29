@@ -17,6 +17,15 @@ class TeamRole(StrEnum):
 
 
 @dataclass(frozen=True)
+class User:
+    """Someone who has signed in to Mason at least once (so they can be added to a team)."""
+
+    subject: str
+    email: str
+    name: str
+
+
+@dataclass(frozen=True)
 class Team:
     slug: str
     name: str

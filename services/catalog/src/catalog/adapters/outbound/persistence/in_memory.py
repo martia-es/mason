@@ -19,8 +19,10 @@ from catalog.domain.entities.api_version import ApiVersion
 from catalog.domain.entities.audit_event import AuditEvent
 from catalog.domain.entities.dependency import Dependency
 from catalog.domain.entities.environment import Environment
+from catalog.domain.entities.global_environment import GlobalEnvironment
 from catalog.domain.entities.principal import Principal
-from catalog.domain.entities.team import Member, Team, TeamRole
+from catalog.domain.entities.team import Member, Team, TeamRole, User
+from catalog.domain.entities.variable import Variable
 from catalog.domain.services.operations import extract_operations
 from catalog.domain.services.relevance import api_score, operation_score
 
@@ -41,15 +43,17 @@ class InMemoryApiRepository:
     def save(self, api: Api) -> None:
         self._apis[api.slug] = api
 
-    def get_by_slug(self, slug: str) -> Api | None:
-        return self._apis.get(slug)
+    def get_by_slug(self, slug: str, *, include_deleted: bool = False) -> Api | None:
+        api = self._apis.get(slug)
+        return api if api is not None and (include_deleted or not api.is_deleted) else None
 
     def search(self, query: ApiQuery) -> ApiPage:
         needle = query.text.lower() if query.text else None
         matches = [
             a
             for a in sorted(self._apis.values(), key=lambda a: a.slug)
-            if (needle is None or needle in _haystack(a))
+            if a.is_deleted is query.deleted
+            and (needle is None or needle in _haystack(a))
             and (query.tag is None or query.tag in a.tags)
             and (query.lifecycle is None or a.lifecycle is query.lifecycle)
             and (query.owner_team_id is None or a.owner_team_id == query.owner_team_id)
@@ -143,7 +147,9 @@ class InMemoryOperationSearch:
         for slug, v in latest.items():
             if query.api_slug and slug != query.api_slug:
                 continue
-            api = self._apis.get_by_slug(slug)
+            api = self._apis.get_by_slug(slug, include_deleted=True)
+            if api is not None and api.is_deleted:
+                continue
             if api is not None and not query.visibility.can_see(api.owner_team_id, api.lifecycle):
                 continue
             for op in extract_operations(v.contract):
@@ -201,6 +207,59 @@ class InMemoryEnvironmentRepository:
     def delete(self, api_slug: str, name: str) -> bool:
         return self._items.pop((api_slug, name), None) is not None
 
+    def count_by_name(self, name: str) -> int:
+        return sum(1 for (_, n) in self._items if n == name)
+
+
+class InMemoryGlobalEnvironmentRepository:
+    def __init__(self) -> None:
+        self._items: dict[str, GlobalEnvironment] = {}
+
+    def put(self, env: GlobalEnvironment) -> None:
+        self._items[env.name] = env
+
+    def ensure(self, name: str) -> None:
+        self._items.setdefault(name, GlobalEnvironment(name))
+
+    def get(self, name: str) -> GlobalEnvironment | None:
+        return self._items.get(name)
+
+    def list(self) -> list[GlobalEnvironment]:
+        return sorted(self._items.values(), key=lambda e: e.name)
+
+    def delete(self, name: str) -> bool:
+        return self._items.pop(name, None) is not None
+
+
+class InMemoryVariableRepository:
+    def __init__(self) -> None:
+        self._items: dict[tuple[str | None, str], Variable] = {}
+
+    @staticmethod
+    def _copy(v: Variable) -> Variable:
+        return Variable(v.key, v.is_secret, dict(v.values), v.api_slug)
+
+    def list(self, api_slug: str | None) -> list[Variable]:
+        return [
+            self._copy(v)
+            for (scope, _), v in sorted(self._items.items(), key=lambda kv: kv[0][1])
+            if scope == api_slug
+        ]
+
+    def get(self, api_slug: str | None, key: str) -> Variable | None:
+        v = self._items.get((api_slug, key))
+        return self._copy(v) if v else None
+
+    def put(self, var: Variable) -> None:
+        self._items[(var.api_slug, var.key)] = self._copy(var)
+
+    def delete(self, api_slug: str | None, key: str) -> bool:
+        return self._items.pop((api_slug, key), None) is not None
+
+    def drop_environment(self, name: str) -> None:
+        for v in self._items.values():
+            v.values.pop(name, None)
+
 
 class InMemoryAuditLog:
     def __init__(self) -> None:
@@ -257,6 +316,15 @@ class InMemoryTeamRepository:
 
     def owner_count(self, slug: str) -> int:
         return sum(1 for (t, _), r in self._members.items() if t == slug and r is TeamRole.OWNER)
+
+    def list_users(self, query: str = "", limit: int = 50) -> list[User]:
+        q = query.strip().lower()
+        found = [
+            User(u.subject, u.email, u.name)
+            for u in self._users.values()
+            if not q or q in f"{u.name}\n{u.email}\n{u.subject}".lower()
+        ]
+        return sorted(found, key=lambda u: (u.name.lower(), u.email.lower(), u.subject))[:limit]
 
     def touch_user(self, principal: Principal) -> None:
         self._users[principal.subject] = principal

@@ -1,93 +1,102 @@
-# Mason — Consola de pruebas (proxy)
+# Mason — Test console (proxy)
 
-Permite a un consumidor probar una operación de una API del catálogo **a través de Mason**: resuelve CORS,
-inyecta credenciales desde referencias a secretos y deja auditoría.
+Lets a consumer test an operation from a catalog API **through Mason**: it handles CORS, injects credentials from secret
+references, and records an audit event.
 
-> **Apagado por defecto.** Sin autenticación, cualquiera podría registrar un entorno que apunte a su servidor y
-> hacer que Mason le envíe credenciales. No se debe activar fuera de local/desarrollo hasta que exista auth
-> (ver `docs/pending.md`).
+> **Disabled by default.** Without authentication, anyone could register an environment pointing at their own server and
+> make Mason send it credentials. Do not enable it outside local/development environments without authentication
+> (see `docs/pending.md`).
 
-## Uso
+## Usage
 
-1. Registrar un entorno: `PUT /apis/{slug}/environments/{nombre}`
-   `{"base_url": "https://api.interna", "credentials": {"<esquema del contrato>": "env://MASON_SECRET_X"}}`
-2. Probar: `POST /apis/{slug}/versions/{version}/try`
+1. Register an environment: `PUT /apis/{slug}/environments/{name}`
+   `{"base_url": "https://api.internal", "credentials": {"<contract-scheme>": "env://MASON_SECRET_X"}}`
+2. Test: `POST /apis/{slug}/versions/{version}/try`
    `{"environment": "dev", "method": "GET", "path": "/orders/{id}", "path_params": {"id": "42"}, "query": {}, "headers": {}, "body": null}`
-   - `path` es la **plantilla del contrato**, no la URL concreta.
-   - Respuesta: `status`, `headers`, `body` (texto), `truncated`, `duration_ms` y el eco de la petición con secretos como `***`.
-3. Streaming: `POST /apis/{slug}/versions/{version}/try/stream` (mismo cuerpo que `/try`). Ver más abajo.
-4. Auditoría: `GET /audit-events?api=&limit=`.
+   - `path` is the **contract template**, not the concrete URL.
+   - Response: `status`, `headers`, `body` (text), `truncated`, `duration_ms`, and an echoed request with secrets replaced by `***`.
+3. Streaming: `POST /apis/{slug}/versions/{version}/try/stream` (same body as `/try`). See below.
+4. Audit events: `GET /audit-events?api=&limit=`.
 
-### Cuerpos de la petición (`/try` y `/try/stream`)
+### Request bodies (`/try` and `/try/stream`)
 
-Solo uno de estos campos por petición:
+Use only one of these fields per request:
 
-| Campo | Se envía como | Notas |
+| Field | Sent as | Notes |
 |---|---|---|
-| `body` | JSON (si es objeto/lista/número) o texto plano (si es string) | `Content-Type` por defecto; el tuyo se respeta. |
+| `body` | JSON (if an object/list/number) or plain text (if a string) | Default `Content-Type`; a caller-provided value is respected. |
 | `form` | `application/x-www-form-urlencoded` | `{"q": "a b", "tag": ["x", "y"]}` |
-| `multipart` | `multipart/form-data` | Lista de partes: `{"name", "value"}` (texto) o `{"name", "content_base64", "filename", "content_type"}` (fichero). El `Content-Type` del llamante se descarta (el *boundary* lo genera Mason). |
+| `multipart` | `multipart/form-data` | List of parts: `{"name", "value"}` (text) or `{"name", "content_base64", "filename", "content_type"}` (file). The caller's `Content-Type` is discarded (Mason generates the *boundary*). |
 
-Los ficheros viajan en base64 dentro del JSON, así que **su tamaño total está limitado por `MASON_PROXY_MAX_REQUEST_BYTES`** (256 KB por defecto; súbelo si necesitas ficheros mayores).
+Files are sent as base64 inside JSON, so **their total size is limited by `MASON_PROXY_MAX_REQUEST_BYTES`** (256 KB by default; increase it if you need larger files).
 
 ### Streaming (`/try/stream`)
 
-Para respuestas que llegan poco a poco (SSE, *chunked*, tokens de un LLM). Los errores previos al primer byte (404, 422, 403, 429…) son errores HTTP normales. Después, la respuesta es un `text/event-stream` con eventos de Mason:
+For responses that arrive incrementally (SSE, *chunked*, LLM tokens). Errors before the first byte (404, 422, 403, 429…) are
+normal HTTP errors. Afterward, the response is `text/event-stream` with Mason events:
 
 ```
 event: start   data: {"status": 200, "headers": {...}, "request": {"method", "url", "headers"}}
-event: chunk   data: {"text": "..."}            (tantos como lleguen)
+event: chunk   data: {"text": "..."}            (one event per chunk)
 event: end     data: {"truncated": false, "reason": null, "duration_ms": 123, "bytes": 456}
-event: error   data: {"message": "upstream timed out"}   (en lugar de `end`, si el upstream falla)
+event: error   data: {"message": "upstream timed out"}   (sent instead of `end` if the upstream fails)
 ```
 
-`reason` de un `end` truncado: `max_bytes` o `max_seconds`. Los datos son JSON de una sola línea: cualquier salto de línea del contenido viaja escapado. El cuerpo se entrega como texto UTF-8 (un binario se vería con caracteres de sustitución).
+A truncated `end` uses the reason `max_bytes` or `max_seconds`. Data is single-line JSON: newlines in the content are escaped.
+The body is delivered as UTF-8 text (binary data appears with replacement characters).
 
-## Configuración (variables de entorno, validadas al arrancar)
+## Configuration (environment variables validated at startup)
 
-| Variable | Por defecto | Qué hace |
+| Variable | Default | Purpose |
 |---|---|---|
-| `MASON_PROXY_ENABLED` | `false` | Activa el proxy. |
-| `MASON_PROXY_ALLOWED_NETWORKS` | vacío | CIDRs permitidos además de las IP públicas, p. ej. `10.0.0.0/8,127.0.0.1`. Necesario para APIs internas. |
-| `MASON_PROXY_RATE_PER_CLIENT` | `30` | Peticiones/minuto por IP de cliente. |
-| `MASON_PROXY_RATE_PER_API` | `60` | Peticiones/minuto por API. |
-| `MASON_PROXY_TIMEOUT_S` | `10` | Plazo total por petición. |
-| `MASON_PROXY_MAX_RESPONSE_BYTES` | `1048576` | La respuesta se trunca (`truncated: true`). |
-| `MASON_PROXY_MAX_REQUEST_BYTES` | `262144` | Tamaño máximo del cuerpo reenviado (incluye ficheros multipart ya decodificados). |
-| `MASON_PROXY_STREAM_MAX_SECONDS` | `60` | Duración total máxima de una respuesta en streaming. |
-| `MASON_PROXY_STREAM_MAX_BYTES` | `10485760` | Bytes máximos de una respuesta en streaming. |
-| `MASON_REDIS_URL` | vacío | `redis://host:6379/0`. Si se define, el rate limit es **compartido entre réplicas** (ver abajo). Vacío = contador en memoria de un proceso. |
-| `MASON_SECRET_<NOMBRE>` | — | Valor de un secreto, referenciado como `env://MASON_SECRET_<NOMBRE>`. |
+| `MASON_PROXY_ENABLED` | `false` | Enables the proxy. |
+| `MASON_PROXY_ALLOWED_NETWORKS` | empty | CIDRs allowed in addition to public IPs, e.g. `10.0.0.0/8,127.0.0.1`. Required for internal APIs. |
+| `MASON_PROXY_RATE_PER_CLIENT` | `30` | Requests/minute per client IP. |
+| `MASON_PROXY_RATE_PER_API` | `60` | Requests/minute per API. |
+| `MASON_PROXY_TIMEOUT_S` | `10` | Total request timeout. |
+| `MASON_PROXY_MAX_RESPONSE_BYTES` | `1048576` | Responses are truncated (`truncated: true`). |
+| `MASON_PROXY_MAX_REQUEST_BYTES` | `262144` | Maximum forwarded body size (includes decoded multipart files). |
+| `MASON_PROXY_STREAM_MAX_SECONDS` | `60` | Maximum total duration of a streamed response. |
+| `MASON_PROXY_STREAM_MAX_BYTES` | `10485760` | Maximum bytes in a streamed response. |
+| `MASON_REDIS_URL` | empty | `redis://host:6379/0`. If set, rate limits are **shared across replicas** (see below). Empty means an in-memory counter for a single process. |
+| `MASON_SECRET_<NAME>` | — | Secret value, referenced as `env://MASON_SECRET_<NAME>`. |
 
-## Garantías (cada una tiene tests; se comprobó rompiéndolas a propósito)
+## Guarantees (each covered by tests and deliberately challenged)
 
-- **Solo operaciones del contrato**, solo hacia la `base_url` del entorno. Parámetros de ruta codificados (`../` no escapa).
-- **SSRF:** por defecto solo IP públicas. Loopback/privadas solo si están en `ALLOWED_NETWORKS`. Link-local y metadatos
-  de cloud (`169.254.0.0/16`, `fd00:ec2::/32`, `100.100.100.200`…) **siempre** bloqueados. Se resuelve el DNS una vez, **todas**
-  las direcciones deben ser válidas y se conecta a esa IP (anti DNS-rebinding). HTTPS verifica el certificado contra el nombre real.
-  **No se siguen redirecciones.**
-- **Secretos:** Mason guarda solo referencias. Solo se pueden referenciar variables `MASON_SECRET_*` (nunca `DATABASE_URL`
-  u otras). Se enmascaran en el eco, cabeceras y cuerpo de la respuesta (también en base64 y URL-encoded). El llamante no puede
-  pisar la credencial inyectada, ni con otra capitalización de la cabecera.
-- **Auditoría:** método, plantilla de ruta, entorno, estado, duración y resultado. **Nunca** cuerpos, cabeceras, valores de
-  query/ruta ni secretos.
-- **Límites:** por cliente y por API (429 + `Retry-After`), tiempo total, tamaño de petición y respuesta.
-- **Rate limit compartido:** con `MASON_REDIS_URL` el contador vive en Redis (ventana deslizante, script atómico, reloj del servidor Redis), por lo que varias réplicas de Mason aplican **un único** límite. **Si Redis no responde, el proxy deniega (503) y no llama al destino**: es un control de seguridad, así que falla cerrado.
-- **Streaming y secretos:** un secreto puede llegar partido entre dos fragmentos de red, o quedar cortado por un tope. Se retiene el texto que podría ser el inicio de un secreto hasta poder decidir, y si el stream termina con medio secreto (≥ 4 caracteres) se enmascara en lugar de devolverlo. Vale también para `/try` cuando la respuesta se trunca. Dos secretos que se solapan en el texto se enmascaran como un único bloque.
-- **Streaming y recursos:** tope de bytes y de tiempo total por respuesta; los caracteres multibyte nunca se parten; **si el consumidor se desconecta, Mason cierra la conexión con el upstream al instante** y audita `aborted` (una sola vez). Esto se verificó con un servidor real: la limpieza automática de Starlette dependía del recolector de basura y dejaba la conexión abierta, por eso `/try/stream` usa su propia respuesta ASGI (`adapters/inbound/http/sse.py`).
-- **Multipart:** nombres, nombres de fichero y tipos de contenido con saltos de línea o caracteres de control se rechazan (no se puede inyectar una cabecera dentro de una parte); las comillas se codifican como `%22`; el *boundary* se regenera si apareciera en los datos.
+- **Contract operations only**, and only to the environment's `base_url`. Encoded path parameters cannot escape with `../`.
+- **SSRF:** public IPs only by default. Loopback/private addresses are allowed only if in `ALLOWED_NETWORKS`. Link-local and cloud metadata
+  addresses (`169.254.0.0/16`, `fd00:ec2::/32`, `100.100.100.200`…) are **always blocked**. DNS is resolved once, **all**
+  addresses must be valid, and the connection uses that IP (anti DNS-rebinding). HTTPS verifies the certificate against the actual hostname.
+  **Redirects are not followed.**
+- **Secrets:** Mason stores references only. Only `MASON_SECRET_*` variables can be referenced (never `DATABASE_URL`
+  or other variables). Secrets are masked in the echoed request, response headers, and body (including base64 and URL-encoded data).
+  Callers cannot override an injected credential, even with different header casing.
+- **Auditing:** method, route template, environment, status, duration, and outcome. **Never** request or response bodies, headers,
+  query/path values, or secrets.
+- **Limits:** per client and per API (429 + `Retry-After`), total time, and request and response sizes.
+- **Shared rate limit:** with `MASON_REDIS_URL`, the counter is stored in Redis (sliding window, atomic script, Redis server clock),
+  so all Mason replicas apply **one shared** limit. **If Redis is unavailable, the proxy returns 503 and does not call the destination**:
+  this is a security control and fails closed.
+- **Streaming and secrets:** a secret may be split across two network chunks or cut off by a limit. Text that could be the start of a secret
+  is held until it can be checked; if the stream ends with a partial secret (≥ 4 characters), it is masked instead of returned. The same
+  applies to `/try` when a response is truncated. Overlapping secrets are masked as a single block.
+- **Streaming and resources:** maximum bytes and total response time; multibyte characters are never split; **if a consumer disconnects,
+  Mason immediately closes the upstream connection** and records `aborted` (once only). This was verified with a real server: Starlette's
+  automatic cleanup depended on garbage collection and left the connection open, so `/try/stream` uses its own ASGI response
+  (`adapters/inbound/http/sse.py`).
+- **Multipart:** names, filenames, and content types containing newlines or control characters are rejected (a header cannot be injected into
+  a part); quotes are encoded as `%22`; the *boundary* is regenerated if it appears in the data.
 
+## Binary data, native SSE, and Vault secrets
 
-## Binarios, SSE nativo y secretos en Vault
-
-- **Binarios (`/try`)**: si el `Content-Type` de la respuesta no es textual (`text/*`, JSON, XML, JS, YAML, CSV,
-  `+json`/`+xml`, event-stream), el cuerpo va en `body` como base64 y `body_encoding` es `"base64"`.
-  El enmascarado de secretos se hace sobre los bytes **antes** de codificar. `/try/stream` sigue siendo solo texto.
-- **SSE nativo (`/try/stream?format=raw`)**: reenvía el cuerpo del upstream sin envolverlo en eventos de Mason (ya
-  enmascarado). Se sirve siempre como `text/event-stream` (si el upstream lo es) o `text/plain`, nunca como HTML,
-  con `X-Content-Type-Options: nosniff` y CSP `default-src 'none'; sandbox`: el contenido es del upstream y sale
-  desde el origen de Mason. Si el stream se corta por límite, se añade un comentario SSE (`: mason stopped the stream
-  (max_bytes)`); si falla a mitad, un evento `mason-error`. El estado HTTP es el del upstream.
-- **Vault**: `MASON_VAULT_ADDR`, `MASON_VAULT_TOKEN` (o `MASON_VAULT_TOKEN_FILE`) y `MASON_VAULT_PREFIX`
-  (p. ej. `secret/mason`). Las referencias son `vault://secret/mason/pagos#api_key`. Solo se pueden referenciar
-  rutas bajo el prefijo (el token de Mason puede leer más de lo que Mason necesita). Las respuestas se cachean 60 s.
+- **Binary data (`/try`)**: if the response `Content-Type` is not textual (`text/*`, JSON, XML, JS, YAML, CSV,
+  `+json`/`+xml`, event-stream), the body is returned as base64 in `body` and `body_encoding` is set to `"base64"`.
+  Secrets are masked in the bytes **before** encoding. `/try/stream` remains text-only.
+- **Native SSE (`/try/stream?format=raw`)**: forwards the upstream body without wrapping it in Mason events (after masking).
+  It is always served as `text/event-stream` (if the upstream uses that type) or `text/plain`, never HTML,
+  with `X-Content-Type-Options: nosniff` and CSP `default-src 'none'; sandbox`: the content comes from the upstream and is served
+  from Mason's origin. If the stream is cut off by a limit, an SSE comment is added (`: mason stopped the stream
+  (max_bytes)`); if it fails mid-stream, a `mason-error` event is sent. The HTTP status is the upstream status.
+- **Vault**: `MASON_VAULT_ADDR`, `MASON_VAULT_TOKEN` (or `MASON_VAULT_TOKEN_FILE`), and `MASON_VAULT_PREFIX`
+  (e.g. `secret/mason`). References look like `vault://secret/mason/payments#api_key`. Only paths under the prefix may be referenced
+  (Mason's token may have broader access than Mason needs). Responses are cached for 60 seconds.

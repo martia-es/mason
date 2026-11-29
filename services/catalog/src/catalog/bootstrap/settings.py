@@ -1,6 +1,7 @@
 """Proxy configuration from environment variables. Invalid values fail at startup, not at first use."""
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -59,6 +60,66 @@ class AuthSettings:
     jwks_url: str = ""
     admin_role: str = ""
     roles_claim: str = "realm_access.roles"
+    provider: str = "generic"
+    issuer_aliases: tuple[str, ...] = ()
+    admin_emails: tuple[str, ...] = ()
+    allowed_domains: tuple[str, ...] = ()
+    domain_claim: str = (
+        ""  # claim that holds the account's domain ("hd" on Google); empty = email domain
+    )
+
+
+PROVIDERS = ("generic", "keycloak", "entra", "okta", "google")
+_TENANT = re.compile(r"^[A-Za-z0-9.-]+$")
+
+
+def _csv(raw: str) -> tuple[str, ...]:
+    return tuple(x.strip().lower() for x in raw.split(",") if x.strip())
+
+
+def _provider_defaults(provider: str, env: Mapping[str, str], issuer: str) -> dict[str, object]:
+    """What each identity provider needs, so a customer only supplies tenant/issuer and audience.
+
+    Anything set explicitly through MASON_OIDC_* wins over these defaults.
+    """
+    if provider == "entra":
+        tenant = env.get("MASON_OIDC_TENANT", "").strip()
+        if not issuer:
+            if not tenant:
+                raise ValueError(
+                    "MASON_OIDC_PROVIDER=entra requires MASON_OIDC_TENANT (directory id)"
+                )
+            if tenant.lower() in ("common", "organizations", "consumers") or not _TENANT.match(
+                tenant
+            ):
+                raise ValueError(
+                    "MASON_OIDC_TENANT must be one tenant's id or domain: multi-tenant aliases "
+                    "(common, organizations, consumers) issue tokens with a different issuer per tenant"
+                )
+            issuer = f"https://login.microsoftonline.com/{tenant}/v2.0"
+        base = issuer.removesuffix("/v2.0")
+        return {"issuer": issuer, "jwks_url": f"{base}/discovery/v2.0/keys", "roles_claim": "roles"}
+    if provider == "okta":
+        if not issuer:
+            raise ValueError(
+                "MASON_OIDC_PROVIDER=okta requires MASON_OIDC_ISSUER (the authorization server URL)"
+            )
+        return {
+            "jwks_url": issuer.rstrip("/") + "/v1/keys",
+            "audience": "api://default",
+            "roles_claim": "groups",
+        }
+    if provider == "google":
+        return {
+            "issuer": "https://accounts.google.com",
+            "issuer_aliases": ("accounts.google.com",),
+            "jwks_url": "https://www.googleapis.com/oauth2/v3/certs",
+            "roles_claim": "",
+            "domain_claim": "hd",
+        }
+    if provider == "keycloak" and issuer:
+        return {"jwks_url": issuer.rstrip("/") + "/protocol/openid-connect/certs"}
+    return {}
 
 
 def load_auth_settings(env: Mapping[str, str] | None = None) -> AuthSettings:
@@ -68,11 +129,18 @@ def load_auth_settings(env: Mapping[str, str] | None = None) -> AuthSettings:
         raise ValueError(f"MASON_AUTH_MODE must be 'off' or 'oidc', got {mode!r}")
     if mode == "off":
         return AuthSettings(enabled=False)
-    values = {
+    provider = env.get("MASON_OIDC_PROVIDER", "generic").strip().lower() or "generic"
+    if provider not in PROVIDERS:
+        raise ValueError(
+            f"MASON_OIDC_PROVIDER must be one of {', '.join(PROVIDERS)}, got {provider!r}"
+        )
+    given = {
         "issuer": env.get("MASON_OIDC_ISSUER", "").strip(),
         "audience": env.get("MASON_OIDC_AUDIENCE", "").strip(),
         "jwks_url": env.get("MASON_OIDC_JWKS_URL", "").strip(),
     }
+    defaults = _provider_defaults(provider, env, given["issuer"])
+    values = {k: v or str(defaults.get(k, "")) for k, v in given.items()}
     missing = [f"MASON_OIDC_{k.upper()}" for k, v in values.items() if not v]
     if missing:
         raise ValueError("MASON_AUTH_MODE=oidc requires " + ", ".join(missing))
@@ -82,10 +150,25 @@ def load_auth_settings(env: Mapping[str, str] | None = None) -> AuthSettings:
         raise ValueError(
             "MASON_OIDC_JWKS_URL must be https (http only for localhost or MASON_INSECURE_DEV)"
         )
+    roles_claim = env.get("MASON_OIDC_ROLES_CLAIM", "").strip() or str(
+        defaults.get("roles_claim", "realm_access.roles")
+    )
+    allowed_domains = _csv(env.get("MASON_OIDC_ALLOWED_DOMAINS", ""))
+    if provider == "google" and not allowed_domains:
+        # Any Google account can obtain a token for your client id: the domain is the only gate.
+        raise ValueError(
+            "MASON_OIDC_PROVIDER=google requires MASON_OIDC_ALLOWED_DOMAINS (your Workspace domain)"
+        )
+    aliases = defaults.get("issuer_aliases", ())
     return AuthSettings(
         enabled=True,
         admin_role=env.get("MASON_OIDC_ADMIN_ROLE", "").strip(),
-        roles_claim=env.get("MASON_OIDC_ROLES_CLAIM", "realm_access.roles").strip(),
+        roles_claim=roles_claim,
+        provider=provider,
+        issuer_aliases=aliases if isinstance(aliases, tuple) else (),
+        admin_emails=_csv(env.get("MASON_OIDC_ADMIN_EMAILS", "")),
+        allowed_domains=allowed_domains,
+        domain_claim=str(defaults.get("domain_claim", "")),
         **values,
     )
 

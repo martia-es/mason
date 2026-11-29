@@ -9,10 +9,10 @@ from urllib.parse import quote, quote_plus, urlencode
 
 from catalog.application.errors import (
     ApiNotFound,
+    ConsoleReadOnly,
     DestinationBlocked,
     EnvironmentNotFound,
     InvalidProxyRequest,
-    MissingCredentials,
     ProxyDisabled,
     RateLimited,
     RateLimiterUnavailable,
@@ -24,11 +24,18 @@ from catalog.application.ports.outbound.api_repository import ApiRepository
 from catalog.application.ports.outbound.api_version_repository import ApiVersionRepository
 from catalog.application.ports.outbound.audit_log import AuditLog
 from catalog.application.ports.outbound.environment_repository import EnvironmentRepository
+from catalog.application.ports.outbound.global_environment_repository import (
+    GlobalEnvironmentRepository,
+)
 from catalog.application.ports.outbound.http_forwarder import ForwardRequest, HttpForwarder
 from catalog.application.ports.outbound.rate_limiter import RateLimiter
 from catalog.application.ports.outbound.secret_resolver import SecretResolver
 from catalog.application.use_cases.proxy_stream import StreamSession
+from catalog.application.use_cases.variables import ResolveVariables
 from catalog.domain.entities.audit_event import AuditEvent
+from catalog.domain.entities.environment import Environment
+from catalog.domain.entities.global_environment import ConsoleRule
+from catalog.domain.exceptions import InvalidEnvironment
 from catalog.domain.services.auth_injection import build_injection, choose_requirement
 from catalog.domain.services.content_types import is_textual
 from catalog.domain.services.multipart import InvalidMultipart, Part, build_multipart
@@ -44,6 +51,7 @@ _FORBIDDEN_HEADERS = {
     "expect", "keep-alive", "proxy-authorization", "proxy-connection",
 }  # fmt: skip
 _CLIP = 200
+_READONLY_METHODS = {"GET", "HEAD"}
 
 
 @dataclass(frozen=True)
@@ -152,6 +160,8 @@ class TryOperation:
         limiter: RateLimiter,
         audit: AuditLog,
         policy: ProxyPolicy,
+        global_envs: GlobalEnvironmentRepository,
+        variables: ResolveVariables,
     ) -> None:
         self._apis = apis
         self._versions = versions
@@ -161,6 +171,8 @@ class TryOperation:
         self._limiter = limiter
         self._audit = audit
         self._policy = policy
+        self._globals = global_envs
+        self._variables = variables
 
     def execute(self, cmd: TryCommand) -> TryResult:
         started = time.monotonic()
@@ -229,6 +241,15 @@ class TryOperation:
         env = self._envs.get(cmd.slug, cmd.environment)
         if env is None:
             raise EnvironmentNotFound(f"{cmd.slug}/{cmd.environment}")
+        glob = self._globals.get(cmd.environment)
+        if (
+            glob is not None
+            and glob.console_rule is ConsoleRule.READONLY
+            and cmd.method.upper() not in _READONLY_METHODS
+        ):
+            raise ConsoleReadOnly(
+                f"Environment '{cmd.environment}' is read-only: only GET and HEAD are allowed"
+            )
         contract = version.contract
         op = find_operation(contract, cmd.method, cmd.path)
         if op is None:
@@ -242,15 +263,20 @@ class TryOperation:
         headers = self._check_headers(cmd.headers)
         body = self._encode_body(cmd, headers)
 
+        resolved = self._variables.execute(cmd.slug, cmd.environment, env.base_url)
+        try:  # a value could make the URL invalid (scheme, credentials, query...)
+            base_url = Environment(cmd.slug, cmd.environment, resolved.text).base_url
+        except InvalidEnvironment as e:
+            raise InvalidProxyRequest(f"Base URL after resolving variables: {e}") from e
+
         # --- credentials ---
         schemes = {
             n: resolve_refs(contract, s)
             for n, s in ((contract.get("components") or {}).get("securitySchemes") or {}).items()
         }
         requirement = choose_requirement(operation_security(contract, op), set(env.credentials))
-        if requirement is None:
-            wanted = sorted({n for r in operation_security(contract, op) for n in r})
-            raise MissingCredentials([n for n in wanted if n not in env.credentials] or wanted)
+        if requirement is None:  # credentials are optional: send without them, the API decides
+            requirement = []
         secrets = {name: self._secrets.resolve(env.credentials[name]) for name in requirement}
         injection = build_injection(requirement, schemes, secrets)
 
@@ -262,7 +288,7 @@ class TryOperation:
 
         def url_with(query: list[tuple[str, str]]) -> str:
             qs = urlencode(query)
-            return f"{env.base_url}{path}" + (f"?{qs}" if qs else "")
+            return f"{base_url}{path}" + (f"?{qs}" if qs else "")
 
         real_url = url_with(pairs + injection.query)
         # mask after URL-encoding, otherwise "***" would be echoed as "%2A%2A%2A"
@@ -270,7 +296,7 @@ class TryOperation:
             _MASK_TOKEN, MASK
         )
 
-        redactor = Redactor(self._redaction_values(injection.redact))
+        redactor = Redactor(self._redaction_values(injection.redact + list(resolved.secrets)))
         return _Prepared(
             request=ForwardRequest(
                 method=cmd.method.upper(),

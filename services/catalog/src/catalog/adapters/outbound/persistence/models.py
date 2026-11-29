@@ -22,6 +22,8 @@ class ApiRow(Base):
     lifecycle: Mapped[str] = mapped_column(String(20))
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     repo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
 class ApiVersionRow(Base):
@@ -66,15 +68,48 @@ class OperationRow(Base):
     deprecated: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class GlobalEnvironmentRow(Base):
+    __tablename__ = "global_environment"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    console_rule: Mapped[str] = mapped_column(String(10), default="open")
+
+
 class EnvironmentRow(Base):
     __tablename__ = "environment"
     __table_args__ = (UniqueConstraint("api_id", "name"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id"), index=True)
-    name: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(32), ForeignKey("global_environment.name"))
     base_url: Mapped[str] = mapped_column(Text)
     credentials: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)  # references only
+
+
+class VariableRow(Base):
+    """Key and secrecy of a variable. `api_id` NULL = global."""
+
+    __tablename__ = "env_variable"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    api_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("api.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    key: Mapped[str] = mapped_column(String(64))
+    is_secret: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class VariableValueRow(Base):
+    __tablename__ = "env_variable_value"
+
+    variable_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("env_variable.id", ondelete="CASCADE"), primary_key=True
+    )
+    environment: Mapped[str] = mapped_column(
+        String(32), ForeignKey("global_environment.name", ondelete="CASCADE"), primary_key=True
+    )
+    value: Mapped[str] = mapped_column(Text)  # a reference when the variable is secret
 
 
 class AuditEventRow(Base):

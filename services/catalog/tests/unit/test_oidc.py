@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from catalog.adapters.outbound.auth.oidc import OidcJwtVerifier
 from catalog.application.ports.outbound.token_verifier import InvalidToken
 from tests import auth_support as a
 
@@ -86,3 +87,62 @@ def test_key_lookup_failure_is_an_invalid_token_not_a_crash() -> None:
     v = OidcJwtVerifier(a.ISSUER, a.AUDIENCE, broken)
     with pytest.raises(InvalidToken):
         v.verify(a.token())
+
+
+# ---- identity-provider differences ----
+
+
+def _v(**kw: object) -> OidcJwtVerifier:
+    return OidcJwtVerifier(a.ISSUER, a.AUDIENCE, lambda _t: a.KEY.public_key(), **kw)  # type: ignore[arg-type]
+
+
+def test_google_style_issuer_aliases_are_accepted() -> None:
+    v = OidcJwtVerifier(
+        ["https://accounts.google.com", "accounts.google.com"],
+        a.AUDIENCE,
+        lambda _t: a.KEY.public_key(),
+    )
+    for iss in ("https://accounts.google.com", "accounts.google.com"):
+        assert v.verify(a.token(claims={"iss": iss})).subject == "alice"
+    with pytest.raises(InvalidToken):
+        v.verify(a.token(claims={"iss": "https://evil.example.com"}))
+
+
+def test_allowed_domain_uses_hd_when_configured() -> None:
+    v = _v(allowed_domains=["acme.com"], domain_claim="hd")
+    assert v.verify(a.token(claims={"hd": "Acme.com"})).subject == "alice"
+    with pytest.raises(InvalidToken, match="domain"):
+        v.verify(
+            a.token(claims={"email": "alice@acme.com"})
+        )  # no hd: a consumer account with a work address
+    with pytest.raises(InvalidToken, match="domain"):
+        v.verify(a.token(claims={"hd": "other.com"}))
+
+
+def test_allowed_domain_falls_back_to_email_domain() -> None:
+    v = _v(allowed_domains=["example.com"])
+    assert v.verify(a.token()).subject == "alice"  # alice@example.com
+    with pytest.raises(InvalidToken, match="domain"):
+        v.verify(a.token(claims={"email": "alice@evil.com"}))
+    with pytest.raises(InvalidToken, match="domain"):
+        v.verify(a.token(drop=("email",)))
+
+
+def test_admin_by_email_needs_a_verified_email() -> None:
+    v = _v(admin_emails=["Alice@example.com"])
+    assert v.verify(a.token(claims={"email_verified": True})).is_admin is True
+    assert v.verify(a.token(claims={"email_verified": False})).is_admin is False
+    assert v.verify(a.token()).is_admin is False  # IdP did not say it verified the address
+    assert v.verify(a.token("bob", claims={"email_verified": True})).is_admin is False
+
+
+def test_email_falls_back_to_an_address_shaped_username() -> None:
+    v = _v()
+    t = a.token(drop=("email",), claims={"preferred_username": "alice@corp.example.com"})
+    assert v.verify(t).email == "alice@corp.example.com"
+    assert v.verify(a.token(drop=("email",), claims={"preferred_username": "alice"})).email == ""
+
+
+def test_roles_claim_can_be_disabled() -> None:
+    v = _v(admin_role="mason-admin", roles_claim="")
+    assert v.verify(a.token(claims={"realm_access": {"roles": ["mason-admin"]}})).is_admin is False

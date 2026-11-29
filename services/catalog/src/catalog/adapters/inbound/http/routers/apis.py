@@ -33,7 +33,10 @@ def register(body: RegisterApiRequest, request: Request, who: Who) -> ApiRespons
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"Owner team '{e}' does not exist"
         ) from e
     except ApiAlreadyExists as e:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"API '{e}' already exists") from e
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"API '{e}' already exists (a deleted API keeps its slug: restore it)",
+        ) from e
     return ApiResponse.from_domain(api)
 
 
@@ -49,9 +52,17 @@ def search_apis(
     owner_team_id: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    deleted: Annotated[bool, Query(description="Only deleted APIs (the trash)")] = False,
 ) -> ApiPageResponse:
     query = ApiQuery(
-        q or None, tag, lifecycle, owner_team_id, limit, offset, _c(request).access.visibility(who)
+        q or None,
+        tag,
+        lifecycle,
+        owner_team_id,
+        limit,
+        offset,
+        _c(request).access.visibility(who),
+        deleted,
     )
     page = _c(request).search_apis.execute(query)
     return ApiPageResponse(
@@ -97,3 +108,22 @@ def update_api(slug: str, body: UpdateApiRequest, request: Request, who: Who) ->
         raise HTTPException(status.HTTP_404_NOT_FOUND, "API not found") from e
     except DomainError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+
+
+@router.delete("/{slug}", response_model=ApiResponse)
+def delete_api(slug: str, request: Request, who: Who) -> ApiResponse:
+    """Soft delete (audited). Restore it with POST /apis/{slug}/restore."""
+    try:
+        return ApiResponse.from_domain(_c(request).delete_api.execute(who, slug))
+    except ApiNotFound as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "API not found") from e
+    except DomainError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+
+
+@router.post("/{slug}/restore", response_model=ApiResponse)
+def restore_api(slug: str, request: Request, who: Who) -> ApiResponse:
+    try:
+        return ApiResponse.from_domain(_c(request).restore_api.execute(who, slug))
+    except ApiNotFound as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "API not found") from e

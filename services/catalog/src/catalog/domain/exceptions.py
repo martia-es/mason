@@ -10,6 +10,10 @@ class OwnerRequired(DomainError):
     pass
 
 
+class InvalidVariable(DomainError):
+    pass
+
+
 class InvalidEnvironment(DomainError):
     pass
 
@@ -27,4 +31,8 @@ class InvalidDeprecation(DomainError):
 
 
 class SunsetNotReached(DomainError):
+    pass
+
+
+class ApiNotDeletable(DomainError):
     pass

@@ -124,8 +124,6 @@ def test_prestream_errors_are_plain_json_http_errors(
     assert stream(limited, "/stream").status_code == 200
     r = stream(limited, "/stream")
     assert r.status_code == 429 and r.headers["retry-after"]
-    no_creds = make("memory", request, upstream, wiring(), credentials={})
-    assert stream(no_creds, "/stream").status_code == 409
     assert upstream.requests and len(upstream.requests) == 1  # solo el stream que sí pasó
 
 

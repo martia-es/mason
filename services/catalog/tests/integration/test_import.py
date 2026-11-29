@@ -116,3 +116,74 @@ def test_import_is_atomic_when_version_write_fails(
 
     monkeypatch.undo()
     assert _import(client, GOOD).status_code == 201  # y el estado sigue limpio para reintentar
+
+
+def test_import_from_url_blocks_private_destinations_by_default() -> None:
+    c = TestClient(create_app(build_memory_container()))
+    r = c.post(
+        "/apis/import",
+        json={"slug": "x", "owner_team_id": "team-a", "contract_url": "http://127.0.0.1:1/o.json"},
+    )
+    assert r.status_code == 422 and "not allowed" in str(r.json())
+
+
+def test_import_requires_exactly_one_source() -> None:
+    c = TestClient(create_app(build_memory_container()))
+    both = {"slug": "x", "owner_team_id": "t", "contract": GOOD, "contract_url": "https://x.io/o"}
+    assert c.post("/apis/import", json=both).status_code == 422
+    assert c.post("/apis/import", json={"slug": "x", "owner_team_id": "t"}).status_code == 422
+
+
+def test_import_from_docs_url_end_to_end() -> None:
+    import json as _json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from catalog.adapters.outbound.http.forwarder import HttpxForwarder
+    from catalog.adapters.outbound.http.ssrf import parse_networks
+    from tests.proxy_support import wiring
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/docs":
+                body, ct = b'<script>SwaggerUIBundle({url: "/spec.json"})</script>', "text/html"
+            elif self.path == "/spec.json":
+                body, ct = _json.dumps(GOOD).encode(), "application/json"
+            else:
+                self.send_response(404)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ct)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a: object) -> None:
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        proxy = wiring()
+        proxy.forwarder = HttpxForwarder(parse_networks("127.0.0.1"))
+        c = TestClient(create_app(build_memory_container(proxy)))
+        r = c.post(
+            "/apis/import",
+            json={
+                "slug": "remote",
+                "owner_team_id": "team-a",
+                "contract_url": f"http://127.0.0.1:{srv.server_port}/docs",
+            },
+        )
+        assert r.status_code == 201, r.text
+        assert r.json()["version"]["version"] == "1.0.0"
+    finally:
+        srv.shutdown()
+
+
+def test_fetch_contract_preview_blocks_private_destinations() -> None:
+    c = TestClient(create_app(build_memory_container()))
+    r = c.post("/contracts/fetch", json={"url": "http://169.254.169.254/latest/meta-data"})
+    assert r.status_code == 422 and "not allowed" in str(r.json())
+    assert c.post("/contracts/fetch", json={"url": "file:///etc/passwd"}).status_code == 422

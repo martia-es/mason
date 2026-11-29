@@ -16,6 +16,7 @@ class ApiQuery:
     limit: int = 20
     offset: int = 0
     visibility: Visibility = SEES_EVERYTHING
+    deleted: bool = False  # False: live APIs only; True: only the deleted ones (the trash)
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,10 @@ class ApiPage:
 class ApiRepository(Protocol):
     def add(self, api: Api) -> None: ...
     def save(self, api: Api) -> None: ...
-    def get_by_slug(self, slug: str) -> Api | None: ...
+    def get_by_slug(self, slug: str, *, include_deleted: bool = False) -> Api | None:
+        """Deleted APIs are invisible unless asked for; their slug stays taken."""
+        ...
+
     def search(self, query: ApiQuery) -> ApiPage:
         """Results ordered by slug; `total` ignores limit/offset."""
         ...

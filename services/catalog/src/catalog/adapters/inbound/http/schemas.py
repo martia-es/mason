@@ -56,6 +56,8 @@ class ApiResponse(BaseModel):
     lifecycle: Lifecycle
     tags: list[str]
     repo_url: str | None = None
+    deleted_at: datetime | None = None
+    deleted_by: str | None = None
 
     @classmethod
     def from_domain(cls, api: Api) -> "ApiResponse":
@@ -67,12 +69,27 @@ class ImportRequest(BaseModel):
     owner_team_id: str = Field(min_length=1)
     contract: dict[str, Any] | None = None
     contract_yaml: str | None = None
+    contract_url: str | None = Field(
+        default=None,
+        max_length=2048,
+        description="Public URL of an OpenAPI document, or of its docs page (/docs, /swagger-ui...)",
+    )
 
     @model_validator(mode="after")
     def exactly_one_source(self) -> Self:
-        if (self.contract is None) == (self.contract_yaml is None):
-            raise ValueError("Provide exactly one of 'contract' or 'contract_yaml'")
+        given = [x for x in (self.contract, self.contract_yaml, self.contract_url) if x is not None]
+        if len(given) != 1:
+            raise ValueError("Provide exactly one of 'contract', 'contract_yaml' or 'contract_url'")
         return self
+
+
+class FetchContractRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+
+
+class FetchContractResponse(BaseModel):
+    source_url: str  # where the document was really found (differs from `url` for docs pages)
+    contract: dict[str, Any]
 
 
 class LintFindingResponse(BaseModel):
@@ -258,6 +275,51 @@ class EnvironmentResponse(BaseModel):
     credentials: dict[str, str]  # secret references only, never values
 
 
+class GlobalEnvironmentRequest(BaseModel):
+    description: str = ""
+    console_rule: Literal["open", "confirm", "readonly"] = "open"
+
+
+class GlobalEnvironmentResponse(BaseModel):
+    name: str
+    description: str
+    console_rule: Literal["open", "confirm", "readonly"]
+
+
+class VariableRequest(BaseModel):
+    is_secret: bool = False
+    values: dict[str, str] = {}  # environment -> value (a reference when secret); missing = empty
+
+
+class VariableResponse(BaseModel):
+    key: str
+    is_secret: bool
+    scope: Literal["global", "api"]
+    values: dict[str, str]  # one entry per global environment; secrets are references
+
+
+class ResolvedBaseUrlResponse(BaseModel):
+    base_url: str  # secrets masked
+    variables: list[str]
+
+
+class RulePolicyResponse(BaseModel):
+    enabled: bool | None  # None = inherit the linter's built-in behaviour
+    severity: Literal["error", "warning", "info"] | None
+
+
+class LintPolicyResponse(BaseModel):
+    block_below: int | None
+    rules: dict[str, RulePolicyResponse]
+
+
+class LintPoliciesResponse(BaseModel):
+    """Read-only: policies are versioned as code (`lint-policies.yaml`), not edited here."""
+
+    default: LintPolicyResponse
+    organizations: dict[str, LintPolicyResponse]  # keyed by owner team slug
+
+
 class MultipartPartModel(BaseModel):
     name: str
     value: str | None = None
@@ -332,6 +394,12 @@ class MemberRequest(BaseModel):
 class MemberResponse(BaseModel):
     subject: str
     role: TeamRole
+    email: str
+    name: str
+
+
+class UserResponse(BaseModel):
+    subject: str
     email: str
     name: str
 

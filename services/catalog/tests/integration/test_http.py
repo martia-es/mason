@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container
+from tests.publishing import publish_api as publish_with_version
 
 BODY = {"slug": "payments", "name": "Payments", "owner_team_id": "team-a"}
 
@@ -24,7 +25,9 @@ def test_owner_is_mandatory() -> None:
 def test_lifecycle_transitions() -> None:
     c = client()
     c.post("/apis", json=BODY)
-    ok = c.post("/apis/payments/lifecycle", json={"target": "published"})
+    early = c.post("/apis/payments/lifecycle", json={"target": "published"})
+    assert early.status_code == 409  # no published version yet
+    ok = publish_with_version(c, "payments")
     assert ok.status_code == 200
     bad = c.post("/apis/payments/lifecycle", json={"target": "retired"})
     assert bad.status_code == 409

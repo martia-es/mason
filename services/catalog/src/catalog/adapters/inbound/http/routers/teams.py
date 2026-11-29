@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from catalog.adapters.inbound.http.dependencies import current_principal
 from catalog.adapters.inbound.http.dependencies import use_cases as _c
@@ -11,6 +11,7 @@ from catalog.adapters.inbound.http.schemas import (
     MigrationItem,
     TeamRequest,
     TeamResponse,
+    UserResponse,
 )
 from catalog.application.errors import LastOwner, TeamAlreadyExists, TeamNotFound, UserUnknown
 from catalog.domain.entities.principal import Principal
@@ -28,6 +29,17 @@ def me(request: Request, who: Who) -> MeResponse:
         is_admin=who.is_admin,
         auth_enabled=_c(request).access.enabled,
     )
+
+
+@router.get("/users", response_model=list[UserResponse])
+def list_users(
+    request: Request,
+    who: Who,
+    q: Annotated[str, Query(max_length=100)] = "",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[UserResponse]:
+    """People who have signed in to Mason, to pick from when adding a team member."""
+    return [UserResponse(**vars(u)) for u in _c(request).list_users.execute(q, limit)]
 
 
 @router.post("/teams", status_code=status.HTTP_201_CREATED, response_model=TeamResponse)

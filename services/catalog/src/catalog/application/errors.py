@@ -55,6 +55,22 @@ class DestinationBlocked(Exception):
     pass
 
 
+class EnvironmentInUse(Exception):
+    def __init__(self, name: str, apis: int) -> None:
+        super().__init__(f"Environment '{name}' is linked to {apis} API(s)")
+        self.apis = apis
+
+
+class VariableNotFound(Exception):
+    pass
+
+
+class UnresolvedVariable(Exception):
+    def __init__(self, keys: list[str], environment: str) -> None:
+        super().__init__(f"No value in '{environment}' for variable(s): " + ", ".join(keys))
+        self.keys = keys
+
+
 class UpstreamTimeout(Exception):
     pass
 
@@ -103,3 +119,15 @@ class BreakingChange(Exception):
 
 class DependencyNotFound(Exception):
     pass
+
+
+class ContractFetchFailed(Exception):
+    """The URL could not be turned into an OpenAPI document. `errors` is user-facing."""
+
+    def __init__(self, errors: list[str]) -> None:
+        super().__init__("; ".join(errors))
+        self.errors = errors
+
+
+class ConsoleReadOnly(DestinationBlocked):
+    """The environment's console rule is `readonly` and the method may change state."""

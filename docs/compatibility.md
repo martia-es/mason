@@ -1,38 +1,38 @@
-# Control de compatibilidad
+# Compatibility checks
 
-Al importar una versión, Mason la compara con su **predecesora**: la versión semver más alta, inferior a la nueva,
-cuyo estado sea `published` o `deprecated` (de un borrador nadie depende). Si no hay predecesora, no hay comparación.
+When a version is imported, Mason compares it with its **predecessor**: the highest semver version lower than the new one
+whose status is `published` or `deprecated` (no one depends on a draft). If there is no predecessor, no comparison is made.
 
-## Política
+## Policy
 
-- `info.version` debe ser semver (`MAJOR.MINOR.PATCH[-pre][+build]`); si no, 422.
-- Si hay cambios que **rompen** y la versión nueva no tiene permiso para romper, se rechaza con **409** y no se guarda nada:
-  - desde 1.0.0, solo un **major** nuevo puede romper;
-  - en 0.x basta un **minor** nuevo (la API es inestable por definición).
-- Los cambios `warning` (p. ej. cambios en `oneOf/anyOf/allOf`) no bloquean: se informan para revisión humana.
-- La respuesta de un import correcto incluye `compatibility` (contra qué versión y qué cambió).
-- `GET /apis/{slug}/diff?from=1.0.0&to=2.0.0` compara dos versiones cualesquiera.
+- `info.version` must be semver (`MAJOR.MINOR.PATCH[-pre][+build]`); otherwise, the import returns 422.
+- If a change is **breaking** and the new version is not allowed to break compatibility, the import is rejected with **409** and nothing is saved:
+  - from 1.0.0 onward, only a new **major** version may break compatibility;
+  - for 0.x versions, a new **minor** version is sufficient (the API is inherently unstable).
+- `warning` changes (e.g. changes in `oneOf/anyOf/allOf`) do not block the import; they are reported for human review.
+- A successful import response includes `compatibility` (the compared version and the changes).
+- `GET /apis/{slug}/diff?from=1.0.0&to=2.0.0` compares any two versions.
 
-## Qué se considera cambio que rompe
+## What counts as a breaking change
 
-Pregunta de cada regla: *¿un cliente escrito contra la versión vieja sigue funcionando con la nueva?*
-Las peticiones pueden volverse más permisivas, no más estrictas; las respuestas pueden ganar información, no perderla ni ensancharla.
+For each rule, ask: *Will a client written against the old version continue to work with the new one?*
+Requests can become more permissive, not stricter; responses can provide more information, not less or broader types.
 
-| Rompe | Es compatible |
+| Breaking | Compatible |
 |---|---|
-| Quitar operación o ruta | Añadir operación |
-| Parámetro nuevo obligatorio, o uno existente que pasa a obligatorio; quitar un parámetro | Parámetro nuevo opcional |
-| Cuerpo de petición nuevo obligatorio o que pasa a obligatorio; quitar un tipo de contenido aceptado | Cuerpo opcional nuevo |
-| Petición: propiedad nueva obligatoria, que pasa a obligatoria, tipo más estricto, `enum` que pierde valores o aparece | Petición: propiedad opcional nueva, tipo más amplio, `enum` con más valores |
-| Respuesta: quitar código de estado o tipo de contenido, quitar una propiedad, que una propiedad obligatoria pase a opcional, cambiar el tipo a uno no contenido en el anterior | Respuesta: código o propiedad nuevos, tipo más estrecho |
-| Respuesta: `enum` con valores nuevos (el cliente puede no conocerlos), o dejar de ser `enum` | Respuesta: `enum` con menos valores |
-| Añadir autenticación a una operación pública; quitar una alternativa de auth | Quitar auth; añadir alternativas |
+| Remove an operation or route | Add an operation |
+| Add a required parameter, make an existing one required, or remove a parameter | Add an optional parameter |
+| Add a required request body or make it required; remove an accepted content type | Add an optional request body |
+| Request: add a required property or make one required, use a stricter type, remove `enum` values, or add an `enum` | Request: add an optional property, use a broader type, add `enum` values |
+| Response: remove a status code, content type, or property; make a required property optional; change to a type not covered by the previous type | Response: add status codes or properties; use a narrower type |
+| Response: add `enum` values (the client may not know them) or remove the `enum` | Response: use an `enum` with fewer values |
+| Add authentication to a public operation; remove an authentication option | Remove authentication; add authentication options |
 
-Los `$ref` locales se resuelven (un cambio en un esquema compartido afecta a todos sus usos); los ciclos no cuelgan el análisis.
+Local `$ref` references are resolved (a change to a shared schema affects all its usages); cycles do not stall analysis.
 
-## Límites
+## Limits
 
-- Solo restricciones de tipo, `enum`, `required`, `properties`, `items`, parámetros, cuerpos, respuestas y seguridad.
-  No compara `minimum/maxLength/pattern/format`, `additionalProperties` ni `discriminator`.
-- `$ref` externos no se resuelven.
-- La política no distingue contratos con `x-` extensiones ni cabeceras de respuesta.
+- Checks cover only type constraints, `enum`, `required`, `properties`, `items`, parameters, request bodies, responses, and security.
+  It does not compare `minimum/maxLength/pattern/format`, `additionalProperties`, or `discriminator`.
+- External `$ref` references are not resolved.
+- The policy does not distinguish contracts with `x-` extensions or response headers.

@@ -1,54 +1,71 @@
-# Mason — Puntos pendientes
+# Mason — Outstanding items
 
-Última actualización: 28 nov 2026. Estado del servicio `services/catalog`.
+Last updated: November 28, 2026. Status of the `services/catalog` service.
 
-## Pendiente de auth
+## Authentication-related items
 
-| Punto | Detalle |
+| Item | Details |
 |---|---|
-| Lectura de entornos | `GET /apis/{slug}/environments` devuelve las *referencias* a secretos (no los secretos) a cualquier autenticado. |
-| Sincronización con el directorio | Los equipos se gestionan en Mason; no se sincronizan con grupos del IdP. |
+| Environment access | `GET /apis/{slug}/environments` returns secret *references* (not secrets) to any authenticated user. |
+| Directory synchronization | Teams are managed in Mason; they are not synchronized with IdP groups. |
 
-## Limitaciones conocidas
+## UI console items
 
-| Punto | Detalle |
+| Item | Details |
 |---|---|
-| Secretos | `env://` y `vault://` (KV v2). Faltan gestores cloud (AWS/GCP/Azure) detrás del mismo puerto `SecretResolver`. |
-| Auditoría | Se registra tras la llamada: si el registro falla, la petición ya se envió. Sin retención ni rotación. |
-| Proxy: ficheros grandes | Los ficheros multipart viajan en base64 dentro del JSON y quedan limitados por `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB por defecto). Para ficheros grandes haría falta aceptar `multipart/form-data` directamente en Mason y reenviarlo sin pasar por base64. |
-| Entornos | Sin gestión de variantes por entorno (p. ej. credenciales distintas por operación). Solo se ejecutan los esquemas de seguridad declarados en el contrato. |
-| Búsqueda de operaciones | Solo indexa la última versión **publicada** de cada API (no `deprecated`: una API cuya última publicada pasa a deprecada deja de aparecer). Sin auth, no distingue visibilidad. |
-| Visibilidad | Sin auth, búsqueda y docs muestran también las APIs/versiones en `draft`. Con auth, filtrar por estado y equipo. |
-| Docs generadas | Los textos se muestran sin Markdown (solo escapados). Los esquemas se enseñan como ejemplo JSON, sin tabla de campos. No hay «probar» (depende de la consola con proxy). |
-| Docs: `$ref` | Solo se resuelven referencias locales (`#/...`), con límite de profundidad y de tamaño; las externas quedan sin resolver. |
-| `GET /apis` | Cambió la forma de la respuesta: ahora es `{items, total, limit, offset}` en vez de una lista. Sin consumidores todavía. |
-| Pruebas en Postgres/Redis | Requieren `TEST_DATABASE_URL` y `TEST_REDIS_URL`; sin ellas se saltan 78 tests (el CI no permite saltos). |
+| Non-JSON bodies | The console only sends JSON bodies; form, multipart, and raw modes are still examples (their fields are not read). The proxy already supports them. |
+| Parameters | The console derives parameters from the route (`{id}`) and an example; it does not read `parameters` from the contract. |
+| Variables in headers, parameters, and body | `{{KEY}}` is currently resolved only in the base URL. Expansion to other fields remains undecided. |
+| Edit lint policies | Policies are code (`lint-policies.yaml`) and the UI displays them as read-only via `GET /lint-policies`. Editing them in the UI would require storing them in the database and losing Git versioning: product decision pending. |
 
-## Resueltos
+## Known limitations
 
-- **Deprecación con sunset** (28 nov 2026): al deprecar una versión se indica `sunset` (futuro) y `successor` (publicada); no se retira antes del sunset salvo admin con `force`. Docs con cabeceras `Deprecation`/`Sunset`/`Link`, y `GET /me/migrations` lista qué dependencias de tus APIs se están retirando. No hay canal de notificación activo (email/webhook).
+| Item | Details |
+|---|---|
+| Secrets | `env://` and `vault://` (KV v2) are supported. Cloud secret managers (AWS/GCP/Azure) still need to be added behind the same `SecretResolver` port. |
+| Auditing | Audit is recorded after the call: if recording fails, the request has already been sent. No retention or rotation. |
+| Proxy: large files | Multipart files are sent as base64 inside JSON and limited by `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB by default). Large files would require accepting `multipart/form-data` directly in Mason and forwarding it without base64 encoding. |
+| Environments | No per-environment variant management (e.g. different credentials per operation). Only security schemes declared in the contract are executed. |
+| Operation search | Indexes only the latest **published** version of each API (not `deprecated`: an API disappears if its latest published version becomes deprecated). Without authentication, visibility is not distinguished. |
+| Visibility | Without authentication, search and docs also show APIs/versions in `draft`. With authentication, filter by status and team. |
+| Generated docs | Text is shown without Markdown rendering (escaped only). Schemas appear as JSON examples, without a field table. There is no “try” feature (it depends on the proxy console). |
+| Docs: `$ref` | Only local references (`#/...`) are resolved, with depth and size limits; external references remain unresolved. |
+| `GET /apis` | The response shape has changed: it is now `{items, total, limit, offset}` instead of a list. There are no consumers yet. |
+| Postgres/Redis tests | Require `TEST_DATABASE_URL` and `TEST_REDIS_URL`; without them, 78 tests are skipped (CI does not allow skips). |
 
-- **Vault, binarios y SSE nativo** (28 nov 2026): `vault://<mount>/<ruta>#<campo>` (KV v2, solo bajo `MASON_VAULT_PREFIX`, caché corta, https salvo loopback, el token no sale en errores; probado contra Vault real). `/try` devuelve `body_encoding: base64` para binarios, enmascarando los bytes antes de codificar. `/try/stream?format=raw` reenvía el cuerpo del upstream tal cual, como `text/plain` o `text/event-stream` con `nosniff` y CSP `sandbox`. WebSocket sigue sin soporte.
+## Resolved
 
-- **Búsqueda con ranking y linter con `$ref`** (28 nov 2026): resultados por relevancia (slug exacto > prefijo > contiene > nombre > etiquetas > descripción; en operaciones, ruta/operationId exactos primero), idéntico en memoria y Postgres, con índices trigram (migración 0008). El linter resuelve `$ref` locales. Se mantiene la semántica de subcadena (no `tsvector`) para no perder búsquedas parciales como `/orders/{id}`.
-- **Políticas de lint como código** (28 nov 2026): reglas versionadas por equipo, con severidad configurable, activación/desactivación y umbral opcional para bloquear importaciones. Ver `docs/lint-policies.md`.
+- **Working console and policies in the UI** (November 29, 2026): in API mode, the console sends requests through `/try` and `/try/stream` (proxy errors are translated: 403 `readonly`, 409 missing variable or credential, 429, 502/504…; the service audits, the UI only refreshes). `GET /lint-policies` (read-only) powers the policies page. `make dev` starts the backend with `MASON_PROXY_ENABLED`, `MASON_INSECURE_DEV`, and `MASON_PROXY_ALLOWED_NETWORKS=127.0.0.0/8` (local development only).
 
-- **Metadatos, repo y dependencias** (28 nov 2026): `PATCH /apis/{slug}` (nombre, descripción, etiquetas, `repo_url` validado y visible en docs), `api_dependency` con `PUT/DELETE /apis/{slug}/dependencies/{target}`, `GET .../dependencies` y `.../dependents` (sin filtrar borradores ajenos).
+- **Variables and secrets per environment** (November 29, 2026): `GET/PUT/DELETE /variables` (global; only admins may write) and `/apis/{slug}/variables` (owner team). Each key exists in every environment (empty values are not stored; a new environment starts empty), and the API-level value takes precedence over the global one. A secret stores only its reference (`env://`, `vault://`), validated on save. `{{KEY}}` is resolved in the base URL on each proxy request: missing value → 409 without a network call, invalid resolved URL → 422, and resolved secrets are masked in the response, headers, URL, and audit. `GET /apis/{slug}/environments/{name}/resolved` provides a preview with secrets masked. Migration 0012 (`env_variable`, `env_variable_value`); deleting a global environment deletes its values. The UI in API mode now uses these endpoints and `/environments` (the seed loads data through the real API).
 
-- **Control de breaking changes y semver** (28 nov 2026): `info.version` debe ser semver; al importar se compara con la versión publicada/deprecada inmediatamente anterior y, si rompe sin subir major (en 0.x, sin subir minor), se rechaza con 409 y el detalle de cambios. `GET /apis/{slug}/diff?from=&to=`. Ver `docs/compatibility.md`.
-- **Visibilidad de borradores** (28 nov 2026): APIs y versiones en `draft` solo las ven su equipo y los admins (el resto recibe 404); también en búsqueda, docs, proxy y auditoría (la auditoría se consulta por API, o entera solo siendo admin).
+- **Global environments** (November 29, 2026): `GET/PUT/DELETE /environments` (description and console rule: `open`/`confirm`/`readonly`); writes and deletes are admin-only, reads are open to any authenticated user. An API environment whose name is not a global environment is **automatically adopted** (rule `open`), and migration 0010 groups existing environments by name. The database enforces this with an `ON DELETE RESTRICT` foreign key, and the API returns 409 if an environment is deleted while linked APIs use it. The proxy enforces `readonly` on the server: only GET/HEAD are allowed; other methods return 403 and are audited as `blocked` without calling upstream (`confirm` is UI-only). The per-API `environment` table remains unchanged (it is not renamed to `api_environment`).
 
-- **Auth OIDC, equipos y autorización** (28 nov 2026): JWT validado por JWKS, `team`/`app_user`/`team_member`, autorización por equipo propietario (incluye importar sobre una API existente), admin de plataforma, auditoría y rate limit por usuario, el proxy no arranca sin auth. Verificado contra Keycloak real. Ver `docs/auth.md`.
-- **Hardening del proxy** (28 nov 2026): límite de cuerpo mientras se recibe (413, también en chunked) y `X-Forwarded-For` solo con `MASON_TRUSTED_PROXY_HOPS`.
-- **Inmutabilidad en BD** (28 nov 2026): trigger que impide cambiar contrato, hash, versión o fecha aunque se use SQL directo (migración 0006).
-- **Migraciones al arrancar, Docker, CI** (28 nov 2026): `MASON_AUTO_MIGRATE` con advisory lock (probado con 4 procesos), Dockerfile con lock, no-root y migraciones, imagen y compose probados con Keycloak, workflow de CI sin tests saltados.
+- **Import from URL** (November 29, 2026): `contract_url` in `POST /apis/import` and preview in `POST /contracts/fetch`. Accepts a direct spec link (JSON/YAML) or a docs page (Swagger UI, Redoc, `/docs`) from which it extracts the spec; when there are no clues, tries common paths (up to 12 requests). Uses the SSRF-protected forwarder (redirects revalidated, HTTP/HTTPS only, 5 MB, 10 seconds) and shares `MASON_PROXY_ALLOWED_NETWORKS`, so internal APIs require adding their network. Authorization is checked before download. UI: “From URL” tab in Import. Pending: `/contracts/fetch` has no dedicated rate limit and does not support specs requiring authentication.
 
-- **Rate limit compartido con Redis** (27 nov 2026): `MASON_REDIS_URL`. Ventana deslizante atómica (script Lua, reloj del servidor), una única cuota para todas las réplicas. Falla cerrado si Redis cae. Tests contra Redis real: réplicas, concurrencia (40 hilos, 10 permitidos), expiración, caída.
-- **Streaming en el proxy** (27 nov 2026): `POST .../try/stream` (SSE con eventos de Mason). Secretos partidos entre fragmentos, UTF-8 partido, topes de bytes/tiempo, errores a mitad, auditoría exacta y liberación inmediata del upstream si el consumidor se desconecta (probado con servidor real).
-- **Multipart y formularios** (27 nov 2026): `multipart` (texto y ficheros en base64) y `form` (urlencoded) en `/try` y `/try/stream`. Sin inyección de cabeceras, boundary seguro, límite de tamaño antes de decodificar.
-- **Hueco de enmascarado al truncar** (27 nov 2026): si el tope de tamaño cortaba una respuesta en mitad de un secreto, el trozo quedaba sin enmascarar (también en `/try`). Corregido.
-- **Consola de pruebas con proxy** (27 nov 2026): entornos por API (`environment`), inyección de credenciales por referencia, SSRF, rate limit, auditoría y límites. Ver `docs/proxy.md`. Apagado por defecto. 97 tests propios; 11 defensas verificadas por mutación.
-- **Búsqueda por endpoints** (27 nov 2026): `GET /operations?q=&method=&tag=&api=&limit=&offset=`. Índice `api_operation` escrito en la misma transacción que la versión; la migración `0003` rellena las versiones existentes (con test). Mismos resultados en memoria y Postgres.
-- **Búsqueda del catálogo** (27 nov 2026): `GET /apis?q=&tag=&lifecycle=&owner_team_id=&limit=&offset=` con total y paginación. Escapa `%` y `_`; mismo comportamiento en memoria y en Postgres (tests de contrato compartidos).
-- **Documentación generada** (27 nov 2026): `GET /apis/{slug}/docs` (última versión publicada) y `/apis/{slug}/versions/{v}/docs`, en JSON y en `.html`. Incluye guía de autenticación, parámetros, ejemplos (del contrato o generados, marcados) y `curl` con marcadores (`$API_KEY`), nunca secretos. El HTML escapa todo lo que viene del contrato y lleva CSP.
-- **Transacción única en el import** (27 nov 2026): `UnitOfWork` (puerto + adaptadores SQL y en memoria). Si falla cualquier paso no queda una API huérfana. Las carreras entre imports simultáneos devuelven 409 en vez de 500. Cubierto con tests, incluida una carrera real con dos hilos.
+- **Deprecation with sunset** (November 28, 2026): deprecating a version requires `sunset` (future date) and `successor` (published version); it cannot be retired before sunset unless an admin uses `force`. Docs include `Deprecation`/`Sunset`/`Link` headers, and `GET /me/migrations` lists which of a user's API dependencies are being retired. There is no active notification channel (email/webhook).
+
+- **Vault, binary data, and native SSE** (November 28, 2026): `vault://<mount>/<path>#<field>` (KV v2, only under `MASON_VAULT_PREFIX`, short cache, HTTPS except loopback; token is omitted from errors; tested against real Vault). `/try` returns `body_encoding: base64` for binary data and masks bytes before encoding. `/try/stream?format=raw` forwards the upstream body unchanged as `text/plain` or `text/event-stream` with `nosniff` and CSP `sandbox`. WebSocket is still unsupported.
+
+- **Ranked search and linter `$ref` support** (November 28, 2026): relevance ordering (exact slug > prefix > contains > name > tags > description; for operations, exact path/operationId first), identical in memory and Postgres, with trigram indexes (migration 0008). The linter resolves local `$ref` references. Substring search semantics are retained (no `tsvector`) to preserve partial searches such as `/orders/{id}`.
+- **Lint policies as code** (November 28, 2026): versioned rules per team, with configurable severity, enable/disable settings, and an optional threshold to block imports. See `docs/lint-policies.md`.
+
+- **Metadata, repositories, and dependencies** (November 28, 2026): `PATCH /apis/{slug}` (name, description, tags, validated `repo_url`, visible in docs), `api_dependency` with `PUT/DELETE /apis/{slug}/dependencies/{target}`, `GET .../dependencies` and `.../dependents` (without filtering other teams' drafts).
+
+- **Breaking-change checks and semver** (November 28, 2026): `info.version` must be semver; imports compare with the immediately preceding published/deprecated version and return 409 with change details when a breaking change lacks a major bump (minor bump for 0.x). `GET /apis/{slug}/diff?from=&to=`. See `docs/compatibility.md`.
+- **Draft visibility** (November 28, 2026): APIs and versions in `draft` are visible only to their team and admins (others receive 404); this applies to search, docs, proxy, and audit too (audit is queried by API, or in full only by an admin).
+
+- **OIDC authentication, teams, and authorization** (November 28, 2026): JWT validation by JWKS, `team`/`app_user`/`team_member`, authorization by owner team (including imports to existing APIs), platform admin, audit and per-user rate limits; the proxy will not start without authentication. Verified against real Keycloak. See `docs/auth.md`.
+- **Proxy hardening** (November 28, 2026): body-size limit while receiving (413, including chunked requests) and `X-Forwarded-For` accepted only with `MASON_TRUSTED_PROXY_HOPS`.
+- **Database immutability** (November 28, 2026): trigger prevents changes to contract, hash, version, or date, even through direct SQL (migration 0006).
+- **Migrations on startup, Docker, CI** (November 28, 2026): `MASON_AUTO_MIGRATE` with advisory lock (tested with 4 processes), Dockerfile with lock, non-root user, and migrations; image and Compose tested with Keycloak; CI workflow with no skipped tests.
+
+- **Shared rate limits with Redis** (November 27, 2026): `MASON_REDIS_URL`. Atomic sliding window (Lua script, server clock), one shared quota across all replicas. Fails closed if Redis goes down. Tests against real Redis: replicas, concurrency (40 threads, 10 allowed), expiry, outage.
+- **Proxy streaming** (November 27, 2026): `POST .../try/stream` (SSE with Mason events). Secrets split across chunks, split UTF-8 characters, byte/time limits, mid-stream errors, exact auditing, and immediate upstream cleanup if the consumer disconnects (tested with a real server).
+- **Multipart and forms** (November 27, 2026): `multipart` (text and base64 files) and `form` (urlencoded) in `/try` and `/try/stream`. No header injection, safe boundary, size limit before decoding.
+- **Masking gap on truncation** (November 27, 2026): if the size limit cut a response in the middle of a secret, that segment was not masked (also in `/try`). Fixed.
+- **Proxy test console** (November 27, 2026): per-API environments (`environment`), credentials injected by reference, SSRF protection, rate limiting, auditing, and limits. See `docs/proxy.md`. Disabled by default. 97 dedicated tests; 11 defenses verified through mutation.
+- **Endpoint search** (November 27, 2026): `GET /operations?q=&method=&tag=&api=&limit=&offset=`. The `api_operation` index is written in the same transaction as the version; migration `0003` fills in existing versions (covered by a test). Same results in memory and Postgres.
+- **Catalog search** (November 27, 2026): `GET /apis?q=&tag=&lifecycle=&owner_team_id=&limit=&offset=` with totals and pagination. Escapes `%` and `_`; same behavior in memory and Postgres (shared contract tests).
+- **Generated documentation** (November 27, 2026): `GET /apis/{slug}/docs` (latest published version) and `/apis/{slug}/versions/{v}/docs`, as JSON and `.html`. Includes authentication guide, parameters, examples (from the contract or generated and labeled), and `curl` with placeholders (`$API_KEY`), never secrets. HTML escapes all contract data and uses CSP.
+- **Single import transaction** (November 27, 2026): `UnitOfWork` (port plus SQL and in-memory adapters). If any step fails, no orphan API remains. Concurrent imports return 409 instead of 500. Covered by tests, including a real race with two threads.

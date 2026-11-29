@@ -1,31 +1,43 @@
 # Mason
 
-**Mason es un portal interno de APIs con gobierno, potenciado por IA.** Ayuda a los equipos a construir y evolucionar APIs
-de forma ordenada, y a toda la organización a descubrirlas, entenderlas y probarlas sin preguntar a nadie.
+**Mason is an AI-powered internal API governance portal.** It helps teams build and evolve APIs in a structured way, and helps the entire organization discover, understand, and test them without having to ask around.
 
-Visión, principios y fases: [`docs/vision-and-phases.md`](docs/vision-and-phases.md) (documento de referencia).
-`docs/product-spec.md` es la especificación amplia anterior, solo como histórico.
+Vision, principles, and phases: [`docs/vision-and-phases.md`](docs/vision-and-phases.md) (the reference document).
+`docs/product-spec.md` is the earlier, broader specification, retained for historical reference only.
 
-## Estado
+## Status
 
-Reinicio desde cero (27 nov 2026). El código previo (Studio local y motor contract-first) se eliminó.
-Se parte de la **fase 2: catálogo y portal de consumo**. Ya existe `services/catalog` (FastAPI hexagonal + PostgreSQL):
-registro de APIs, importación de OpenAPI 3.1 con linter, versiones inmutables, ciclo de vida, búsqueda (APIs y endpoints),
-documentación generada (JSON/HTML) y consola de pruebas con proxy (`docs/proxy.md`).
+Restarted from scratch (November 27, 2026). The previous codebase (local Studio and contract-first engine) was removed.
+Work is based on **Phase 2: catalog and consumer portal**. `services/catalog` already exists (hexagonal FastAPI + PostgreSQL): API registration, OpenAPI 3.1 import with linting, immutable versions, lifecycle management, search (APIs and endpoints), generated documentation (JSON/HTML), and a test console with a proxy (`docs/proxy.md`).
 
-## Plan inmediato
+## Run it
 
-1. Modelo de datos del catálogo (API, versión, responsable, estado del ciclo de vida, entorno, repo).
-2. Backend multiusuario con persistencia y auth OIDC/SSO.
-3. Importación de OpenAPI 3.1 al catálogo (vía de adopción, con validación y linter).
-4. ~~Documentación generada y búsqueda.~~ (hecho)
-5. ~~Consola de pruebas vía proxy~~ (hecho, apagado por defecto: ver `docs/proxy.md`).
-6. ~~Auth OIDC/SSO y entidades `team`/`user`~~ (hecho, ver `docs/auth.md`).
+```bash
+make dev    # backend + demo data + UI against the backend → http://localhost:5173 (Ctrl+C stops everything)
+make mock   # UI only, with in-memory data
+make help   # other commands: test, check, build, stop…
+```
 
-## Puntos pendientes
+Requires `node` and `uv`. Ports are configurable: `make dev API_PORT=9000 UI_PORT=3000`.
 
-Ver [`docs/pending.md`](docs/pending.md): limitaciones conocidas y lo que queda por hacer.
+## Interface
 
-## Decisiones tomadas
+- [`ui/`](ui/README.md): the production web portal (Vite + React + TypeScript). It runs with in-memory data until connected to `services/catalog`.
+- `ui-mock/`: the original static mock, retained as a design reference.
 
-- Decididos: self-hosted en Docker primero y solo REST/OpenAPI al inicio.
+## Immediate plan
+
+1. Catalog data model (API, version, owner, lifecycle status, environment, repository).
+2. Multi-user backend with persistence and OIDC/SSO authentication.
+3. Import OpenAPI 3.1 into the catalog (adoption path, with validation and linting).
+4. ~~Generated documentation and search.~~ (done)
+5. ~~Proxy-based test console~~ (done, disabled by default: see `docs/proxy.md`).
+6. ~~OIDC/SSO authentication and `team`/`user` entities~~ (done, see `docs/auth.md`).
+
+## Outstanding items
+
+See [`docs/pending.md`](docs/pending.md): known limitations and remaining work.
+
+## Decisions made
+
+- Decided: self-hosted on Docker first, and REST/OpenAPI only at the start.
