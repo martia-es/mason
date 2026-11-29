@@ -58,7 +58,7 @@ Flujo: Authorization Code + PKCE (S256) como cliente público (`mason-portal`), 
 - Se renueva solo con el *refresh token* (sin iframes). Un 401 intenta un refresh y reintenta una vez; si falla, va a login.
   Un 403 muestra el motivo del servicio («no tienes permiso…»).
 - La identidad (nombre, email, admin) se lee del token **solo para mostrarla**; la autorización la decide siempre el servicio.
-- `make dev AUTH=oidc` levanta Keycloak (puerto `KC_PORT`, 8180 por defecto para no chocar con el 8080 de otras herramientas), el backend en modo `oidc` y la UI con login. El client del realm necesita
+- `make dev` (por defecto `AUTH=oidc`; `make dev AUTH=off` lo desactiva) levanta Keycloak (puerto `KC_PORT`, 8180 por defecto para no chocar con el 8080 de otras herramientas), el backend en modo `oidc` y la UI con login. El client del realm necesita
   `pkce.code.challenge.method=S256` y `post.logout.redirect.uris`: si ya tenías el realm importado, recréalo
   (`make db-reset` o `docker compose down -v`), porque Keycloak solo importa el JSON la primera vez.
 

@@ -22,8 +22,8 @@ KC_PORT  ?= 8180
 COMPOSE  := POSTGRES_PORT=$(PG_PORT) KEYCLOAK_PORT=$(KC_PORT) docker compose -f infra/docker-compose.yml
 DEV_ENV  := MASON_PROXY_ENABLED=true MASON_INSECURE_DEV=true MASON_PROXY_ALLOWED_NETWORKS=127.0.0.0/8
 
-# `make dev AUTH=oidc`: sign-in with Keycloak (realm `mason`: alice/alice, bob/bob, root/root admin).
-AUTH     ?= off
+# `make dev` arranca con login (Keycloak, realm `mason`: alice/alice, bob/bob, root/root admin). Sin login: `make dev AUTH=off`.
+AUTH     ?= oidc
 ifeq ($(AUTH),oidc)
 KC_ISSUER := http://localhost:$(KC_PORT)/realms/mason
 AUTH_ENV  := MASON_AUTH_MODE=oidc MASON_OIDC_ISSUER=$(KC_ISSUER) MASON_OIDC_AUDIENCE=mason MASON_OIDC_JWKS_URL=$(KC_ISSUER)/protocol/openid-connect/certs MASON_OIDC_ADMIN_ROLE=mason-admin
@@ -55,7 +55,7 @@ db: ## Levanta Postgres en Docker (volumen persistente)
 db-reset: ## Borra la base de datos local (volumen incluido)
 	$(COMPOSE) down -v
 
-dev: install db ## Postgres + backend + UI (los datos persisten; Ctrl+C apaga backend y UI). AUTH=oidc añade login con Keycloak
+dev: install db ## Postgres + backend + UI (los datos persisten; Ctrl+C apaga backend y UI). con login de Keycloak por defecto (AUTH=off lo desactiva)
 	@$(if $(AUTH_ENV),$(COMPOSE) up -d keycloak && echo "Keycloak en $(KC_ISSUER) (puede tardar ~20 s en responder)",true)
 	@for p in $(API_PORT) $(UI_PORT); do \
 	  if lsof -ti tcp:$$p -sTCP:LISTEN >/dev/null 2>&1; then \
