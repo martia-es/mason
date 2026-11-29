@@ -5,14 +5,36 @@
  *
  * The service starts empty when it runs without a database, so this gives you something to browse.
  * Run it once per start: importing the same version twice is refused by the service.
+ *
+ * With sign-in on (`make seed` with AUTH=oidc) set MASON_TOKEN_URL to the realm's token endpoint: the script
+ * signs in as MASON_SEED_USER (default `root`, the dev realm's platform admin) with the password grant, which
+ * only the local dev realm allows, and adds `alice` and `bob` to every team so they see the drafts too.
  */
 import { createSeed } from '../src/data/seed.ts'
 
 const BASE = process.env.MASON_API_URL ?? 'http://localhost:8000'
 const seed = createSeed()
 
+const TOKEN_URL = process.env.MASON_TOKEN_URL
+
+/** Dev realm only: the password grant gives a token for a demo user (their password equals their name). */
+async function login(user: string, password = user): Promise<string> {
+  const res = await fetch(TOKEN_URL!, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: 'mason-portal', grant_type: 'password', username: user, password, scope: 'openid profile email' }),
+  })
+  if (!res.ok) throw new Error(`sign-in as ${user} failed: ${res.status} ${await res.text()}`)
+  return ((await res.json()) as { access_token: string }).access_token
+}
+const subjectOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub as string
+
+let token: string | undefined
+
 async function call(method: string, path: string, body?: unknown, ok: number[] = [200, 201, 204]) {
-  const res = await fetch(BASE + path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+  const headers: Record<string, string> = { 'content-type': 'application/json' }
+  if (token) headers.authorization = `Bearer ${token}`
+  const res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   if (!ok.includes(res.status)) throw new Error(`${method} ${path} -> ${res.status} ${await res.text()}`)
   return res
 }
@@ -56,7 +78,21 @@ const owners = new Set<string>()
 const pending: { slug: string; successor?: string; v: { v: string; status: string } }[] = []
 
 async function main() {
+  if (TOKEN_URL) {
+    const seedUser = process.env.MASON_SEED_USER ?? 'root'
+    token = await login(seedUser, process.env.MASON_SEED_PASSWORD ?? seedUser)
+    console.log('signed in as', seedUser)
+  }
   for (const t of seed.teams) await call('POST', '/teams', { slug: t.slug, name: t.name }, [201, 409])
+  if (TOKEN_URL) {
+    for (const user of ['alice', 'bob']) {
+      const theirs = await login(user)
+      // Any authenticated request registers the person; only then can they be added to a team.
+      await fetch(BASE + '/me', { headers: { authorization: `Bearer ${theirs}` } })
+      for (const t of seed.teams) await call('PUT', `/teams/${t.slug}/members/${subjectOf(theirs)}`, { role: 'member' })
+      console.log('member', user, '->', seed.teams.map((t) => t.slug).join(', '))
+    }
+  }
   const apis = seed.apis
   for (const a of apis) {
     owners.add(a.owner)

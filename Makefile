@@ -110,8 +110,8 @@ mock: install ## Solo la UI, con los datos en memoria del mock
 api: install db ## Solo el backend contra Postgres
 	cd services/catalog && env $(DEV_ENV) $(DB_ENV) uv run uvicorn catalog.main:app --port $(API_PORT)
 
-seed: ## Siembra datos de demo en un backend ya arrancado
-	cd ui && MASON_API_URL=$(API_URL) node scripts/seed-backend.ts
+seed: ## Siembra datos de demo en un backend ya arrancado (con AUTH=oidc entra como root y añade a alice y bob a los equipos)
+	cd ui && $(if $(KC_ISSUER),MASON_TOKEN_URL=$(KC_ISSUER)/protocol/openid-connect/token) MASON_API_URL=$(API_URL) node scripts/seed-backend.ts
 
 # ---------- calidad ----------
 test: install ## Tests de la UI y del backend
