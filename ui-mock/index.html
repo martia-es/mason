@@ -45,6 +45,7 @@ p{margin:0}
 .top{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 56px;border-bottom:1px solid var(--line);background:#fff}
 .crumb{display:flex;align-items:center;gap:9px;color:var(--muted);min-width:0;white-space:nowrap}
 .crumb b{color:var(--ink);font-weight:500} .crumb i{font-style:normal;color:#cfcfcf}
+.profile{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ink2);font-weight:500}.profile:hover{color:var(--ink)}
 .content{flex:1;overflow:auto;padding:44px 56px 80px;background:#fff}
 .page{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
 .kbd{font:500 11px var(--mono);border:1px solid var(--line2);border-radius:5px;padding:0 6px;color:var(--faint);background:#fff;line-height:17px}
@@ -108,6 +109,13 @@ a.tr:hover,.tr.hov:hover{background:var(--sunken)}
 .tabs{display:flex;gap:30px;border-bottom:1px solid var(--line)}
 .tabs a{padding:10px 0 13px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s}
 .tabs a:hover{color:var(--ink)} .tabs a.on{color:var(--ink);border-color:var(--accent)} .tabs a em{font-style:normal;color:var(--faint);margin-left:6px;font-weight:400}
+.apihead{flex:none;padding:18px 56px 0;border-bottom:1px solid var(--line);background:#fff;display:flex;flex-direction:column;gap:6px}
+.ah-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:34px}.ah-top h1{font-size:21px;margin:0}.ah-top .sp{flex:1}
+.apihead .tabs{gap:26px;border:0}.apihead .tabs a{padding:8px 0 11px}
+.apihead.plain{padding-bottom:14px}.apihead.plain .muted{margin-left:4px}
+.apibody{flex:1;min-height:0;overflow:auto;padding:26px 56px 80px}.pg{max-width:1240px;display:flex;flex-direction:column;gap:22px}
+.lead{margin:0;color:var(--ink2);max-width:760px;line-height:1.6}
+.api-start{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}.api-start a{display:flex;flex-direction:column;gap:7px;padding:18px 22px;border-top:1px solid var(--line);min-width:0;transition:background .15s}.api-start a:hover{background:var(--sunken)}.api-start b{font-size:14px;font-weight:600}.api-start small{color:var(--muted);font-size:12.5px;line-height:1.5}.api-start .step{color:var(--faint);font:11px var(--mono)}
 .kv{display:grid;grid-template-columns:118px 1fr;gap:14px 12px;align-items:baseline;margin:0} .kv dt{color:var(--muted);font-size:12.5px} .kv dd{margin:0;min-width:0;font-weight:500}
 .banner{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;border:1px solid var(--line);border-left:2px solid #cfcfcf;border-radius:3px;background:var(--sunken);color:var(--ink2)}
 .banner.warn,.banner.bad{border-left-color:var(--accent)}
@@ -141,12 +149,12 @@ a.tr:hover,.tr.hov:hover{background:var(--sunken)}
 .upd{font-size:12px;color:var(--faint)}
 .stretch::after{content:"";position:absolute;inset:0;z-index:1}
 @media (max-width:900px){.side{width:60px;padding:18px 8px}.side .lbl,.brand span,.side .foot{display:none}.nav.on::before{left:-8px}.top{padding:0 20px}.content{padding:28px 20px 56px}}
-@media (max-width:760px){.card{overflow-x:auto}.card .tr{min-width:640px}.gal{grid-template-columns:1fr}.stats{display:grid;grid-template-columns:1fr 1fr}.stat{flex:none;padding:16px 18px;border-left:0;border-top:1px solid var(--line)}.stat:nth-child(-n+2){border-top:0}.stat:nth-child(even){border-left:1px solid var(--line)}.stat b{font-size:28px}.seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.sect{flex-wrap:wrap}.two{grid-template-columns:1fr!important}h1{font-size:23px}}
+@media (max-width:760px){.card{overflow-x:auto}.card .tr{min-width:640px}.gal{grid-template-columns:1fr}.stats{display:grid;grid-template-columns:1fr 1fr}.stat{flex:none;padding:16px 18px;border-left:0;border-top:1px solid var(--line)}.stat:nth-child(-n+2){border-top:0}.stat:nth-child(even){border-left:1px solid var(--line)}.stat b{font-size:28px}.seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.sect{flex-wrap:wrap}.two{grid-template-columns:1fr!important}.api-start{grid-template-columns:1fr}.api-start a{padding:14px 18px}.tabs{gap:16px;flex-wrap:wrap}h1{font-size:23px}}
 
 /* workspace: endpoints tree + playground + response */
 .content.bleed{padding:0;overflow:hidden;display:flex;flex-direction:column}
 .ws{flex:1;min-height:0;display:flex}
-.ep-tree{width:280px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:#fff}
+.ep-tree{width:304px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:#fff}
 .ep-th{padding:18px 16px 14px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
 .ep-th .bigsearch{height:38px;flex:none;min-width:0;padding:0 12px}
 .ep-list{flex:1;overflow:auto;padding:8px 10px 28px}
@@ -156,7 +164,7 @@ a.tr:hover,.tr.hov:hover{background:var(--sunken)}
 .ep-item:hover{background:var(--sunken)} .ep-item.on{background:var(--chipbg)}
 .ep-item.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:var(--accent);border-radius:2px}
 .ep-main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
-.ep-req{flex:1 1 52%;min-height:0;overflow:auto;padding:24px 32px 0}
+.ep-req{flex:1 1 52%;min-height:0;overflow:auto;padding:18px 28px 0}
 .ep-resp{flex:1 1 40%;min-height:210px;overflow:auto;border-top:1px solid var(--line);padding:6px 32px 22px;background:#fff}
 .urlbar{display:flex;gap:8px;align-items:center}
 .mbig{display:grid;place-items:center;height:40px;min-width:68px;padding:0 10px;border-radius:3px;font:700 12px var(--mono)}
@@ -186,7 +194,7 @@ a.tr:hover,.tr.hov:hover{background:var(--sunken)}
 .lang button{border:0;background:none;padding:6px 0 9px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;font-size:13px}
 .lang button.on{color:var(--ink);border-color:var(--accent)}
 .dx .code{font-size:12px}
-@media (max-width:900px){.ep-docs{width:100%;border-left:0;border-top:1px solid var(--line)}.dx-h{padding:14px 18px}.dx{padding:20px 18px 40px}}
+@media (max-width:900px){.apihead{padding:14px 20px 0}.apibody{padding:20px 20px 56px}.ep-docs{width:100%;border-left:0;border-top:1px solid var(--line)}.dx-h{padding:14px 18px}.dx{padding:20px 18px 40px}}
 
 /* import */
 .imp{display:grid;grid-template-columns:minmax(360px,440px) minmax(0,1fr);gap:20px;align-items:start}
@@ -220,7 +228,7 @@ const RULES = {
   "operation-id":      o => `${o} has no operationId.`,
 };
 function mk(slug, name, desc, owner, tags, status, versions, ops, auth, fin) {
-  return { slug, name, desc, owner, tags, status, auth, fin,
+  return { slug, name, desc, owner, tags, status, auth, fin, repoUrl:"",
     versions: versions.map(([v, st, age, f]) => ({ v, status: st, age, fin: f || fin })),
     ops: ops.map(s => { const [mp, summary = "", flag = ""] = s.split("|"); const [method, path] = mp.split(" ");
       return { method, path, summary, stream: flag === "stream" }; }) };
@@ -283,6 +291,54 @@ const ENVS = {
   orders: [{ name:"dev", url:"https://api.dev.internal/orders/v2", creds:{ bearer:"env://MASON_SECRET_ORDERS_DEV_TOKEN", apiKey:"env://MASON_SECRET_ORDERS_DEV_KEY" } }],
   "payment-refunds": [{ name:"dev", url:"https://api.dev.internal/refunds/v1", creds:{ bearer:"env://MASON_SECRET_REFUNDS_DEV_TOKEN" } }],
 };
+const GLOBAL_ENVS = [
+  { name:"dev", desc:"Development. Safe to experiment.", policy:"open" },
+  { name:"staging", desc:"Pre-production, same shape as production.", policy:"open" },
+  { name:"prod", desc:"Production. Real customers and real data.", policy:"confirm" },
+];
+const ENV_POLICY = { open:["Send freely","Requests go out without extra steps."], confirm:["Ask before sending","The console asks for confirmation on every request."], readonly:["Read-only","Only GET and HEAD can be sent."] };
+const VARS = {
+  "*": [
+    { key:"TENANT_ID", secret:false, vals:{ dev:"acme-dev", staging:"acme-stg", prod:"acme" } },
+    { key:"REGION", secret:false, vals:{ dev:"eu-west-1", staging:"eu-west-1", prod:"eu-central-1" } },
+  ],
+  payments: [
+    { key:"HOST", secret:false, vals:{ dev:"api.dev.internal", staging:"api.stg.internal", prod:"api.internal" } },
+    { key:"WEBHOOK_SIGNING_KEY", secret:true, vals:{ dev:"env://MASON_SECRET_PAYMENTS_DEV_WEBHOOK", staging:"", prod:"" } },
+  ],
+};
+ENVS.payments.forEach(e => { e.url = e.url.replace(/^https:\/\/[^/]+/, "https://{{HOST}}"); });
+const VAR_KEY = /^[A-Z][A-Z0-9_]{0,63}$/, PH = /\{\{[A-Z][A-Z0-9_]*\}\}/g;
+function varsFor(a, envName){ const m = new Map(); (VARS["*"] || []).forEach(r => m.set(r.key, { ...r, from:"platform" })); (VARS[a.slug] || []).forEach(r => m.set(r.key, { ...r, from:"api" })); return [...m.values()]; }
+const envUrl = (a, e) => e.url.replace(/\{\{([A-Z][A-Z0-9_]*)\}\}/g, (m, k) => { const r = varsFor(a, e.name).find(x => x.key === k); return !r ? m : r.secret ? "•••" : (r.vals[e.name] || m); });
+const bindOf = (a, name) => (ENVS[a.slug] || []).find(e => e.name === name);
+const envPolicy = name => (GLOBAL_ENVS.find(g => g.name === name) || {}).policy || "open";
+const gi = n => GLOBAL_ENVS.findIndex(g => g.name === n);
+const TEAMS = [
+  { slug:"team-payments", name:"Payments", members:[{ name:"Lena Fischer", role:"owner" },{ name:"Omar Malik", role:"member" }] },
+  { slug:"team-orders", name:"Orders", members:[{ name:"Ana Ruiz", role:"owner" },{ name:"Noah Brandt", role:"member" }] },
+  { slug:"team-crm", name:"Customer Platform", members:[{ name:"Sofia Marin", role:"owner" },{ name:"Daniel Roy", role:"member" }] },
+  { slug:"team-billing", name:"Billing", members:[{ name:"Julia Sousa", role:"owner" }] },
+  { slug:"team-logistics", name:"Logistics", members:[{ name:"Tom Keller", role:"owner" },{ name:"Ines Costa", role:"member" }] },
+  { slug:"team-risk", name:"Risk", members:[{ name:"Marc Dubois", role:"owner" }] },
+  { slug:"team-treasury", name:"Treasury", members:[{ name:"Elena Petrova", role:"owner" }] },
+];
+const DEPENDENCIES = [
+  { api:"payment-refunds", target:"legacy-payment-gateway", note:"Uses the legacy charge lookup during refund reconciliation." },
+  { api:"old-checkout", target:"legacy-payment-gateway", note:"Routes card payments through the legacy gateway." },
+  { api:"orders", target:"stock", note:"Checks stock before confirming an order." },
+  { api:"shipping", target:"orders", note:"Reads order details to create a shipment." },
+];
+const RULES_META = [
+  ["operation-summary","Operation summary"], ["operation-id","Operation ID format"],
+  ["error-responses","Error responses"], ["security","Security requirement"],
+  ["pagination","Pagination on list operations"], ["request-example","Request examples"],
+].map(([id,label]) => ({ id,label }));
+const POLICY_STATE = {
+  default:{ threshold:"", rules:{} },
+  "team-payments":{ threshold:"80", rules:{ "operation-id":{ enabled:true,severity:"error" }, "request-example":{ enabled:false,severity:"warning" } } },
+  "team-orders":{ threshold:"75", rules:{ pagination:{ enabled:true,severity:"error" } } },
+};
 const ago = m => new Date(Date.now() - m * 60000).toTimeString().slice(0, 8);
 const S = {
   sort:"name", q:"", status:new Set(), owners:new Set(), tags:new Set(), page:0, view:"table",
@@ -293,7 +349,7 @@ const S = {
     [ago(16),"blocked","stock","4.0.0","dev","GET","/stock/{sku}",403,2],[ago(19),"upstream_error","payment-refunds","1.3.0","dev","PUT","/refunds/{refundId}/reason",null,10000],
     [ago(24),"ok","orders","2.1.0","dev","POST","/orders",201,142],
   ].map(([t,outcome,slug,v,env,method,path,status,ms])=>({t,outcome,slug,v,env,method,path,status,ms,who:"10.2.4.18"})),
-  left:24, scenario:"ok", con:{}, docsOpen:true, lang:"curl", req:{ key:"" }, res:null, stream:null, busy:false, tab:null, rtab:"body", collapsed:new Set(),  envSel:{}, verSel:{},
+  left:24, scenario:"ok", con:{}, docsOpen:true, lang:"curl", req:{ key:"" }, res:null, stream:null, busy:false, tab:null, rtab:"body", collapsed:new Set(),  envSel:{}, verSel:{}, policyTeam:"default", migrationTeam:"team-payments",
 };
 
 /* ============================== helpers ============================== */
@@ -335,12 +391,16 @@ function sideNav(route){
     ${link("catalog","#/",ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'),"Catalog")}
     ${link("endpoints","#/endpoints",ic('<path d="M3 7h12M12 4l3 3-3 3M17 13H5M8 10l-3 3 3 3"/>'),"Endpoints")}
     ${link("import","#/import",ic('<path d="M10 13V3M6 6.5 10 3l4 3.5M3.5 12v4.5h13V12"/>'),"Import")}
+    ${link("policies","#/policies",ic('<path d="M4 4h12M4 8h8M4 12h12M4 16h7"/><circle cx="14" cy="8" r="1.5" fill="currentColor" stroke="none"/>'),"Policies")}
+    ${link("environments","#/environments",ic('<path d="M10 3 3 6.5 10 10l7-3.5zM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5"/>'),"Environments")}
+    ${link("teams","#/teams",ic('<circle cx="7" cy="7" r="3"/><path d="M2.5 17c.4-2.6 2-4 4.5-4s4.1 1.4 4.5 4M13 5.5a2.5 2.5 0 010 5M14 13c2.1.2 3.3 1.5 3.5 4"/>'),"Teams")}
+    ${link("migrations","#/migrations",ic('<path d="M4 4h12v12H4zM7 8h6M7 12h4M10 1.5v3M7 1.5v3"/>'),"Migrations")}
     ${link("audit","#/audit",ic('<path d="M4 5h12M4 10h12M4 15h7"/>'),"Audit")}
     <div class="foot">Local mode · no sign-in</div></aside>`;
 }
 const sideCatalog = () => "", sideApi = () => "";
 function shell(route, crumb, side, body, bleed){
-  return `<div class="app">${sideNav(route)}<div class="main"><header class="top"><div class="crumb">${crumb}</div></header>
+  return `<div class="app">${sideNav(route)}<div class="main"><header class="top"><div class="crumb">${crumb}</div><a class="profile" href="#/me"><span class="av">LF</span><span>Lena Fischer</span></a></header>
     <div class="content ${bleed ? "bleed" : ""}" id="content">${bleed ? body : `<div class="page">${body}</div>`}</div></div></div>`;
 }
 
@@ -362,7 +422,7 @@ function methodMix(a){ const m = {}; a.ops.forEach(o => m[o.method] = (m[o.metho
 function gcard(a, i = 0){
   const off = a.status === "deprecated" || a.status === "retired", ppl = people(a);
   return `<article class="gcard ${off ? "off" : ""}">
-    <h3><a class="stretch" href="#/endpoints?api=${a.slug}">${esc(a.name)}</a></h3>
+    <h3><a class="stretch" href="#/apis/${a.slug}">${esc(a.name)}</a></h3>
     <p>${esc(a.desc)}</p>
     <div class="gresp"><span class="avs">${ppl.slice(0, 3).map(n => `<span class="av t${hash(n) % 4}" title="${esc(n)}">${esc(initials(n))}</span>`).join("")}</span>
       <div class="stack" style="min-width:0;line-height:1.4"><span class="ell" style="font-weight:500">${esc(ppl.join(", ") || "No people assigned")}</span><span class="faint small ell">${esc(dept(a))} department</span></div></div>
@@ -383,32 +443,75 @@ function viewCatalog(){
 }
 
 /* ============================== api pages ============================== */
+const TAB_LABEL = { overview:"Overview", docs:"Docs", endpoints:"Try API", versions:"Versions", dependencies:"Dependencies", environments:"Environments", settings:"Edit details", compare:"Compare" };
 function apiHeader(a, section){
-  const v = shown(a), pub = latestPub(a), nx = NEXT[a.status];
-  const tabs = [["overview","Overview",""],["endpoints","Endpoints",a.ops.length],["versions","Versions",a.versions.length],["environments","Environments",(ENVS[a.slug]||[]).length]];
-  const notice = a.status === "deprecated" ? `<div class="banner warn">${ICON.info}<div><b>This API is deprecated.</b> Existing integrations keep working, but new ones should use its replacement. See the description.</div></div>`
+  const v = shown(a), pub = latestPub(a), nx = NEXT[a.status], cur = section === "compare" ? "versions" : section;
+  return `<div class="apihead"><div class="ah-top"><h1>${esc(a.name)}</h1>${statusChip(a.status)}<span class="chip c-grey mono">${pub ? pub.v : v.v}</span>${a.tags.slice(0, 3).map(t => `<span class="chip ${tone(t)}">${esc(t)}</span>`).join("")}<span class="sp"></span>${nx ? `<button class="btn sec sm" data-act="apiStatus" data-slug="${a.slug}">${NEXT_VERB[nx]} API…</button>` : ""}<a class="btn sec sm" href="#/apis/${a.slug}/settings">Edit details</a></div>
+    <nav class="tabs" aria-label="API sections">${apiTabs(a, section).map(([k,l,n]) => `<a class="${cur===k?"on":""}" href="${k==="endpoints" ? "#/endpoints?api="+a.slug : "#/apis/"+a.slug+(k==="overview"?"":"/"+k)}">${l}${n!==""?`<em>${n}</em>`:""}</a>`).join("")}</nav></div>`;
+}
+function apiNotice(a){
+  return a.status === "deprecated" ? `<div class="banner warn">${ICON.info}<div><b>This API is deprecated.</b> Existing integrations keep working, but new ones should use its replacement. See the description.</div></div>`
     : a.status === "retired" ? `<div class="banner bad">${ICON.info}<div><b>This API is retired.</b> It is kept for reference. The test console is not available.</div></div>`
     : a.status === "draft" ? `<div class="banner info">${ICON.info}<div><b>This API is a draft.</b> Its endpoints don’t appear in endpoint search. Publish a version so other teams can find and read it.</div></div>` : "";
-  return `<div class="ph"><div class="t"><div class="row wrap" style="gap:10px"><h1>${esc(a.name)}</h1>${statusChip(a.status)}<span class="chip c-grey mono">${pub ? pub.v : v.v}</span>${a.tags.map(t => `<span class="chip ${tone(t)}">${esc(t)}</span>`).join("")}</div>
-    <div class="muted" style="max-width:720px">${esc(a.desc)}</div></div><span class="sp"></span>
-    ${nx && section === "overview" ? `<button class="btn sec" data-act="apiStatus" data-slug="${a.slug}">${NEXT_VERB[nx]} API…</button>` : ""}
-    <a class="btn pri" href="#/endpoints?api=${a.slug}">Open endpoints</a></div>${notice}
-    <nav class="tabs" aria-label="API sections">${tabs.map(([k,l,n]) => `<a class="${section===k?"on":""}" href="${k==="endpoints" ? "#/endpoints?api="+a.slug : "#/apis/"+a.slug+(k==="overview"?"":"/"+k)}">${l}${n!==""?`<em>${n}</em>`:""}</a>`).join("")}</nav>`;
+}
+function apiShell(a, section, body, raw){
+  const crumb = `<a href="#/">Catalog</a><i>/</i><a href="#/apis/${a.slug}">${esc(a.name)}</a><i>/</i><b>${TAB_LABEL[section]}</b>`;
+  return shell("catalog", crumb, "", apiHeader(a, section) + (raw ? body : `<div class="apibody"><div class="pg">${apiNotice(a)}${body}</div></div>`), true);
+}
+function apiTabs(a, section){
+  const tabs = [["overview","Overview",""],["docs","Docs",""],["endpoints","Try API",a.ops.length],["versions","Versions",a.versions.length],["dependencies","Dependencies",DEPENDENCIES.filter(d=>d.api===a.slug).length],["environments","Environments",(ENVS[a.slug]||[]).length+"/"+GLOBAL_ENVS.length]];
+  return tabs;
 }
 function viewOverview(a){
   const v = shown(a), fs = findings(a, v), envs = ENVS[a.slug] || [], cols = "56px minmax(0,1.4fr) minmax(0,1.6fr) 90px";
-  const body = apiHeader(a, "overview") + `<div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:minmax(0,1fr) 320px">
+  const body = `<p class="lead">${esc(a.desc)}</p><section class="card api-start" aria-label="Start here">
+      <a href="#/apis/${a.slug}/docs"><span class="step">01 · UNDERSTAND</span><b>Read the docs →</b><small>Review operations, parameters and response examples.</small></a>
+      <a href="#/endpoints?api=${a.slug}"><span class="step">02 · TRY</span><b>Try an endpoint →</b><small>Choose an environment, configure inputs and send a request.</small></a>
+      <a href="#/apis/${a.slug}/versions"><span class="step">03 · TRACK</span><b>Review versions →</b><small>Check lifecycle status, quality and contract changes.</small></a>
+    </section><div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:minmax(0,1fr) 320px">
     <div class="stack" style="gap:14px;min-width:0">
-      <section class="card"><div class="h">Operations<span class="chip c-grey">${a.ops.length}</span><span class="sp"></span><a class="btn ghost sm" href="#/endpoints?api=${a.slug}">Open endpoints →</a></div>
+      <section class="card"><div class="h">Operations<span class="chip c-grey">${a.ops.length}</span><span class="sp"></span><a class="btn ghost sm" href="#/endpoints?api=${a.slug}">See all operations →</a></div>
         <div class="tr th" style="grid-template-columns:${cols}"><span>Method</span><span>Path</span><span>Summary</span><span>Auth</span></div>
-        ${a.ops.map((o,i) => `<a class="tr" href="#/endpoints?api=${a.slug}&sel=${a.slug}:${i}" style="grid-template-columns:${cols}"><span class="m ${o.method}">${o.method}</span><span class="mono ell">${esc(o.path)}</span><span class="ell">${o.summary ? esc(o.summary) : '<span class="faint">No summary</span>'}${o.stream ? ' <span class="chip c-sky">stream</span>':""}</span><span class="row" style="gap:4px">${a.auth.map(x => `<span class="chip c-grey mono">${x}</span>`).join("")}</span></a>`).join("")}</section>
+        ${a.ops.slice(0,4).map((o,i) => `<a class="tr" href="#/endpoints?api=${a.slug}&sel=${a.slug}:${i}" style="grid-template-columns:${cols}"><span class="m ${o.method}">${o.method}</span><span class="mono ell">${esc(o.path)}</span><span class="ell">${o.summary ? esc(o.summary) : '<span class="faint">No summary</span>'}${o.stream ? ' <span class="chip c-sky">stream</span>':""}</span><span class="row" style="gap:4px">${a.auth.map(x => `<span class="chip c-grey mono">${x}</span>`).join("")}</span></a>`).join("")}</section>
       <section class="card"><div class="h">Design findings<span class="chip ${fs.length?"c-sand":"c-mint"}">${fs.length ? fs.length + " to review" : "none"}</span><span class="sp"></span><span class="faint small" style="font-weight:500">linter, version ${v.v}</span></div>
         ${fs.length ? fs.map(f => `<div class="tr" style="grid-template-columns:150px minmax(0,1fr)"><span class="chip ${tone(f.rule)} mono">${f.rule}</span><span class="ell">${esc(f.text)}</span></div>`).join("") : `<div class="pad muted" style="border-top:1px solid var(--line)">No findings. This contract follows every design rule.</div>`}</section></div>
-    <aside class="stack" style="gap:14px"><section class="card"><div class="h">Details</div><div class="b"><dl class="kv"><dt>Department</dt><dd>${esc(dept(a))}</dd><dt>People</dt><dd>${esc(people(a).join(", ") || "—")}</dd><dt>Owner team</dt><dd class="mono">${a.owner}</dd><dt>Slug</dt><dd class="mono">${a.slug}</dd><dt>Version shown</dt><dd><span class="mono">${v.v}</span> ${statusChip(v.status)}</dd><dt>Fingerprint</dt><dd class="mono">${sha(a.slug,v.v).slice(0,8)}…${sha(a.slug,v.v).slice(-4)}</dd><dt>Design score</dt><dd><span class="score ${scoreCls(score(v))}">${score(v)}</span></dd></dl></div></section>
+    <aside class="stack" style="gap:14px"><section class="card"><div class="h">Details</div><div class="b"><dl class="kv"><dt>Department</dt><dd>${esc(dept(a))}</dd><dt>People</dt><dd>${esc(people(a).join(", ") || "—")}</dd><dt>Owner team</dt><dd class="mono"><a href="#/teams/${a.owner}" style="text-decoration:underline">${a.owner}</a></dd><dt>Repository</dt><dd class="ell">${a.repoUrl ? `<a href="${esc(a.repoUrl)}" target="_blank" rel="noreferrer" style="text-decoration:underline">${esc(a.repoUrl)}</a>` : "—"}</dd><dt>Slug</dt><dd class="mono">${a.slug}</dd><dt>Version shown</dt><dd><span class="mono">${v.v}</span> ${statusChip(v.status)}</dd><dt>Fingerprint</dt><dd class="mono">${sha(a.slug,v.v).slice(0,8)}…${sha(a.slug,v.v).slice(-4)}</dd><dt>Design score</dt><dd><span class="score ${scoreCls(score(v))}">${score(v)}</span></dd></dl></div></section>
       <section class="card"><div class="h">Environments<span class="sp"></span><a class="btn ghost sm" href="#/apis/${a.slug}/environments">Manage</a></div>
         ${envs.length ? envs.map(e => { const miss = a.auth.filter(s => !e.creds[s]); return `<div class="tr hov" style="grid-template-columns:62px minmax(0,1fr) auto"><b class="mono">${e.name}</b><span class="mono ell muted">${esc(e.url.replace(/^https?:\/\//,""))}</span>${miss.length ? '<span class="chip dot c-rose">No credentials</span>' : '<span class="chip dot c-mint">Ready</span>'}</div>`; }).join("") : `<div class="pad muted" style="border-top:1px solid var(--line)">No environments yet. Add one to test this API.</div>`}</section>
-      <section class="card"><div class="h">Versions<span class="sp"></span><a class="btn ghost sm" href="#/apis/${a.slug}/versions">All</a></div>${a.versions.map(x => `<div class="tr hov" style="grid-template-columns:60px minmax(0,1fr) auto"><b class="mono">${x.v}</b>${statusChip(x.status)}<span class="faint">${x.age}</span></div>`).join("")}</section></aside></div>`;
-  return shell("api", `<a href="#/">Catalog</a><i>/</i><b>${esc(a.name)}</b>`, sideApi(a, "overview"), body);
+      <section class="card"><div class="h">Versions<span class="sp"></span><a class="btn ghost sm" href="#/apis/${a.slug}/versions">All</a></div>${a.versions.map(x => `<div class="tr hov" style="grid-template-columns:60px minmax(0,1fr) auto"><b class="mono">${x.v}</b>${statusChip(x.status)}<span class="faint">${x.age}</span></div>`).join("")}</section>
+      <section class="card"><div class="h">Dependencies<span class="sp"></span><a class="btn ghost sm" href="#/apis/${a.slug}/dependencies">Manage</a></div>${DEPENDENCIES.filter(d=>d.api===a.slug).map(d=>`<a class="tr hov" href="#/apis/${d.target}" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(api(d.target)?.name || d.target)}</span><span class="faint">depends on →</span></a>`).join("") || `<div class="pad muted" style="border-top:1px solid var(--line)">No dependencies declared.</div>`}</section></aside></div>`;
+  return apiShell(a, "overview", body);
+}
+
+/* ---------- generated documentation ---------- */
+function viewApiDocs(a){
+  const v = latestPub(a) || shown(a), env = (ENVS[a.slug] || [])[0];
+  const body = `<div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:minmax(0,1fr) 300px">
+    <div class="stack" style="gap:14px"><section class="card pad stack" style="gap:12px"><div class="row wrap"><span class="chip">OpenAPI 3.1</span><span class="chip">Version <span class="mono">${v.v}</span></span>${statusChip(v.status)}<span class="sp"></span><a class="btn sec sm" href="#/endpoints?api=${a.slug}">Try an endpoint</a></div><h2>${esc(a.name)}</h2><p class="muted">${esc(a.desc)}</p></section>
+      ${a.ops.map(o=>{ const params=paramsOf(a,o), bodySpec=bodyOf(a,o), resp=respOf(a,o), description=descOf(a,o); return `<section class="card"><div class="h"><span class="m ${o.method}">${o.method}</span><span class="mono">${esc(o.path)}</span><span class="sp"></span>${o.stream?'<span class="chip">SSE</span>':""}</div><div class="b stack" style="gap:14px">${o.summary?`<h3>${esc(o.summary)}</h3>`:""}${description?`<p class="muted">${esc(description.text)}</p>`:""}
+        ${params.length?`<div><div class="faint small b" style="margin-bottom:7px">Parameters</div><div class="card"><div class="tr th" style="grid-template-columns:130px 90px 1fr"><span>Name</span><span>Location</span><span>Type</span></div>${params.map(p=>`<div class="tr" style="grid-template-columns:130px 90px 1fr"><span class="mono">${esc(p.name)}</span><span>${p.loc}${p.req?" · required":""}</span><span class="muted">${esc(p.type)}</span></div>`).join("")}</div></div>`:""}
+        ${bodySpec?`<div><div class="faint small b" style="margin-bottom:7px">Request body</div><pre class="code">${hl(bodySpec.json)}</pre></div>`:""}
+        <div><div class="faint small b" style="margin-bottom:7px">Successful response · ${resp.ok}</div><pre class="code">${hl(resp.json)}</pre></div><div class="row"><a class="btn ghost sm" href="#/endpoints?api=${a.slug}&sel=${a.slug}:${a.ops.indexOf(o)}">Open in console →</a></div></div></section>`; }).join("")}</div>
+    <aside class="stack" style="gap:14px"><section class="card"><div class="h">Authentication</div><div class="b stack" style="gap:8px">${a.auth.map(x=>`<div class="row"><span class="chip mono">${esc(x)}</span><span class="muted">Declared in the contract</span></div>`).join("")}</div></section><section class="card"><div class="h">Base URL</div><div class="b stack" style="gap:8px"><span class="mono ell">${esc((env ? envUrl(a, env) : "") || "Add an environment to configure a base URL")}</span><a href="#/apis/${a.slug}/environments" class="btn ghost sm">Manage environments →</a></div></section><section class="card"><div class="h">Versions</div>${a.versions.map(x=>`<a class="tr hov" href="#/apis/${a.slug}/versions" style="grid-template-columns:70px 1fr">${x.v}${statusChip(x.status)}</a>`).join("")}</section></aside></div>`;
+  return apiShell(a, "docs", body);
+}
+
+/* ---------- API details and dependencies ---------- */
+function viewApiSettings(a){
+  const body=`<section class="card"><div class="h">API details</div><div class="b stack" style="gap:16px;max-width:720px">
+    <label class="f">Name<input class="input" id="api-name" value="${esc(a.name)}"></label><label class="f">Description<textarea class="input" id="api-desc" rows="3">${esc(a.desc)}</textarea></label>
+    <label class="f">Tags<input class="input" id="api-tags" value="${esc(a.tags.join(", "))}"><span class="help">Separate tags with commas.</span></label><label class="f">Repository URL<input class="input mono" id="api-repo" value="${esc(a.repoUrl)}"><span class="help">Optional source repository for this API.</span></label>
+    <div class="row"><button class="btn pri" data-act="saveApiDetails" data-slug="${a.slug}">Save details</button><a class="btn sec" href="#/apis/${a.slug}">Cancel</a></div></div></section>`;
+  return apiShell(a, "settings", body);
+}
+function viewDependencies(a){
+  const deps=DEPENDENCIES.filter(d=>d.api===a.slug), inbound=DEPENDENCIES.filter(d=>d.target===a.slug);
+  const rows=list=>list.map(d=>{const other=api(d.api===a.slug?d.target:d.api);return `<div class="tr" style="grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto"><a href="#/apis/${other?.slug}" class="b">${esc(other?.name||d.api)}</a><span class="muted">${esc(d.note)}</span>${d.api===a.slug?`<button class="btn ghost sm" data-act="delDependency" data-slug="${a.slug}" data-target="${d.target}">Remove</button>`:`<span class="chip">depends on this API</span>`}</div>`;}).join("");
+  const options=APIS.filter(x=>x.slug!==a.slug&&!deps.some(d=>d.target===x.slug));
+  const body=`<div class="row wrap"><div class="ph"><div class="t"><h2>API dependencies</h2><p class="muted">Record which APIs this service calls, and see who relies on it before you change or retire it.</p></div></div><span class="sp"></span><button class="btn pri" data-act="addDependency" data-slug="${a.slug}" ${options.length?"":"disabled"}>Add dependency</button></div>
+    <section class="card"><div class="h">Depends on<span class="chip">${deps.length}</span></div>${deps.length?rows(deps):`<div class="pad muted" style="border-top:1px solid var(--line)">No dependencies declared.</div>`}</section>
+    <section class="card"><div class="h">Used by<span class="chip">${inbound.length}</span></div>${inbound.length?rows(inbound):`<div class="pad muted" style="border-top:1px solid var(--line)">No dependent APIs.</div>`}</section>`;
+  return apiShell(a, "dependencies", body);
 }
 
 /* ---------- docs ---------- */
@@ -431,7 +534,7 @@ function respOf(a, o){
 }
 function hl(json){ return esc(JSON.stringify(json, null, 2)).replace(/&quot;([^&]+?)&quot;:/g, '<span class="k">"$1"</span>:').replace(/: (&quot;.*?&quot;)/g, ': <span class="s">$1</span>'); }
 function curlOf(a, o, env){
-  const base = env ? env.url : "{BASE_URL}", b = bodyOf(a, o), auth = a.auth[0];
+  const base = env ? envUrl(a, env) : "{BASE_URL}", b = bodyOf(a, o), auth = a.auth[0];
   const lines = [`curl -X ${o.method} "${base}${o.path}"`, `-H 'Accept: application/json'`];
   if (auth === "bearer") lines.push(`-H "Authorization: Bearer $ACCESS_TOKEN"`); else lines.push(`-H "X-Api-Key: $API_KEY"`);
   if (b) { lines.push(`-H 'Content-Type: application/json'`); lines.push(`-d '${JSON.stringify(b.json)}'`); }
@@ -440,7 +543,8 @@ function curlOf(a, o, env){
 /* ---------- versions ---------- */
 function viewVersions(a){
   const sel = a.versions.find(x => x.v === S.verSel[a.slug]) || a.versions[0], fs = findings(a, sel), nx = NEXT[sel.status];
-  const body = apiHeader(a, "versions") + `<div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:420px minmax(0,1fr)">
+  const compareFrom=a.versions.find(x=>x.v!==sel.v)?.v||sel.v;
+  const body = `<div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:420px minmax(0,1fr)">
     <section class="card"><div class="tr th" style="grid-template-columns:70px 110px 56px minmax(0,1fr)"><span>Version</span><span>Status</span><span>Score</span><span>Imported</span></div>
       ${a.versions.map(x => `<button class="tr" data-act="pickVer" data-v="${x.v}" style="grid-template-columns:70px 110px 56px minmax(0,1fr);width:100%;border:0;border-top:1px solid var(--line);background:${x.v===sel.v?"var(--accent-soft)":"none"};cursor:pointer;text-align:left"><b class="mono">${x.v}</b>${statusChip(x.status)}<span class="score ${scoreCls(score(x))}">${score(x)}</span><span class="muted">${x.age}</span></button>`).join("")}
       <div class="pad faint small" style="border-top:1px solid var(--line)">Importing a contract with an existing version number is refused. Change <span class="mono">info.version</span> to add a new one.</div></section>
@@ -449,24 +553,85 @@ function viewVersions(a){
       <div class="stack" style="gap:6px"><span class="faint small b">Lifecycle</span><div class="row wrap">${["draft","published","deprecated","retired"].map((s,i) => `${i?'<span class="faint">→</span>':""}<span class="chip ${s===sel.status?"st "+STATUS[s][1]:""}" style="${s===sel.status?"":"opacity:.6"}">${STATUS[s][0]}</span>`).join("")}</div>
         <p class="help">A version only moves forward. Its contract never changes after import: to change it, import a new version.</p></div>
       <dl class="kv"><dt>Design score</dt><dd><span class="score ${scoreCls(score(sel))}">${score(sel)}</span></dd><dt>Fingerprint</dt><dd class="mono ell" title="${sha(a.slug,sel.v)}">${sha(a.slug,sel.v).slice(0,24)}…</dd><dt>Operations</dt><dd>${a.ops.length}</dd></dl></div>
-      <section class="card"><div class="h">Design findings<span class="chip ${fs.length?"c-sand":"c-mint"}">${fs.length || "none"}</span></div>${fs.length ? fs.map(f => `<div class="tr" style="grid-template-columns:150px minmax(0,1fr)"><span class="chip ${tone(f.rule)} mono">${f.rule}</span><span class="ell">${esc(f.text)}</span></div>`).join("") : `<div class="pad muted" style="border-top:1px solid var(--line)">No findings.</div>`}</section></section></div>`;
-  return shell("api", `<a href="#/">Catalog</a><i>/</i><a href="#/apis/${a.slug}">${esc(a.name)}</a><i>/</i><b>Versions</b>`, sideApi(a, "versions"), body);
+      <section class="card"><div class="h">Design findings<span class="chip ${fs.length?"c-sand":"c-mint"}">${fs.length || "none"}</span></div>${fs.length ? fs.map(f => `<div class="tr" style="grid-template-columns:150px minmax(0,1fr)"><span class="chip ${tone(f.rule)} mono">${f.rule}</span><span class="ell">${esc(f.text)}</span></div>`).join("") : `<div class="pad muted" style="border-top:1px solid var(--line)">No findings.</div>`}</section></section></div>
+    <section class="card"><div class="h">Compare contracts<span class="sp"></span>${a.versions.length>1?`<a class="btn sec sm" href="#/apis/${a.slug}/compare?from=${compareFrom}&to=${sel.v}">Compare versions</a>`:`<span class="help">Import another version to compare contracts.</span>`}</div>${a.versions.length>1?`<div class="b row wrap"><span class="mono">${compareFrom}</span><span class="faint">→</span><span class="mono">${sel.v}</span><span class="muted">Review breaking and compatible changes before publishing.</span></div>`:""}</section>`;
+  return apiShell(a, "versions", body);
+}
+function viewCompare(a,qs){
+  const versions=a.versions.map(v=>v.v), from=qs.get("from")||versions[1]||versions[0], to=qs.get("to")||versions[0];
+  const read=a.ops.find(o=>o.method==="GET")||a.ops[0], write=a.ops.find(o=>["POST","PUT","PATCH"].includes(o.method))||a.ops[0];
+  const changed=[{kind:"Breaking",where:`${read.method} ${read.path} · response 200`,what:"A response property was removed."},{kind:"Compatible",where:`${write.method} ${write.path} · request body`,what:"An optional property was added."}];
+  const body=`<div class="ph"><div class="t"><h2>Contract comparison</h2><div class="muted">Review the semantic changes between two imported versions.</div></div><span class="sp"></span><a class="btn sec" href="#/apis/${a.slug}/versions">Back to versions</a></div>
+    <section class="card pad"><div class="row wrap" style="gap:12px"><label class="f" style="min-width:190px">From<select class="input mono" id="compare-from">${versions.map(v=>`<option ${v===from?"selected":""}>${v}</option>`).join("")}</select></label><span class="faint" style="padding-top:22px">→</span><label class="f" style="min-width:190px">To<select class="input mono" id="compare-to">${versions.map(v=>`<option ${v===to?"selected":""}>${v}</option>`).join("")}</select></label><span class="sp"></span><span class="chip">Semantic diff</span></div></section>
+    <div class="row two" style="gap:14px;align-items:stretch;display:grid;grid-template-columns:1fr 1fr"><section class="card"><div class="h">${from}<span class="faint">→</span>${to}<span class="sp"></span><span class="chip c-rose">1 breaking</span></div>${changed.map(c=>`<div class="tr" style="grid-template-columns:110px minmax(0,1fr)"><span class="chip ${c.kind==="Breaking"?"c-rose":"c-mint"}">${c.kind}</span><div><div class="mono">${esc(c.where)}</div><div class="muted">${esc(c.what)}</div></div></div>`).join("")}</section>
+      <section class="card"><div class="h">Publish check</div><div class="b stack" style="gap:12px"><div class="banner warn">${ICON.info}<div><b>Major version required.</b> This comparison includes a breaking change. Publish it as the next major version.</div></div><a class="btn sec" href="#/apis/${a.slug}/versions">Review lifecycle →</a></div></section></div>`;
+  return apiShell(a, "compare", body);
 }
 
 /* ---------- environments ---------- */
 const REF_OK = /^env:\/\/MASON_SECRET_[A-Z0-9_]{1,100}$/;
-function viewEnvs(a){
-  const envs = ENVS[a.slug] || [], sel = envs.find(e => e.name === S.envSel[a.slug]) || envs[0];
-  const editor = sel ? `<section class="card"><div class="h">Environment <span class="mono">${sel.name}</span><span class="sp"></span><button class="btn ghost sm" data-act="delEnv" data-slug="${a.slug}" data-name="${sel.name}">Delete</button></div><div class="b stack" style="gap:14px">
-      <label class="f">Base URL<input class="input mono" id="env-url" value="${esc(sel.url)}" autocomplete="off"><span class="help">Requests from the console go only here, and only to operations in the contract.</span><span class="help b hide" id="env-url-err"></span></label>
+const varCell = (scope, r, env) => `<input class="input mono" style="height:34px;min-width:0" data-var="${scope}|${r.key}|${env}" value="${esc(r.vals[env] || "")}" placeholder="${r.secret ? "env://MASON_SECRET_…" : "value"}" aria-label="${esc(r.key)} in ${esc(env)}" autocomplete="off">`;
+const secretChip = '<span class="chip c-sand">secret</span>';
+function varMatrix(scope, title, hint){
+  const rows = VARS[scope] || [], envs = GLOBAL_ENVS, cols = `minmax(150px,1.1fr) ${envs.map(() => "minmax(130px,1fr)").join(" ")} 44px`;
+  return `<section class="card"><div class="h">${title}<span class="chip">${rows.length}</span><span class="sp"></span><button class="btn sec sm" data-act="addVar" data-scope="${scope}">+ Add</button></div>
+    ${rows.length ? `<div class="tr th" style="grid-template-columns:${cols}"><span>Key</span>${envs.map(e => `<span class="mono">${esc(e.name)}</span>`).join("")}<span></span></div>
+    ${rows.map(r => `<div class="tr" style="grid-template-columns:${cols}"><span class="row" style="gap:8px;min-width:0"><b class="mono ell">${esc(r.key)}</b>${r.secret ? secretChip : ""}</span>${envs.map(e => varCell(scope, r, e.name)).join("")}<button class="btn ghost sm" data-act="delVar" data-scope="${scope}" data-key="${esc(r.key)}" aria-label="Delete ${esc(r.key)}" title="Delete from every environment">×</button></div>`).join("")}` : `<div class="pad muted" style="border-top:1px solid var(--line)">Nothing here yet.</div>`}
+    <div class="pad faint small" style="border-top:1px solid var(--line)">${hint} A new key is created in every environment, so they never drift apart. Secrets hold a reference such as <span class="mono">env://MASON_SECRET_…</span>, never the value.</div></section>`;
+}
+function varList(a, envName){
+  const rows = varsFor(a, envName);
+  return `<section class="card"><div class="h">Variables and secrets<span class="chip">${rows.length}</span><span class="sp"></span><button class="btn sec sm" data-act="addVar" data-scope="${a.slug}" data-env="${esc(envName)}">+ Add</button></div>
+    ${rows.map(r => `<div class="f" style="padding:10px 18px;border-top:1px solid var(--line)"><span class="row" style="gap:8px"><b class="mono">${esc(r.key)}</b>${r.secret ? secretChip : ""}${r.from === "platform" ? `<a class="faint small" href="#/environments" title="Shared by every API. Edit it on the Environments page.">platform</a>` : ""}</span>${r.from === "platform" ? `<span class="mono ell ${r.vals[envName] ? "" : "muted"}">${r.vals[envName] ? esc(r.secret ? "•••••• (reference set)" : r.vals[envName]) : "Not set in " + esc(envName)}</span>` : varCell(a.slug, r, envName)}</div>`).join("") || `<div class="pad muted" style="border-top:1px solid var(--line)">No variables yet.</div>`}</section>`;
+}
+function envManager(a, compact){
+  if (!GLOBAL_ENVS.length) return `<section class="card"><div class="empty"><h3>No environments defined.</h3><p class="muted">Environments are shared by the whole platform. An administrator defines them first.</p><a class="btn pri" href="#/environments">Open Environments</a></div></section>`;
+  const sel = GLOBAL_ENVS.find(g => g.name === S.envSel[a.slug]) || GLOBAL_ENVS.find(g => bindOf(a, g.name)) || GLOBAL_ENVS[0], e = bindOf(a, sel.name), pol = ENV_POLICY[sel.policy];
+  const editor = `<section class="card"><div class="h"><span class="mono">${esc(sel.name)}</span><span class="faint" style="font-weight:500">on this API</span><span class="sp"></span>${e ? `<button class="btn ghost sm" data-act="delEnv" data-slug="${a.slug}" data-name="${sel.name}">Remove from this API</button>` : ""}</div><div class="b stack" style="gap:14px">
+      <div class="row wrap" style="gap:8px"><span class="chip ${sel.policy === "open" ? "c-grey" : "c-sand"}">${pol[0]}</span><span class="muted small">${esc(sel.desc || pol[1])}</span></div>
+      <label class="f">Base URL<input class="input mono" id="env-url" value="${esc(e ? e.url : "")}" placeholder="https://api.example.internal/v1" autocomplete="off"><span class="help">Requests from the console go only here, and only to operations in the contract. You can use variables, such as <span class="mono">https://{{HOST}}/v2</span>.</span><span class="help b hide" id="env-url-err"></span></label>
       <div class="stack" style="gap:10px"><span class="faint small b">Credentials: one reference per security scheme of the contract</span>
-      ${a.auth.map(s => `<label class="f"><span class="row"><span class="chip c-grey mono">${s}</span></span><input class="input mono env-ref" data-scheme="${s}" value="${esc(sel.creds[s] || "")}" placeholder="env://MASON_SECRET_…" autocomplete="off"><span class="help b hide"></span></label>`).join("")}</div>
-      <div class="row"><button class="btn pri" data-act="saveEnv" data-slug="${a.slug}" data-name="${sel.name}">Save environment</button></div></div></section>`
-    : `<section class="card"><div class="empty"><h3>No environments yet.</h3><p class="muted">An environment says where this API runs and which secret references authenticate calls to it.</p><button class="btn pri" data-act="addEnv" data-slug="${a.slug}">Add environment</button></div></section>`;
-  const body = apiHeader(a, "environments") + `<div class="banner info">${ICON.lock}<div><b>Mason never stores a secret.</b> It keeps a reference such as <span class="mono">env://MASON_SECRET_PAYMENTS_DEV_TOKEN</span> and the server reads the value only when a request is sent. Values are hidden in everything you see.</div></div>
-    <div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:380px minmax(0,1fr)"><section class="card"><div class="h">Environments<span class="sp"></span><button class="btn sec sm" data-act="addEnv" data-slug="${a.slug}">+ Add</button></div>
-      ${envs.length ? envs.map(e => { const miss = a.auth.filter(s => !e.creds[s]); return `<button class="tr" data-act="pickEnv" data-slug="${a.slug}" data-name="${e.name}" style="grid-template-columns:64px minmax(0,1fr) auto;width:100%;border:0;border-top:1px solid var(--line);background:${sel && e.name===sel.name?"var(--accent-soft)":"none"};cursor:pointer;text-align:left"><b class="mono">${e.name}</b><span class="mono ell muted">${esc(e.url.replace(/^https?:\/\//,""))}</span>${miss.length ? `<span class="chip c-rose">${a.auth.length-miss.length} of ${a.auth.length}</span>`:`<span class="chip c-mint">${a.auth.length} of ${a.auth.length}</span>`}</button>`; }).join("") : `<div class="pad muted" style="border-top:1px solid var(--line)">Nothing here yet.</div>`}</section>${editor}</div>`;
-  return shell("api", `<a href="#/">Catalog</a><i>/</i><a href="#/apis/${a.slug}">${esc(a.name)}</a><i>/</i><b>Environments</b>`, sideApi(a, "environments"), body);
+      ${a.auth.map(s => `<label class="f"><span class="row"><span class="chip c-grey mono">${s}</span></span><input class="input mono env-ref" data-scheme="${s}" value="${esc((e && e.creds[s]) || "")}" placeholder="env://MASON_SECRET_…" autocomplete="off"><span class="help b hide"></span></label>`).join("")}</div>
+      <div class="row"><button class="btn pri" data-act="saveEnv" data-slug="${a.slug}" data-name="${sel.name}">${e ? "Save changes" : "Add to this API"}</button></div></div></section>`;
+  const list = `<section class="card"><div class="h">Environments<span class="sp"></span><a class="btn ghost sm" href="#/environments">Manage all →</a></div>
+    ${GLOBAL_ENVS.map(g => { const b = bindOf(a, g.name), miss = b ? a.auth.filter(s => !b.creds[s]) : [], chip = !b ? `<span class="chip c-grey">Not set up</span>` : miss.length ? `<span class="chip c-rose">${a.auth.length - miss.length} of ${a.auth.length}</span>` : `<span class="chip c-mint">${a.auth.length} of ${a.auth.length}</span>`;
+      return `<button class="tr" data-act="pickEnv" data-slug="${a.slug}" data-name="${g.name}" style="grid-template-columns:64px minmax(0,1fr) auto;width:100%;border:0;border-top:1px solid var(--line);background:${g.name === sel.name ? "var(--accent-soft)" : "none"};cursor:pointer;text-align:left"><b class="mono">${g.name}</b><span class="mono ell muted">${b ? esc(b.url.replace(/^https?:\/\//, "")) : "—"}</span>${chip}</button>`; }).join("")}</section>`;
+  return compact ? `<div class="stack" style="gap:14px">${list}${editor}${varList(a, sel.name)}</div>`
+    : `<div class="stack" style="gap:14px"><div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:380px minmax(0,1fr)">${list}${editor}</div>${varMatrix(a.slug, "Variables and secrets", `Only this API. ${(VARS["*"] || []).length} shared <a class="b" href="#/environments" style="text-decoration:underline">platform variables</a> are also available; a key here overrides them. Use them as <span class="mono">{{KEY}}</span> in the base URL.`)}</div>`;
+}
+function viewEnvs(a){
+  const body = `<div class="banner info">${ICON.lock}<div><b>Environments are shared across Mason.</b> Pick one and set the base URL and credential references this API uses there. New environments are added on the <a class="b" href="#/environments" style="text-decoration:underline">Environments</a> page. When it’s ready, <a class="b" href="#/endpoints?api=${a.slug}" style="text-decoration:underline">open Try API →</a> to send a request. Mason never stores a secret: it keeps a reference such as <span class="mono">env://MASON_SECRET_PAYMENTS_DEV_TOKEN</span> and the server reads the value only when a request is sent.</div></div>` + envManager(a);
+  return apiShell(a, "environments", body);
+}
+
+/* ---------- global environments ---------- */
+function viewEnvironments(){
+  const sel = GLOBAL_ENVS.find(g => g.name === S.genv) || GLOBAL_ENVS[0];
+  const head = `<div class="ph"><div class="t"><h1>Environments</h1><div class="muted" style="max-width:720px">Where your APIs run. Each environment has its own rules, variables and secrets, and each API says how to reach it.</div></div></div>`;
+  if (!sel) return shell("environments", `<a href="#/">Catalog</a><i>/</i><b>Environments</b>`, "", head + `<div class="card"><div class="empty"><h3>No environments yet.</h3><p class="muted">Create the first one, such as dev or prod.</p><button class="btn pri" data-act="addEnv">Add environment</button></div></div>`);
+  const pills = `<div class="row wrap" style="gap:8px">${GLOBAL_ENVS.map(g => `<button class="dom ${g.name === sel.name && !S.genvCompare ? "on" : ""}" data-act="pickGEnv" data-name="${esc(g.name)}">${esc(g.name)}</button>`).join("")}<button class="dom" data-act="addEnv">+ Add</button><span class="sp"></span><button class="btn ${S.genvCompare ? "dark" : "sec"} sm" data-act="toggleCompare" aria-pressed="${!!S.genvCompare}">Compare environments</button></div>`;
+  let body;
+  if (S.genvCompare) {
+    body = `<p class="muted" style="max-width:720px">Every shared key across all ${GLOBAL_ENVS.length} environments. Use it to spot a value that is missing in one of them.</p>${varMatrix("*", "Shared variables and secrets", "Available to every API.")}`;
+  } else {
+    const bound = APIS.filter(a => bindOf(a, sel.name)), stat = a => { const b = bindOf(a, sel.name); if (!b) return { k:"none" }; const miss = a.auth.filter(s => !b.creds[s]); return miss.length ? { k:"gap", miss } : { k:"ok" }; };
+    const ok = APIS.filter(a => stat(a).k === "ok").length, gap = APIS.filter(a => stat(a).k === "gap").length, none = APIS.length - ok - gap;
+    const rowsAll = [...APIS].sort((x, y) => (stat(x).k === "none") - (stat(y).k === "none") || x.name.localeCompare(y.name)), rows = S.genvAll ? rowsAll : rowsAll.filter(a => stat(a).k !== "none");
+    const chip = s => s.k === "ok" ? `<span class="chip c-mint">Ready</span>` : s.k === "gap" ? `<span class="chip c-rose">Missing ${esc(s.miss.join(", "))}</span>` : `<span class="chip c-grey">Not set up</span>`;
+    const vars = VARS["*"] || [], others = GLOBAL_ENVS.length - 1;
+    const settings = `<section class="card"><div class="h">Settings</div><div class="b stack" style="gap:20px">
+      <label class="f">Description<input class="input" data-genvdesc="${esc(sel.name)}" value="${esc(sel.desc || "")}" placeholder="What is this environment for?" autocomplete="off"></label>
+      <div class="stack" style="gap:8px"><span class="faint small b">What the console does when someone sends a request here</span><div class="card" style="overflow:hidden">${Object.entries(ENV_POLICY).map(([k, v]) => { const on = sel.policy === k; return `<button class="tr" data-act="setPol" data-name="${esc(sel.name)}" data-v="${k}" style="grid-template-columns:24px minmax(0,1fr);width:100%;border:0;border-top:1px solid var(--line);background:${on ? "var(--accent-soft)" : "none"};cursor:pointer;text-align:left"><span style="width:14px;height:14px;border-radius:50%;border:1.5px solid ${on ? "var(--accent)" : "#bdbdbd"};background:${on ? "var(--accent)" : "#fff"};box-shadow:inset 0 0 0 2.5px #fff"></span><span><b>${v[0]}</b><br><span class="muted small">${v[1]}</span></span></button>`; }).join("").replace("border-top:1px solid var(--line)", "border-top:0")}</div></div>
+      <div class="row wrap" style="gap:12px;border-top:1px solid var(--line);padding-top:16px"><button class="btn ghost sm" data-act="delGlobalEnv" data-name="${esc(sel.name)}" ${bound.length ? "disabled" : ""}>Delete ${esc(sel.name)}</button><span class="help">${bound.length ? `In use by ${bound.length} API${bound.length > 1 ? "s" : ""}. Remove it from them first.` : "Not used by any API."}</span></div></div></section>`;
+    const variables = `<section class="card"><div class="h">Variables and secrets<span class="chip">${vars.length}</span><span class="sp"></span><button class="btn sec sm" data-act="addVar" data-scope="*" data-env="${esc(sel.name)}">+ Add</button></div>
+      ${vars.length ? vars.map(r => `<div class="tr" style="grid-template-columns:minmax(150px,.8fr) minmax(0,1.6fr) 44px"><span class="row" style="gap:8px;min-width:0"><b class="mono ell">${esc(r.key)}</b>${r.secret ? secretChip : ""}</span>${varCell("*", r, sel.name)}<button class="btn ghost sm" data-act="delVar" data-scope="*" data-key="${esc(r.key)}" aria-label="Delete ${esc(r.key)}" title="Delete from every environment">×</button></div>`).join("") : `<div class="pad muted" style="border-top:1px solid var(--line)">Nothing here yet. Variables are shared by every API: use them as <span class="mono">{{KEY}}</span> in a base URL.</div>`}
+      <div class="pad faint small" style="border-top:1px solid var(--line)">Values shown are for <b>${esc(sel.name)}</b>. Adding a key here also creates it, empty, in the other ${others} environment${others === 1 ? "" : "s"}. Secrets hold a reference such as <span class="mono">env://MASON_SECRET_…</span>, never the value. Each API can add its own on its Environments tab.</div></section>`;
+    const apis = `<section class="card"><div class="h">APIs in ${esc(sel.name)}<span class="sp"></span><span class="faint small" style="font-weight:500">${ok} ready${gap ? ` · ${gap} incomplete` : ""} · ${none} not set up</span></div>
+      ${rows.map(a => { const b = bindOf(a, sel.name), s = stat(a); return `<button class="tr hov" data-act="openApiEnv" data-slug="${a.slug}" data-name="${esc(sel.name)}" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 220px;width:100%;border:0;border-top:1px solid var(--line);background:none;cursor:pointer;text-align:left"><b class="ell">${esc(a.name)}</b><span class="mono ell muted">${b ? esc(b.url.replace(/^https?:\/\//, "")) : "—"}</span><span>${chip(s)}</span></button>`; }).join("") || `<div class="pad muted" style="border-top:1px solid var(--line)">No API uses this environment yet.</div>`}
+      ${none ? `<div class="pad" style="border-top:1px solid var(--line)"><button class="btn ghost sm" data-act="toggleUnset">${S.genvAll ? "Hide" : "Show"} ${none} API${none > 1 ? "s" : ""} not set up</button></div>` : ""}</section>`;
+    body = `<div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)"><div class="stack" style="gap:14px">${settings}${variables}</div>${apis}</div>`;
+  }
+  return shell("environments", `<a href="#/">Catalog</a><i>/</i><b>Environments</b>`, "", `${head}${pills}${body}`);
 }
 
 /* ---------- console ---------- */
@@ -506,12 +671,12 @@ function urlFor(h){
   const { a, o } = h, envs = ENVS[a.slug] || [], env = envs.find(e => e.name === S.req.env) || envs[0] || null, ps = paramsOf(a, o);
   const path = o.path.replace(/\{(\w+)\}/g, (m, n) => pval({ loc:"path", name:n }) || m);
   const qs = ps.filter(p => p.loc === "query").map(p => [p.name, pval(p)]).filter(([, x]) => x !== "").map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join("&");
-  return (env ? env.url : "{BASE_URL}") + path + (qs ? "?" + qs : "");
+  return (env ? envUrl(a, env) : "{BASE_URL}") + path + (qs ? "?" + qs : "");
 }
 function treeHead(slug){
-  return `<div class="ep-th"><select class="input" id="eapi" aria-label="API"><option value="">All APIs</option>${[...APIS].sort((x, y) => x.name.localeCompare(y.name)).map(x => `<option value="${x.slug}" ${x.slug===slug?"selected":""}>${esc(x.name)}</option>`).join("")}</select>${slug ? `<div class="row small" style="gap:14px"><a class="muted" href="#/apis/${slug}" style="text-decoration:underline">Overview</a><a class="muted" href="#/apis/${slug}/versions" style="text-decoration:underline">Versions</a><a class="muted" href="#/apis/${slug}/environments" style="text-decoration:underline">Environments</a></div>` : ""}
+  return `<div class="ep-th">${slug ? "" : `<select class="input" id="eapi" aria-label="API"><option value="">All APIs</option>${[...APIS].sort((x, y) => x.name.localeCompare(y.name)).map(x => `<option value="${x.slug}" ${x.slug===slug?"selected":""}>${esc(x.name)}</option>`).join("")}</select>`}
     <label class="bigsearch">${ICON.search}<input id="eq" placeholder="Search endpoints" value="${esc(S.eq)}" autocomplete="off"></label>
-    <div class="row wrap" style="gap:4px">${["","GET","POST","PUT","PATCH","DELETE"].map(m => `<button class="dom ${S.method===m?"on":""}" style="height:26px;padding:0 10px;font-size:12px;text-transform:none" data-act="method" data-v="${m}">${m || "Any"}</button>`).join("")}</div></div>`;
+    <div class="row" style="gap:3px;flex-wrap:nowrap">${["","GET","POST","PUT","PATCH","DELETE"].map(m => `<button class="dom ${S.method===m?"on":""}" style="height:24px;padding:0 6px;font-size:11px;text-transform:none" data-act="method" data-v="${m}">${m || "All"}</button>`).join("")}</div></div>`;
 }
 function listHTML(hits, h, slug){
   if (!hits.length) return `<div class="pad muted">No endpoints match.</div>`;
@@ -554,7 +719,7 @@ function docsPanel(h){
   const bearer = a.auth[0] !== "apiKey", path = ps.filter(p => p.loc === "path"), idem = ps.find(p => p.name === "Idempotency-Key");
   const steps = [
     `<b>Authenticate.</b> This API uses <span class="mono">${a.auth.join(" or ")}</span>. In the playground Mason adds it for you; in your code send ${bearer ? '<span class="mono">Authorization: Bearer $ACCESS_TOKEN</span>' : '<span class="mono">X-Api-Key: $API_KEY</span>'}.`,
-    `<b>Call the URL.</b> <span class="mono">${o.method} ${env ? esc(env.url) : "{BASE_URL}"}${esc(o.path)}</span>${path.length ? `. Replace ${path.map(p => `<span class="mono">{${p.name}}</span>`).join(", ")} with the real identifier.` : "."}`,
+    `<b>Call the URL.</b> <span class="mono">${o.method} ${env ? esc(envUrl(a, env)) : "{BASE_URL}"}${esc(o.path)}</span>${path.length ? `. Replace ${path.map(p => `<span class="mono">{${p.name}}</span>`).join(", ")} with the real identifier.` : "."}`,
     ...(b ? [`<b>Send the body</b> as <span class="mono">application/json</span>${idem ? ` and add an <span class="mono">Idempotency-Key</span> header so a retry never repeats the action` : ""}.`] : []),
     `<b>Read the response.</b> ${o.stream ? "A <span class=\"mono\">200</span> keeps the connection open and sends events until you close it." : `A <span class="mono">${r.ok}</span> means it worked${r.json ? " and the body describes the result" : ""}.`}${path.length ? " A <span class=\"mono\">404</span> means the identifier does not exist." : ""}${b ? " A <span class=\"mono\">422</span> means the body is invalid." : ""}`,
   ];
@@ -588,12 +753,12 @@ function reqHTML(h){
       : `<textarea class="input mono" data-rq="body" rows="6" placeholder="Raw text"></textarea>`}</div>`;
   if (S.tab === "auth") pane = `<div class="stack" style="gap:14px;max-width:640px"><p class="muted">Mason adds the credentials for you. You never see or type them.</p><div class="card">${a.auth.map(sc => { const ref = env && env.creds[sc]; return `<div class="tr hov" style="grid-template-columns:110px minmax(0,1fr) auto"><span class="chip">${sc}</span><span class="mono ell ${ref ? "" : "muted"}">${ref ? esc(ref) : "No credential for " + (env ? env.name : "this API")}</span><span class="chip st ${ref ? "st-ok" : "st-bad"}">${ref ? "Ready" : "Missing"}</span></div>`; }).join("")}</div><div><a class="btn sec sm" href="#/apis/${a.slug}/environments">Manage environments</a></div></div>`;
   const notice = a.status === "retired" ? `<div class="banner bad">${ICON.info}<div><b>This API is retired.</b> It can’t be tested.</div></div>` : a.status === "deprecated" ? `<div class="banner warn">${ICON.info}<div><b>This API is deprecated.</b> Plan your migration.</div></div>` : v.status !== "published" ? `<div class="banner">${ICON.info}<div>Version <b>${v.v}</b> is ${STATUS[v.status][0].toLowerCase()}, so it isn’t in the global endpoint search.</div></div>` : "";
-  return `<div class="stack" style="gap:16px"><div class="row wrap" style="gap:10px"><a class="muted b" href="#/endpoints?api=${a.slug}">${esc(a.name)}</a>${statusChip(a.status)}<span class="mono faint">${v.v}</span><span class="sp"></span><button class="btn ${S.docsOpen ? "dark" : "sec"} sm" data-act="docs" aria-pressed="${S.docsOpen}">Docs</button></div>
-    <div class="row wrap" style="gap:10px"><h2>${o.summary ? esc(o.summary) : '<span class="faint">No summary in the contract</span>'}</h2>${o.stream ? '<span class="chip">stream</span>' : ""}</div>${notice}
+  return `<div class="stack" style="gap:16px">${epApi() ? "" : `<div class="row small" style="gap:8px"><a class="b" href="#/apis/${a.slug}">${esc(a.name)}</a>${statusChip(a.status)}<span class="mono faint">${v.v}</span></div>`}
+    <div class="row wrap" style="gap:10px"><h2>${o.summary ? esc(o.summary) : '<span class="faint">No summary in the contract</span>'}</h2>${o.stream ? '<span class="chip">stream</span>' : ""}<span class="sp"></span><button class="btn ${S.envOpen ? "dark" : "sec"} sm" data-act="envPanel" aria-pressed="${!!S.envOpen}">Environments</button><button class="btn ${S.docsOpen && !S.envOpen ? "dark" : "sec"} sm" data-act="docs" aria-pressed="${S.docsOpen && !S.envOpen}">Docs</button></div>${notice}
     <div class="urlbar"><span class="mbig ${o.method}">${o.method}</span><select class="input" id="rq-env" style="width:132px;height:40px" aria-label="Environment">${envs.map(e => `<option ${e.name === R.env ? "selected" : ""}>${e.name}</option>`).join("") || "<option>none</option>"}</select>
       <div class="urlbox" title="${esc(urlFor(h))}"><span class="ell">${esc(urlFor(h))}</span></div>
       <button class="btn pri" style="height:40px" data-act="send" ${env && a.status !== "retired" ? "" : "disabled"}>Send</button><button class="btn sec" style="height:40px" data-act="stream" ${env && a.status !== "retired" ? "" : "disabled"}>Stream</button></div>
-    <div class="row small muted"><span id="left">${S.left} of 30 requests left this minute</span>${env ? "" : `<span>· <a class="b" style="text-decoration:underline" href="#/apis/${a.slug}/environments">Add an environment</a> to send requests</span>`}</div></div>
+    <div class="row small muted"><span id="left">${S.left} of 30 requests left this minute</span>${env && envPolicy(env.name) !== "open" ? `<span class="chip c-sand">${esc(env.name)}: ${ENV_POLICY[envPolicy(env.name)][0].toLowerCase()}</span>` : ""}${env ? "" : `<span>· <button class="b" style="text-decoration:underline;background:none;border:0;padding:0;cursor:pointer;color:inherit" data-act="envPanel">Set up an environment</button> to send requests</span>`}</div></div>
     <div class="rtabs" role="tablist">${tabs.map(([k, l]) => `<button class="rtab ${S.tab === k ? "on" : ""}" data-act="tab" data-v="${k}">${l}</button>`).join("")}</div><div style="padding-bottom:24px">${pane}</div>`;
 }
 function respHTML(h){
@@ -623,15 +788,31 @@ function viewEndpoints(){
   ensureReq(h);
   const { hits: shownHits } = epCtx();
   const tree = `<aside class="ep-tree" id="ep-tree">${treeHead(slug)}<div class="ep-list" id="ep-list">${listHTML(shownHits, h, slug)}</div></aside>`;
-  const main = h ? `<section class="ep-main"><div class="ep-req" id="ep-req">${reqHTML(h)}</div><div class="ep-resp" id="ep-resp">${respHTML(h)}</div></section>${S.docsOpen ? `<aside class="ep-docs" id="ep-docs" aria-label="Documentation">${docsPanel(h)}</aside>` : ""}`
+  const main = h ? `<section class="ep-main"><div class="ep-req" id="ep-req">${reqHTML(h)}</div><div class="ep-resp" id="ep-resp">${respHTML(h)}</div></section>${sideHTML(h)}`
     : `<section class="ep-main"><div class="empty" style="margin:auto"><h3>No endpoint selected.</h3><p class="muted">Pick an endpoint on the left, or clear the search.</p></div></section>`;
-  return shell("endpoints", a ? `<a href="#/">Catalog</a><i>/</i><a href="#/endpoints">Endpoints</a><i>/</i><b>${esc(a.name)}</b>` : `<a href="#/">Catalog</a><i>/</i><b>Endpoints</b>`, "", `<div class="ws">${tree}${main}</div>`, true);
+  const ws = `<div class="ws">${tree}${main}</div>`;
+  if (a) return apiShell(a, "endpoints", ws, true);
+  return shell("endpoints", `<a href="#/">Catalog</a><i>/</i><b>Endpoints</b>`, "", `<div class="apihead plain"><div class="ah-top"><h1>Endpoints</h1><span class="muted">Search and try every operation in the catalog.</span></div></div>${ws}`, true);
 }
+function envPanel(h){ const a = h.a; return `<div class="dx-h"><b>Environments</b><span class="faint ell">${esc(a.name)}</span><span class="sp"></span><button class="btn ghost sm" data-act="envPanel">Close</button></div><div class="dx">${envManager(a, true)}</div>`; }
+function sideHTML(h){ return S.envOpen ? `<aside class="ep-docs" id="ep-env" aria-label="Environments">${envPanel(h)}</aside>` : S.docsOpen ? `<aside class="ep-docs" id="ep-docs" aria-label="Documentation">${docsPanel(h)}</aside>` : ""; }
+function syncSide(){ const { h } = epCtx(), ws = $(".ws"); if (!ws || !h) return; $("#ep-docs")?.remove(); $("#ep-env")?.remove(); ws.insertAdjacentHTML("beforeend", sideHTML(h)); refreshReq(); }
+function envChanged(){ const { h } = epCtx(), el = $("#ep-env"); if (!el || !h) return rerender(); const envs = ENVS[h.a.slug] || []; if (!envs.some(e => e.name === S.req.env)) S.req.env = envs[0] ? envs[0].name : ""; el.innerHTML = envPanel(h); const hd = $(".apihead:not(.plain)"); if (hd && epApi()) hd.outerHTML = apiHeader(api(epApi()), "endpoints"); refreshReq(); refreshDocs(); }
 const refreshList = () => { const { slug, hits, h } = epCtx(), el = $("#ep-list"); if (el) el.innerHTML = listHTML(hits, h, slug); };
 const refreshReq = () => { const { h } = epCtx(), el = $("#ep-req"); if (el && h) el.innerHTML = reqHTML(h); };
 const refreshResp = () => { const { h } = epCtx(), el = $("#ep-resp"); if (el && h) el.innerHTML = respHTML(h); };
 const refreshDocs = () => { const { h } = epCtx(), el = $("#ep-docs"); if (el && h) { const top = el.scrollTop; el.innerHTML = docsPanel(h); el.scrollTop = top; } };
 const refreshUrl = () => { const { h } = epCtx(), el = $(".urlbox"); if (el && h) { el.title = urlFor(h); el.innerHTML = `<span class="ell">${esc(urlFor(h))}</span>`; } };
+const varsChanged = () => $("#ep-env") ? envChanged() : rerender();
+function guardSend(stream){
+  const { h } = epCtx(); if (!h) return; const { a, o } = h, envs = ENVS[a.slug] || [], env = envs.find(e => e.name === S.req.env) || envs[0]; if (!env) return;
+  const pol = envPolicy(env.name);
+  if (pol === "readonly" && !["GET", "HEAD"].includes(o.method)) {
+    S.res = { err:{ code:403, tone:"warn", title:`${env.name} is read-only in the console.`, text:"Only GET and HEAD can be sent to this environment. An administrator sets this rule on the Environments page.", link:["See environment rules", "#/environments"] } }; S.stream = null; S.rtab = "body";
+    audit({ slug:a.slug, v:(latestPub(a) || a.versions[0]).v, env:env.name, method:o.method, path:o.path, outcome:"blocked", status:403, ms:1 }); return refreshResp(); }
+  if (pol === "confirm") return modal(`<h3 style="font-size:16px">Send to ${esc(env.name)}?</h3><p class="muted"><span class="mono">${o.method} ${esc(o.path)}</span> will reach a real environment. ${esc(a.name)} in ${esc(env.name)} may change data.</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="confirmSend" data-stream="${stream}">Send to ${esc(env.name)}</button></div>`);
+  doSend(stream);
+}
 function doSend(stream){
   const { h } = epCtx(); if (!h) return; const { a, o } = h, R = S.req, envs = ENVS[a.slug] || [], env = envs.find(e => e.name === R.env) || envs[0];
   const rec = { slug:a.slug, v:(latestPub(a) || a.versions[0]).v, env:env.name, method:o.method, path:o.path };
@@ -717,6 +898,12 @@ function impState(){
   if (I.text.trim() && sp.title && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) errs.push(["slug", "Use lowercase letters, numbers and dashes."]);
   const dup = ex && sp.version && ex.versions.some(x => x.v === sp.version);
   if (dup) errs.push(["version", `${ex.name} ${sp.version} already exists. Change info.version, for example to ${sp.version}.1.`]);
+  const teamPolicy=POLICY_STATE[I.owner]||{threshold:"",rules:{}}, defaultRules=POLICY_STATE.default.rules||{};
+  sp.fs=sp.fs.filter(([rule])=>(teamPolicy.rules?.[rule]?.enabled??defaultRules[rule]?.enabled??true));
+  const weights={error:15,warning:5,info:0};
+  sp.score=Math.max(0,100-sp.fs.reduce((sum,[rule])=>sum+weights[teamPolicy.rules?.[rule]?.severity||defaultRules[rule]?.severity||"warning"],0));
+  const threshold=teamPolicy.threshold||POLICY_STATE.default.threshold;
+  if(threshold!==""&&sp.score<Number(threshold))errs.push(["policy",`Team policy blocks this import: score ${sp.score} is below ${threshold}.`]);
   return { sp, slug, ex, errs, dup, empty:!I.text.trim() };
 }
 function impSource(){
@@ -731,9 +918,9 @@ function impPreview(){
   if (I.res) { const r = I.res;
     return `<div class="banner ok">${ICON.info}<div class="stack" style="gap:2px"><b>Imported as a draft.</b><span>${esc(r.name)} ${esc(r.v)} was ${r.created ? "created" : "added as a new version"}. Nothing is visible to consumers until you publish it.</span></div></div>
     <section class="card"><div class="h">What happened<span class="sp"></span><span class="faint small" style="font-weight:500">all or nothing</span></div><div class="b stack" style="gap:10px"><div class="row"><span class="ck ok">✓</span>Valid OpenAPI 3.1 with ${r.n} operations</div><div class="row"><span class="ck ok">✓</span>${r.created ? `API <span class="mono">${esc(r.slug)}</span> created, owned by <span class="mono">${esc(r.owner)}</span>` : `API <span class="mono">${esc(r.slug)}</span> already existed`}</div><div class="row"><span class="ck ok">✓</span>Version <span class="mono">${esc(r.v)}</span> saved as a draft, score <span class="score ${scoreCls(r.score)}">${r.score}</span></div><p class="help">If a step fails nothing is saved, so you never end up with an API that has no versions.</p></div></section>
-    ${r.fs.length ? `<section class="card"><div class="h">Design findings<span class="chip">${r.fs.length}</span></div>${r.fs.map(f => `<div class="tr" style="grid-template-columns:150px minmax(0,1fr)"><span class="chip mono">${f[0]}</span><span>${esc(f[1])}</span></div>`).join("")}<div class="pad faint small" style="border-top:1px solid var(--line)">Findings don’t block the import. They are a checklist.</div></section>` : ""}
+    ${r.fs.length ? `<section class="card"><div class="h">Design findings<span class="chip">${r.fs.length}</span></div>${r.fs.map(f => `<div class="tr" style="grid-template-columns:150px minmax(0,1fr)"><span class="chip mono">${f[0]}</span><span>${esc(f[1])}</span></div>`).join("")}<div class="pad faint small" style="border-top:1px solid var(--line)">The selected team’s policy decides whether this score blocks the import.</div></section>` : ""}
     <div class="row"><a class="btn pri" href="#/apis/${r.slug}/versions">Review and publish</a><a class="btn sec" href="#/endpoints?api=${r.slug}">Open endpoints</a><button class="btn ghost" data-act="impAgain">Import another</button></div>`; }
-  if (st.empty) return `<section class="card"><div class="h">What Mason does</div><div class="b"><ol class="steps"><li><b>Validates</b><span>The contract must be valid OpenAPI 3.1, in YAML or JSON.</span></li><li><b>Scores the design</b><span>Six rules, such as missing summaries or error responses. They guide, they never block.</span></li><li><b>Saves a draft</b><span>The API and its version are created together, or not at all. Nobody sees it until you publish.</span></li></ol></div></section>`;
+  if (st.empty) return `<section class="card"><div class="h">What Mason does</div><div class="b"><ol class="steps"><li><b>Validates</b><span>The contract must be valid OpenAPI 3.1, in YAML or JSON.</span></li><li><b>Scores the design</b><span>Six configurable rules apply with the selected team’s policy.</span></li><li><b>Saves a draft</b><span>The API and its version are created together, or not at all. Nobody sees it until you publish.</span></li></ol></div></section>`;
   const ck = (ok, t) => `<div class="row" style="align-items:flex-start"><span class="ck ${ok ? "ok" : "bad"}">${ok ? "✓" : "✕"}</span><span>${t}</span></div>`;
   const checks = [ck(!sp.errors.some(e => e[0] === "openapi"), sp.ver ? `OpenAPI <span class="mono">${esc(sp.ver)}</span>` : "OpenAPI version missing"), ck(!!sp.title && !!sp.version, sp.title ? `${esc(sp.title)} <span class="mono">${esc(sp.version || "?")}</span>` : "info.title and info.version"), ck(sp.hasPaths && sp.ops.length > 0, `${sp.ops.length} ${sp.ops.length === 1 ? "operation" : "operations"} found`)];
   if (sp.title) checks.push(ck(!st.errs.some(e => e[0] === "slug" || e[0] === "version"), st.dup ? `Version <span class="mono">${esc(sp.version)}</span> already exists in <b>${esc(ex.name)}</b>` : ex ? `New version of <b>${esc(ex.name)}</b>` : `New API <span class="mono">${esc(st.slug || "—")}</span>`));
@@ -786,8 +973,59 @@ function viewAudit(){
     <div class="row wrap"><div class="seg" role="group" aria-label="Result">${[["all","All"],["ok","Succeeded"],["refused","Refused"],["failed","Failed"]].map(([k,l]) => `<button class="${f===k?"on":""}" data-act="auditF" data-v="${k}">${l}</button>`).join("")}</div><span class="sp"></span><span class="muted">${rows.length} events · newest first</span></div>
     <div class="card"><div class="tr th" style="grid-template-columns:${cols}"><span>When</span><span>Result</span><span>Operation</span><span>API</span><span>Env</span><span>Status</span><span>Who</span></div>
     ${rows.map(e => `<div class="tr hov" style="grid-template-columns:${cols}"><span class="mono">${e.t}</span><span><span class="chip st ${OUT[e.outcome][1]}">${OUT[e.outcome][0]}</span></span><span class="row" style="gap:8px;min-width:0"><span class="m ${e.method}">${e.method}</span><span class="mono ell">${esc(e.path)}</span></span><span class="ell">${esc(e.slug)} <span class="mono faint">${e.v}</span></span><span class="mono">${e.env}</span><span class="mono">${e.status ?? "—"}</span><span class="mono faint">${e.who}</span></div>`).join("") || `<div class="empty"><h3>No events.</h3></div>`}</div>
-    <div class="banner info">${ICON.info}<div><b>“Who” is an address for now.</b> It will show the person once sign-in exists. Paths are the contract’s templates, such as <span class="mono">/payments/{id}</span>, never the real values you sent.</div></div>`;
+    <div class="banner info">${ICON.info}<div><b>These are local mock events.</b> The service audit records the authenticated user. Paths are the contract’s templates, such as <span class="mono">/payments/{id}</span>, never the real values you sent.</div></div>`;
   return shell("audit", `<a href="#/">Catalog</a><i>/</i><b>Audit</b>`, "", body);
+}
+
+/* ============================== teams ============================== */
+function viewMe(){
+  const memberships=TEAMS.filter(t=>t.members.some(m=>m.name==="Lena Fischer"));
+  const body=`<div class="ph"><div class="t"><h1>My account</h1><div class="muted">Your identity and team access in the catalog.</div></div></div>
+    <section class="card"><div class="h">Profile</div><div class="b row"><span class="av" style="width:42px;height:42px;font-size:14px">LF</span><div class="stack"><b>Lena Fischer</b><span class="muted">lena.fischer · Platform user</span></div></div></section>
+    <section class="card"><div class="h">Team memberships<span class="chip">${memberships.length}</span></div>${memberships.map(t=>`<a class="tr hov" href="#/teams/${t.slug}" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(t.name)}</span><span class="chip">${t.members.find(m=>m.name==="Lena Fischer").role}</span></a>`).join("")}</section>
+    <section class="card pad"><div class="row"><div><h2>Migration actions</h2><p class="muted" style="margin-top:5px">Review deprecated APIs used by your team.</p></div><span class="sp"></span><a class="btn pri" href="#/migrations">Open migrations</a></div></section>
+    <div class="banner info">${ICON.info}<div><b>Local mock identity.</b> The real service uses OIDC sign-in and role-based access.</div></div>`;
+  return shell("me",`<a href="#/">Catalog</a><i>/</i><b>My account</b>`,"",body);
+}
+function viewTeams(slug){
+  const team=TEAMS.find(t=>t.slug===slug);
+  if(team){
+    const apis=APIS.filter(a=>a.owner===team.slug);
+    const body=`<div class="ph"><div class="t"><div class="row wrap"><h1>${esc(team.name)}</h1><span class="chip mono">${team.slug}</span></div><div class="muted">Team workspace and API ownership.</div></div><span class="sp"></span><button class="btn pri" data-act="addMember" data-team="${team.slug}">Add member</button></div>
+      <div class="row two" style="gap:14px;align-items:flex-start;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><section class="card"><div class="h">Members<span class="chip">${team.members.length}</span></div><div class="tr th" style="grid-template-columns:minmax(0,1fr) 100px 80px"><span>Person</span><span>Role</span><span></span></div>${team.members.map((m,i)=>`<div class="tr" style="grid-template-columns:minmax(0,1fr) 100px 80px"><div class="row"><span class="av">${initials(m.name)}</span><b>${esc(m.name)}</b></div><span class="chip">${m.role}</span><button class="btn ghost sm" data-act="removeMember" data-team="${team.slug}" data-index="${i}" ${m.role==="owner"&&team.members.filter(x=>x.role==="owner").length===1?"disabled":""}>Remove</button></div>`).join("")}</section>
+      <section class="card"><div class="h">Owned APIs<span class="chip">${apis.length}</span></div>${apis.map(a=>`<a class="tr hov" href="#/apis/${a.slug}" style="grid-template-columns:minmax(0,1fr) auto">${esc(a.name)}${statusChip(a.status)}</a>`).join("")||`<div class="pad muted" style="border-top:1px solid var(--line)">No APIs owned by this team.</div>`}</section></div>
+      <div class="row"><a class="btn sec" href="#/teams">All teams</a><a class="btn ghost" href="#/policies?team=${team.slug}">View team policies →</a></div>`;
+    return shell("teams",`<a href="#/teams">Teams</a><i>/</i><b>${esc(team.name)}</b>`,"",body);
+  }
+  const body=`<div class="ph"><div class="t"><h1>Teams</h1><div class="muted">Manage team membership, ownership and policy settings.</div></div><span class="sp"></span><span class="chip">${TEAMS.length} teams</span></div>
+    <div class="card"><div class="tr th" style="grid-template-columns:minmax(0,1.4fr) 120px 100px minmax(0,1fr)"><span>Team</span><span>Members</span><span>APIs</span><span>Policy</span></div>${TEAMS.map(t=>`<div class="tr" style="grid-template-columns:minmax(0,1.4fr) 120px 100px minmax(0,1fr)"><a class="b" href="#/teams/${t.slug}">${esc(t.name)}</a><span>${t.members.length} people</span><span>${APIS.filter(a=>a.owner===t.slug).length}</span><a class="muted" href="#/policies?team=${t.slug}">${POLICY_STATE[t.slug]?"Custom policy":"Default policy"} →</a></div>`).join("")}</div>`;
+  return shell("teams",`<a href="#/">Catalog</a><i>/</i><b>Teams</b>`,"",body);
+}
+
+/* ============================== migration dashboard ============================== */
+const DEPRECATION_META={};
+function migrationRows(){return DEPENDENCIES.map(d=>({...d,consumer:api(d.api),targetApi:api(d.target)})).filter(d=>d.consumer&&d.targetApi&&d.consumer.owner===S.migrationTeam&&["deprecated","retired"].includes(d.targetApi.status));}
+function viewMigrations(){
+  const rows=migrationRows();
+  const body=`<div class="ph"><div class="t"><h1>Migration plan</h1><div class="muted">APIs your team uses that are deprecated or retired. Contact the owning team before the sunset date.</div></div><span class="sp"></span><label class="f" style="min-width:190px">Team<select class="input" id="migration-team">${TEAMS.map(t=>`<option value="${t.slug}" ${S.migrationTeam===t.slug?"selected":""}>${esc(t.name)}</option>`).join("")}</select></label><span class="chip">${rows.length} to review</span></div>
+    <div class="banner warn">${ICON.info}<div><b>Confirm the sunset date and replacement.</b> The deprecated API keeps working until its published sunset date. Contact its owner if either detail is missing.</div></div>
+    <section class="card"><div class="tr th" style="grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) 130px 140px minmax(0,1fr)"><span>Your API</span><span>Deprecated dependency</span><span>Sunset</span><span>Replacement</span><span>Owner</span></div>
+      ${rows.map(d=>{const meta=DEPRECATION_META[d.target]||{}, successorSlug=meta.successor?.split("@")[0], successor=successorSlug&&api(successorSlug);return `<div class="tr" style="grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) 130px 140px minmax(0,1fr)"><a href="#/apis/${d.api}" class="b">${esc(d.consumer.name)}</a><a href="#/apis/${d.target}" class="row"><span>${esc(d.targetApi.name)}</span>${statusChip(d.targetApi.status)}</a><span class="mono">${meta.sunset||"Not set"}</span>${successor?`<a href="#/apis/${successor.slug}">${esc(successor.name)} · ${esc(meta.successor.split("@")[1]||"")}</a>`:`<span class="muted">Replacement not set</span>`}<a href="#/teams/${d.targetApi.owner}">${esc(dept(d.targetApi))}</a></div>`;}).join("")||`<div class="empty"><h3>No migrations to plan.</h3><p class="muted">Your API dependencies do not include deprecated services.</p></div>`}</section>
+    <section class="card"><div class="h">All declared dependencies<span class="sp"></span><a href="#/" class="btn ghost sm">Open catalog</a></div>${DEPENDENCIES.map(d=>`<a class="tr hov" href="#/apis/${d.api}/dependencies" style="grid-template-columns:1fr auto 1fr"><span>${esc(api(d.api)?.name||d.api)}</span><span class="faint">depends on →</span><span>${esc(api(d.target)?.name||d.target)}</span></a>`).join("")}</section>`;
+  return shell("migrations",`<a href="#/">Catalog</a><i>/</i><b>Migrations</b>`,"",body);
+}
+
+/* ============================== governance policies ============================== */
+function viewPolicies(){
+  const team=S.policyTeam, policy=POLICY_STATE[team]||{threshold:"",rules:{}}, owner=TEAMS.find(t=>t.slug===team);
+  const rules=RULES_META.map(r=>{const c=policy.rules[r.id]||{enabled:true,severity:"warning"};return `<div class="tr" style="grid-template-columns:minmax(0,1fr) 110px 150px"><div><b>${esc(r.label)}</b><div class="help mono">${r.id}</div></div><label class="row"><input type="checkbox" data-policy-rule="${r.id}" data-field="enabled" ${c.enabled?"checked":""}>Enabled</label><select class="input" data-policy-rule="${r.id}" data-field="severity" style="height:32px"><option ${c.severity==="error"?"selected":""}>error</option><option ${c.severity==="warning"?"selected":""}>warning</option><option ${c.severity==="info"?"selected":""}>info</option></select></div>`;}).join("");
+  const yaml=team==="default"?`version: 1\ndefault:\n  block_below: ${policy.threshold||"null"}\n  rules:\n${RULES_META.filter(r=>policy.rules[r.id]).map(r=>`    ${r.id}:\n      enabled: ${policy.rules[r.id].enabled}\n      severity: ${policy.rules[r.id].severity}\n`).join("")||"    {}\n"}`:`version: 1\norganizations:\n  ${team}:\n    block_below: ${policy.threshold||"null"}\n    rules:\n${RULES_META.filter(r=>policy.rules[r.id]).map(r=>`      ${r.id}:\n        enabled: ${policy.rules[r.id].enabled}\n        severity: ${policy.rules[r.id].severity}\n`).join("")||"      {}\n"}`;
+  const body=`<div class="ph"><div class="t"><h1>Lint policies</h1><div class="muted">Set contract quality rules by team. Policies are versioned as YAML.</div></div><span class="sp"></span><button class="btn pri" data-act="savePolicy">Save policy</button></div>
+    <section class="card pad"><div class="row two" style="gap:18px;align-items:end;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="f">Policy scope<select class="input" id="policy-team"><option value="default" ${team==="default"?"selected":""}>Default for all teams</option>${TEAMS.map(t=>`<option value="${t.slug}" ${team===t.slug?"selected":""}>${esc(t.name)} · ${t.slug}</option>`).join("")}</select><span class="help">${owner?`Overrides the default policy for ${esc(owner.name)}.`:"Applied when a team has no custom policy."}</span></label>
+      <label class="f">Block imports below score<input class="input mono" id="policy-threshold" type="number" min="0" max="100" placeholder="No blocking threshold" value="${esc(policy.threshold)}"><span class="help">Imports scoring below this value are rejected. Leave empty to report findings only.</span></label></div></section>
+    <section class="card"><div class="h">Design rules<span class="chip">${RULES_META.length}</span></div><div class="tr th" style="grid-template-columns:minmax(0,1fr) 110px 150px"><span>Rule</span><span>Status</span><span>Severity</span></div>${rules}</section>
+    <section class="card"><div class="h">Versioned policy source<span class="sp"></span><span class="chip">YAML</span></div><pre class="code">${esc(yaml)}</pre></section>`;
+  return shell("policies",`<a href="#/">Catalog</a><i>/</i><b>Policies</b>`,"",body);
 }
 
 /* ============================== router + events ============================== */
@@ -795,21 +1033,28 @@ function view(){
   const { parts, qs } = parse(); const [p0, slug, section] = parts;
   if (!p0) return viewCatalog();
   if (p0 === "endpoints") return viewEndpoints();
+  if (p0 === "environments") return viewEnvironments();
   if (p0 === "import") return viewImport();
   if (p0 === "audit") return viewAudit();
+  if (p0 === "teams") return viewTeams(slug);
+  if (p0 === "migrations") return viewMigrations();
+  if (p0 === "policies") { if(qs.has("team")) S.policyTeam=qs.get("team"); return viewPolicies(); }
+  if (p0 === "me") return viewMe();
   if (p0 === "apis") { const a = api(slug); if (!a) return shell("catalog", `<b>Not found</b>`, "", `<div class="card"><div class="empty"><h3>No API called “${esc(slug)}”.</h3><a class="btn pri" href="#/">Back to the catalog</a></div></div>`);
-    if (section === "docs" || section === "console") { history.replaceState(null, "", `#/endpoints?api=${a.slug}${qs.get("op") ? "&sel=" + a.slug + ":" + qs.get("op") : ""}${qs.get("v") ? "&v=" + qs.get("v") : ""}`); return viewEndpoints(); }
-    return ({ versions:viewVersions, environments:viewEnvs }[section] || viewOverview)(a, qs); }
+    if (section === "console") { history.replaceState(null, "", `#/endpoints?api=${a.slug}${qs.get("op") ? "&sel=" + a.slug + ":" + qs.get("op") : ""}${qs.get("v") ? "&v=" + qs.get("v") : ""}`); return viewEndpoints(); }
+    return ({ versions:viewVersions, environments:viewEnvs, docs:viewApiDocs, dependencies:viewDependencies, settings:viewApiSettings, compare:viewCompare }[section] || viewOverview)(a, qs); }
   return viewCatalog();
 }
-function rerender(){ const sc = $("#content")?.scrollTop || 0; $("#root").innerHTML = view(); const c = $("#content"); if (c) c.scrollTop = sc; }
+function rerender(){ const sc = ($(".apibody") || $("#content"))?.scrollTop || 0; $("#root").innerHTML = view(); const c = $(".apibody") || $("#content"); if (c) c.scrollTop = sc; }
 function nav(){ S.con = S.con.slug && parse().parts[1] === S.con.slug ? S.con : {}; closeModal(); $("#root").innerHTML = view(); const c = $("#content"); if (c) c.scrollTop = 0; }
 window.addEventListener("hashchange", nav);
 
 function confirmStatus(a, ver){
   const target = ver ? NEXT[ver.status] : NEXT[a.status], what = ver ? `${a.name} ${ver.v}` : a.name;
   const notes = { published:["It becomes visible to everyone in the catalog.", ver ? "Its contract can’t be edited afterwards." : "Publish at least one version so there is something to read."], deprecated:["Consumers will see a deprecation notice.", "It keeps working; new integrations should use a replacement."], retired:["It stops being offered to consumers.", "The test console is no longer available for it. This can’t be undone."] }[target];
-  modal(`<h3 style="font-size:16px">${NEXT_VERB[target]} ${esc(what)}?</h3><ul class="muted" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px">${notes.map(n => `<li>${n}</li>`).join("")}</ul>
+  const successorOptions=APIS.filter(x=>x.slug!==a.slug&&latestPub(x)).map(x=>{const pv=latestPub(x);return `<option value="${x.slug}@${pv.v}" ${ver?.successor===x.slug+"@"+pv.v?"selected":""}>${esc(x.name)} · ${pv.v}</option>`;}).join("");
+  const details=target==="deprecated"&&ver?`<label class="f">Sunset date<input class="input mono" id="deprec-sunset" type="date" value="${ver.sunset||""}"><span class="help">Last date consumers can rely on this version.</span></label><label class="f">Successor API and version<select class="input" id="deprec-successor"><option value="">Choose a successor</option>${successorOptions}</select></label>`:"";
+  modal(`<h3 style="font-size:16px">${NEXT_VERB[target]} ${esc(what)}?</h3><ul class="muted" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px">${notes.map(n => `<li>${n}</li>`).join("")}</ul>${details}
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="applyStatus" data-slug="${a.slug}" ${ver ? `data-v="${ver.v}"` : ""}>${NEXT_VERB[target]}</button></div>`);
 }
 const H = {
@@ -821,26 +1066,53 @@ const H = {
   sort:el => { S.sort = el.dataset.v; rerender(); },
   method:el => { S.method = el.dataset.v; rerender(); },
   apiStatus:el => confirmStatus(api(el.dataset.slug)), verStatus:el => { const a = api(el.dataset.slug); confirmStatus(a, a.versions.find(x => x.v === el.dataset.v)); },
-  applyStatus:el => { const a = api(el.dataset.slug); if (el.dataset.v) { const v = a.versions.find(x => x.v === el.dataset.v); v.status = NEXT[v.status]; } else a.status = NEXT[a.status]; closeModal(); rerender(); toast("Status updated"); },
+  applyStatus:el => { const a = api(el.dataset.slug), v=el.dataset.v?a.versions.find(x=>x.v===el.dataset.v):null, target=NEXT[v?v.status:a.status]; if(target==="deprecated"&&v){ const sunset=$("#deprec-sunset")?.value||"", successor=$("#deprec-successor")?.value||""; v.sunset=sunset;v.successor=successor;DEPRECATION_META[a.slug]={sunset,successor}; } if(v) v.status=target; else a.status=target; closeModal(); rerender(); toast("Status updated"); },
   pickVer:el => { S.verSel[parse().parts[1]] = el.dataset.v; rerender(); },
-  pickEnv:el => { S.envSel[el.dataset.slug] = el.dataset.name; rerender(); },
-  delEnv:el => { const l = ENVS[el.dataset.slug]; l.splice(l.findIndex(e => e.name === el.dataset.name), 1); rerender(); toast("Environment deleted"); },
-  addEnv:el => modal(`<h3 style="font-size:16px">Add an environment</h3><label class="f">Name<input class="input mono" id="ne-name" placeholder="staging" autocomplete="off"></label><label class="f">Base URL<input class="input mono" id="ne-url" placeholder="https://api.stg.internal/v1" autocomplete="off"></label><span class="help b hide" id="ne-err"></span>
-    <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="createEnv" data-slug="${el.dataset.slug}">Add</button></div>`),
-  createEnv:el => { const n = $("#ne-name").value.trim(), u = $("#ne-url").value.trim(), err = $("#ne-err");
-    const bad = !/^[a-z0-9][a-z0-9-]{0,31}$/.test(n) ? "Name: lowercase letters, numbers and dashes." : !urlOk(u) ? "Base URL must be an absolute http(s) URL without credentials, query or fragment." : (ENVS[el.dataset.slug] || []).some(e => e.name === n) ? "That name already exists." : "";
-    if (bad) { err.textContent = bad; err.classList.remove("hide"); return; } (ENVS[el.dataset.slug] ||= []).push({ name:n, url:u.replace(/\/$/, ""), creds:{} }); S.envSel[el.dataset.slug] = n; closeModal(); rerender(); toast("Environment added"); },
-  saveEnv:el => { const a = api(el.dataset.slug), e = ENVS[a.slug].find(x => x.name === el.dataset.name); let ok = true;
-    const u = $("#env-url"), ue = $("#env-url-err"); if (!urlOk(u.value.trim())) { u.classList.add("bad"); ue.textContent = "Not allowed. Use an absolute http(s) URL without credentials, query or fragment."; ue.classList.remove("hide"); ok = false; } else { u.classList.remove("bad"); ue.classList.add("hide"); }
+  pickEnv:el => { S.envSel[el.dataset.slug] = el.dataset.name; if ($("#ep-env")) { if (bindOf(api(el.dataset.slug), el.dataset.name)) S.req.env = el.dataset.name; envChanged(); } else rerender(); },
+  delEnv:el => { const l = ENVS[el.dataset.slug]; l.splice(l.findIndex(e => e.name === el.dataset.name), 1); envChanged(); toast("Removed from this API"); },
+  saveApiDetails:el => { const a=api(el.dataset.slug), name=$("#api-name").value.trim(), desc=$("#api-desc").value.trim(), repo=$("#api-repo").value.trim(), tags=$("#api-tags").value.split(",").map(x=>x.trim()).filter(Boolean); if(!name) return toast("API name is required"); if(repo&&!urlOk(repo)) return toast("Repository URL must be an absolute http(s) URL"); a.name=name; a.desc=desc; a.repoUrl=repo; a.tags=[...new Set(tags)]; go("/apis/"+a.slug); toast("API details saved"); },
+  addDependency:el => { const a=api(el.dataset.slug), opts=APIS.filter(x=>x.slug!==a.slug&&!DEPENDENCIES.some(d=>d.api===a.slug&&d.target===x.slug)); modal(`<h3 style="font-size:16px">Add API dependency</h3><label class="f">API called by ${esc(a.name)}<select class="input" id="dep-target">${opts.map(x=>`<option value="${x.slug}">${esc(x.name)} · ${x.slug}</option>`).join("")}</select></label><label class="f">Reason<input class="input" id="dep-note" placeholder="What does this API use it for?"></label><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="createDependency" data-slug="${a.slug}">Add dependency</button></div>`); },
+  createDependency:el => { const target=$("#dep-target").value, note=$("#dep-note").value.trim(), slug=el.dataset.slug; if(!target) return closeModal(); DEPENDENCIES.push({api:slug,target,note:note||"Dependency recorded by the owning team."}); closeModal(); rerender(); toast("Dependency added"); },
+  delDependency:el => { const i=DEPENDENCIES.findIndex(d=>d.api===el.dataset.slug&&d.target===el.dataset.target); if(i>=0)DEPENDENCIES.splice(i,1); rerender(); toast("Dependency removed"); },
+  addMember:el => modal(`<h3 style="font-size:16px">Add team member</h3><label class="f">Name<input class="input" id="member-name" placeholder="Name"></label><label class="f">Role<select class="input" id="member-role"><option value="member">Member</option><option value="owner">Owner</option></select></label><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="createMember" data-team="${el.dataset.team}">Add member</button></div>`),
+  createMember:el => { const t=TEAMS.find(x=>x.slug===el.dataset.team), name=$("#member-name").value.trim(), role=$("#member-role").value; if(!name)return toast("Enter a name"); if(t.members.some(m=>m.name.toLowerCase()===name.toLowerCase()))return toast("That person is already on the team"); t.members.push({name,role}); closeModal(); rerender(); toast("Team member added"); },
+  removeMember:el => { const t=TEAMS.find(x=>x.slug===el.dataset.team), m=t.members[Number(el.dataset.index)]; if(!m||m.role==="owner"&&t.members.filter(x=>x.role==="owner").length===1)return; t.members.splice(Number(el.dataset.index),1); rerender(); toast("Team member removed"); },
+  savePolicy:() => { const threshold=$("#policy-threshold").value.trim(); if(threshold&&(!Number.isInteger(Number(threshold))||Number(threshold)<0||Number(threshold)>100))return toast("Threshold must be an integer from 0 to 100"); (POLICY_STATE[S.policyTeam]||= {threshold:"",rules:{}}).threshold=threshold; toast("Policy saved to the local mock"); rerender(); },
+  addEnv:() => modal(`<h3 style="font-size:16px">Add an environment</h3><label class="f">Name<input class="input mono" id="ne-name" placeholder="qa" autocomplete="off"></label><label class="f">Description<input class="input" id="ne-desc" placeholder="What is this environment for?" autocomplete="off"></label><label class="f">Console rule<select class="input" id="ne-pol">${Object.entries(ENV_POLICY).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join("")}</select></label><span class="help b hide" id="ne-err"></span>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="createEnv">Add</button></div>`),
+  createEnv:() => { const n = $("#ne-name").value.trim(), err = $("#ne-err");
+    const bad = !/^[a-z0-9][a-z0-9-]{0,31}$/.test(n) ? "Name: lowercase letters, numbers and dashes." : GLOBAL_ENVS.some(g => g.name === n) ? "That name already exists." : "";
+    if (bad) { err.textContent = bad; err.classList.remove("hide"); return; } GLOBAL_ENVS.push({ name:n, desc:$("#ne-desc").value.trim(), policy:$("#ne-pol").value }); Object.values(VARS).flat().forEach(r => { r.vals[n] = ""; }); S.genv = n; S.genvCompare = false; closeModal(); rerender(); toast("Environment added"); },
+  delGlobalEnv:el => { const i = gi(el.dataset.name); if (i >= 0) GLOBAL_ENVS.splice(i, 1); Object.values(VARS).flat().forEach(r => { delete r.vals[el.dataset.name]; }); rerender(); toast("Environment deleted"); },
+  addVar:el => { const scope = el.dataset.scope, env = el.dataset.env || "";
+    modal(`<h3 style="font-size:16px">Add a variable or secret</h3><label class="f">Key<input class="input mono" id="nv-key" placeholder="TENANT_ID" autocomplete="off"></label>
+      <label class="f">Type<select class="input" id="nv-type"><option value="var">Variable (plain value)</option><option value="secret">Secret (reference to a secret)</option></select></label>
+      ${env ? `<label class="f">Value in <span class="mono">${esc(env)}</span> (optional)<input class="input mono" id="nv-val" autocomplete="off"></label>` : ""}<span class="help b hide" id="nv-err"></span>
+      <p class="help">${scope === "*" ? "Available to every API." : "Available only to this API."} The key is created in all ${GLOBAL_ENVS.length} environments; fill in the values for each one.</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="createVar" data-scope="${scope}" data-env="${esc(env)}">Add</button></div>`); },
+  createVar:el => { const scope = el.dataset.scope, env = el.dataset.env, key = $("#nv-key").value.trim().toUpperCase(), secret = $("#nv-type").value === "secret", val = ($("#nv-val")?.value || "").trim(), err = $("#nv-err");
+    const bad = !VAR_KEY.test(key) ? "Key: capital letters, numbers and underscores, starting with a letter." : (VARS[scope] || []).some(r => r.key === key) ? "That key already exists here." : secret && val && !REF_OK.test(val) ? "A secret must be a reference like env://MASON_SECRET_<NAME>." : "";
+    if (bad) { err.textContent = bad; err.classList.remove("hide"); return; }
+    (VARS[scope] ||= []).push({ key, secret, vals:Object.fromEntries(GLOBAL_ENVS.map(g => [g.name, g.name === env ? val : ""])) }); closeModal(); varsChanged(); toast(`${key} added to ${GLOBAL_ENVS.length} environments`); },
+  delVar:el => { const l = VARS[el.dataset.scope] || [], i = l.findIndex(r => r.key === el.dataset.key); if (i >= 0) l.splice(i, 1); varsChanged(); toast(`${el.dataset.key} deleted from every environment`); },
+  pickGEnv:el => { S.genv = el.dataset.name; S.genvCompare = false; rerender(); },
+  toggleCompare:() => { S.genvCompare = !S.genvCompare; rerender(); },
+  toggleUnset:() => { S.genvAll = !S.genvAll; rerender(); },
+  setPol:el => { const g = GLOBAL_ENVS.find(x => x.name === el.dataset.name); if (g) { g.policy = el.dataset.v; rerender(); toast(`${g.name}: ${ENV_POLICY[g.policy][0].toLowerCase()}`); } },
+  openApiEnv:el => { S.envSel[el.dataset.slug] = el.dataset.name; go(`/apis/${el.dataset.slug}/environments`); },
+  confirmSend:el => { closeModal(); doSend(el.dataset.stream === "true"); },
+  saveEnv:el => { const a = api(el.dataset.slug), e = (ENVS[a.slug] ||= []).find(x => x.name === el.dataset.name) || { name:el.dataset.name, url:"", creds:{}, isNew:true }; let ok = true;
+    const u = $("#env-url"), ue = $("#env-url-err"); if (!urlOk(u.value.trim().replace(PH, "x"))) { u.classList.add("bad"); ue.textContent = "Not allowed. Use an absolute http(s) URL without credentials, query or fragment."; ue.classList.remove("hide"); ok = false; } else { u.classList.remove("bad"); ue.classList.add("hide"); }
     document.querySelectorAll(".env-ref").forEach(i => { const err = i.nextElementSibling, v = i.value.trim(); if (v && !REF_OK.test(v)) { i.classList.add("bad"); err.textContent = "Not allowed. References must look like env://MASON_SECRET_<NAME> (A–Z, 0–9, _), so an environment can never read unrelated server secrets."; err.classList.remove("hide"); ok = false; } else { i.classList.remove("bad"); err.classList.add("hide"); } });
-    if (!ok) return; e.url = u.value.trim().replace(/\/$/, ""); e.creds = {}; document.querySelectorAll(".env-ref").forEach(i => { if (i.value.trim()) e.creds[i.dataset.scheme] = i.value.trim(); }); rerender(); toast("Environment saved"); },
+    if (!ok) return; if (e.isNew) { delete e.isNew; ENVS[a.slug].push(e); ENVS[a.slug].sort((x, y) => gi(x.name) - gi(y.name)); if ($("#ep-env") && !ENVS[a.slug].some(x => x.name === S.req.env)) S.req.env = e.name; } e.url = u.value.trim().replace(/\/$/, ""); e.creds = {}; document.querySelectorAll(".env-ref").forEach(i => { if (i.value.trim()) e.creds[i.dataset.scheme] = i.value.trim(); }); envChanged(); toast("Saved"); },
   tab:el => { S.tab = el.dataset.v; refreshReq(); }, rtab:el => { S.rtab = el.dataset.v; refreshResp(); },
   bodyKind:el => { S.req.kind = el.dataset.v; refreshReq(); },
   grp:el => { const v = el.dataset.v; S.collapsed.has(v) ? S.collapsed.delete(v) : S.collapsed.add(v); refreshList(); },
-  docs:() => { S.docsOpen = !S.docsOpen; const { h } = epCtx(), ws = $(".ws"), el = $("#ep-docs"); if (S.docsOpen && !el && ws && h) ws.insertAdjacentHTML("beforeend", `<aside class="ep-docs" id="ep-docs" aria-label="Documentation">${docsPanel(h)}</aside>`); if (!S.docsOpen && el) el.remove(); refreshReq(); },
+  docs:() => { S.docsOpen = !S.docsOpen; if (S.docsOpen) S.envOpen = false; syncSide(); },
+  envPanel:() => { S.envOpen = !S.envOpen; if (S.envOpen) { const { h } = epCtx(); if (h) S.envSel[h.a.slug] = S.req.env; } syncSide(); },
   lang:el => { S.lang = el.dataset.v; refreshDocs(); },
   useExample:() => { const { h } = epCtx(), b = h && bodyOf(h.a, h.o); if (!b) return; S.req.kind = "json"; S.req.vals.body = JSON.stringify(b.json, null, 2); S.tab = "body"; refreshReq(); refreshDocs(); toast("Example loaded in the playground"); },
-  send:() => doSend(false), stream:() => doSend(true),
+  send:() => guardSend(false), stream:() => guardSend(true),
   stopStream:() => { const st = S.stream, { h } = epCtx(); if (!st || !h) return; st.done = true; st.aborted = true; st.lines.push(`<span class="d">closed</span>  you closed the stream; Mason released the connection`); audit({ slug:h.a.slug, v:(latestPub(h.a) || h.v).v, env:S.req.env, method:h.o.method, path:h.o.path, outcome:"aborted", status:200, ms:2100 }); refreshResp(); },
   copyCurl:() => { navigator.clipboard?.writeText(S.res?.curl || "").catch(() => {}); toast("Copied. The curl uses placeholders, not secrets."); },
   sample:() => { Object.assign(S.imp, { text:SAMPLE, file:"", src:"paste", touched:false, res:null }); refreshImp(true); },
@@ -853,12 +1125,19 @@ const H = {
 function urlOk(u){ try { const x = new URL(u); return /^https?:$/.test(x.protocol) && !x.username && !x.password && !x.search && !x.hash && !!x.hostname; } catch { return false; } }
 document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (el && H[el.dataset.act]) { if (el.tagName === "A") e.preventDefault(); H[el.dataset.act](el, e); } });
 document.addEventListener("change", e => {
-  if (e.target.id === "rq-env") { S.req.env = e.target.value; refreshReq(); }
+  if (e.target.dataset && e.target.dataset.var) { const [scope, key, env] = e.target.dataset.var.split("|"), r = (VARS[scope] || []).find(x => x.key === key), v = e.target.value.trim();
+    if (r) { if (r.secret && v && !REF_OK.test(v)) { e.target.classList.add("bad"); return toast("A secret must be a reference like env://MASON_SECRET_<NAME>"); } e.target.classList.remove("bad"); r.vals[env] = v; toast("Saved"); if ($("#ep-env")) refreshReq(); } }
+  if (e.target.dataset && e.target.dataset.genvdesc) { const g = GLOBAL_ENVS.find(x => x.name === e.target.dataset.genvdesc); if (g) { g.desc = e.target.value.trim(); toast("Saved"); } }
+  if (e.target.id === "rq-env") { S.req.env = e.target.value; const { h } = epCtx(); if (h) S.envSel[h.a.slug] = S.req.env; refreshReq(); if ($("#ep-env")) envChanged(); else refreshDocs(); }
   if (e.target.id === "sim") S.scenario = e.target.value;
   if (e.target.id === "eapi") go("/endpoints" + (e.target.value ? "?api=" + e.target.value : ""));
   if (e.target.id === "own") { S.owners.clear(); if (e.target.value) S.owners.add(e.target.value); rerender(); }
   if (e.target.id === "imp-file") loadImpFile(e.target.files[0]);
   if (e.target.id === "imp-owner") S.imp.owner = e.target.value;
+  if (e.target.id === "policy-team") { S.policyTeam=e.target.value; go("/policies"); }
+  if (e.target.id === "migration-team") { S.migrationTeam=e.target.value; rerender(); }
+  if (e.target.dataset.policyRule) { const p=(POLICY_STATE[S.policyTeam]||= {threshold:"",rules:{}}), r=(p.rules[e.target.dataset.policyRule]||= {enabled:true,severity:"warning"}); r[e.target.dataset.field]=e.target.type==="checkbox"?e.target.checked:e.target.value; }
+  if (e.target.id === "compare-from" || e.target.id === "compare-to") { const a=parse().parts[1], from=e.target.id==="compare-from"?e.target.value:$("#compare-from").value, to=e.target.id==="compare-to"?e.target.value:$("#compare-to").value; go(`/apis/${a}/compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`); }
 });
 document.addEventListener("input", e => {
   if (e.target.id === "q") { S.q = e.target.value; S.page = 0; $("#cat-results").innerHTML = catalogResults(); }

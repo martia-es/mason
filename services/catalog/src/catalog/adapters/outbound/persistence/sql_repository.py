@@ -32,6 +32,8 @@ def _to_domain(row: ApiRow) -> Api:
         lifecycle=Lifecycle(row.lifecycle),
         tags=list(row.tags),
         repo_url=row.repo_url,
+        deleted_at=row.deleted_at,
+        deleted_by=row.deleted_by,
     )
 
 
@@ -80,6 +82,8 @@ class SqlApiRepository:
                     lifecycle=api.lifecycle.value,
                     tags=api.tags,
                     repo_url=api.repo_url,
+                    deleted_at=api.deleted_at,
+                    deleted_by=api.deleted_by,
                 )
             )
             try:
@@ -98,14 +102,20 @@ class SqlApiRepository:
             row.lifecycle = api.lifecycle.value
             row.tags = api.tags
             row.repo_url = api.repo_url
+            row.deleted_at = api.deleted_at
+            row.deleted_by = api.deleted_by
 
-    def get_by_slug(self, slug: str) -> Api | None:
+    def get_by_slug(self, slug: str, *, include_deleted: bool = False) -> Api | None:
         with self._scope() as s:
             row = s.execute(select(ApiRow).where(ApiRow.slug == slug)).scalar_one_or_none()
-            return _to_domain(row) if row else None
+            if row is None or (row.deleted_at is not None and not include_deleted):
+                return None
+            return _to_domain(row)
 
     def search(self, query: ApiQuery) -> ApiPage:
-        conditions = []
+        conditions: list[ColumnElement[bool]] = [
+            ApiRow.deleted_at.is_not(None) if query.deleted else ApiRow.deleted_at.is_(None)
+        ]
         if query.text:
             pattern = f"%{escape_like(query.text)}%"
             conditions.append(

@@ -76,19 +76,19 @@ def parse_policies(raw: Any) -> LintPolicies:
 
     def parse_policy(value: Any, label: str) -> OrganizationPolicy:
         if not isinstance(value, dict):
-            raise ValueError(f"lint policy '{label}' must be a mapping")
+            raise ValueError(f"lint policy '{label}' must be a mapping")  # noqa: TRY004 - callers catch ValueError
         threshold = value.get("block_below")
         if threshold is not None and (type(threshold) is not int or not 0 <= threshold <= 100):
             raise ValueError(f"lint policy '{label}' block_below must be an integer from 0 to 100")
         raw_rules = value.get("rules", {})
         if not isinstance(raw_rules, dict):
-            raise ValueError(f"lint policy '{label}' rules must be a mapping")
+            raise ValueError(f"lint policy '{label}' rules must be a mapping")  # noqa: TRY004 - callers catch ValueError
         rules: dict[str, RulePolicy] = {}
         for name, config in raw_rules.items():
             if name not in VALID_RULES:
                 raise ValueError(f"lint policy '{label}' refers to unknown rule '{name}'")
             if not isinstance(config, dict):
-                raise ValueError(f"lint policy '{label}' rule '{name}' must be a mapping")
+                raise ValueError(f"lint policy '{label}' rule '{name}' must be a mapping")  # noqa: TRY004 - callers catch ValueError
             enabled = config.get("enabled")
             severity = config.get("severity")
             if enabled is not None and type(enabled) is not bool:
@@ -104,8 +104,6 @@ def parse_policies(raw: Any) -> LintPolicies:
     default = parse_policy(raw.get("default", {}), "default")
     raw_orgs = raw.get("organizations", {})
     if not isinstance(raw_orgs, dict):
-        raise ValueError("lint policy organizations must be a mapping")
-    organizations = {
-        str(name): parse_policy(value, str(name)) for name, value in raw_orgs.items()
-    }
+        raise ValueError("lint policy organizations must be a mapping")  # noqa: TRY004 - callers catch ValueError
+    organizations = {str(name): parse_policy(value, str(name)) for name, value in raw_orgs.items()}
     return LintPolicies(default=default, organizations=organizations)

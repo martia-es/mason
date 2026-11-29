@@ -10,7 +10,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("api_version", sa.Column("deprecated_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column(
+        "api_version", sa.Column("deprecated_at", sa.DateTime(timezone=True), nullable=True)
+    )
     op.add_column("api_version", sa.Column("sunset", sa.Date(), nullable=True))
     op.add_column("api_version", sa.Column("successor", sa.String(length=100), nullable=True))
 

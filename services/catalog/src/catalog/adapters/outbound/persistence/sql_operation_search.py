@@ -64,6 +64,7 @@ class SqlOperationSearch:
             conditions.append(literal(query.tag) == any_(OperationRow.tags))
         if query.api_slug:
             conditions.append(ApiRow.slug == query.api_slug)
+        conditions.append(ApiRow.deleted_at.is_(None))
         if query.visibility.teams is not None:
             conditions.append(
                 or_(

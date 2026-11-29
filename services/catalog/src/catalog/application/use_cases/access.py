@@ -56,6 +56,10 @@ class AccessPolicy:
 
     # --- writing ---
 
+    def require_admin(self, who: Principal) -> None:
+        if self.enabled and not who.is_admin:
+            raise Forbidden("Only platform admins can do this")
+
     def require_team_writer(self, who: Principal, team_slug: str) -> None:
         if not self.enabled or who.is_admin:
             return

@@ -10,9 +10,11 @@ from catalog.adapters.inbound.http.routers import (
     dependencies,
     docs,
     environments,
+    lint_policies,
     operations,
     proxy,
     teams,
+    variables,
     versions,
 )
 from catalog.application.errors import Forbidden, NotAuthenticated
@@ -42,6 +44,9 @@ def create_app(container: Container | None = None, http: HttpSettings | None = N
         docs.router,
         operations.router,
         environments.router,
+        environments.global_router,
+        variables.router,
+        lint_policies.router,
         proxy.router,
         teams.router,
         dependencies.router,

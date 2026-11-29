@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from catalog.domain.exceptions import InvalidEnvironment
+from catalog.domain.services.placeholders import PLACEHOLDER
 
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 SCHEME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
@@ -25,7 +26,8 @@ class Environment:
         if not NAME_PATTERN.match(self.name):
             raise InvalidEnvironment("Environment name must match [a-z0-9][a-z0-9-]{0,31}")
         try:
-            parts = urlsplit(self.base_url)
+            # {{KEY}} is resolved per request; validate the shape with a stand-in value
+            parts = urlsplit(PLACEHOLDER.sub("1", self.base_url))
             port = parts.port  # raises ValueError when invalid
         except ValueError as e:
             raise InvalidEnvironment(f"Invalid base_url: {e}") from e
