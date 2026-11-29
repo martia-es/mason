@@ -22,7 +22,7 @@ export default function Audit() {
   return (
     <>
       <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Audit' }]} />
-      <div className="ph"><div className="t"><h1>Audit log</h1><div className="muted" style={{ maxWidth: 720 }}>Every request sent through the test console, including the ones that were refused. It records what happened, never what was sent: no bodies, headers, query values or secrets.</div></div></div>
+      <div className="ph wide"><div className="t"><h1>Audit log</h1><div className="muted" style={{ maxWidth: 720 }}>Every request sent through the test console, including the ones that were refused. It records what happened, never what was sent: no bodies, headers, query values or secrets.</div></div></div>
       <div className="row wrap">
         <div className="seg" role="group" aria-label="Result">{FILTERS.map(([k, l]) => <button key={k} className={cx(filter === k && 'on')} onClick={() => setFilter(k)}>{l}</button>)}</div>
         <span className="sp" /><span className="muted">{rows.length} events · newest first</span>

@@ -21,7 +21,7 @@ export default function Migrations() {
   return (
     <>
       <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Migrations' }]} />
-      <div className="ph">
+      <div className="ph wide">
         <div className="t"><h1>Migration plan</h1><div className="muted">APIs your team uses that are deprecated or retired. Contact the owning team before the sunset date.</div></div>
         <span className="sp" />
         <label className="f" style={{ minWidth: 190 }}>Team

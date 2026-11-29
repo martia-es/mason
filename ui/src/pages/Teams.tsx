@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, Chip, Empty, StatusChip } from '../components/ui'
 import { ModalActions, closeModal, openModal } from '../components/overlay'
-import { useAddMember, useApis, usePolicies, useRemoveMember, useTeams } from '../data/queries'
+import { useAddMember, useApis, useCreateTeam, usePolicies, useRemoveMember, useTeams } from '../data/queries'
 import { initials } from '../domain/format'
+import { slugify } from '../domain/openapi'
 import { Crumb } from '../layout/AppShell'
 import { NotFound } from '../layout/ApiLayout'
 
@@ -19,6 +20,23 @@ function AddMember({ team }: { team: string }) {
       <ModalActions>
         <button className="btn ghost" onClick={closeModal}>Cancel</button>
         <button className="btn pri" onClick={() => { if (name.trim()) { add.mutate({ team, name: name.trim(), role }); closeModal() } }}>Add member</button>
+      </ModalActions>
+    </>
+  )
+}
+
+function NewTeam() {
+  const create = useCreateTeam()
+  const [name, setName] = useState('')
+  const slug = slugify(name)
+  return (
+    <>
+      <h3 style={{ fontSize: 16 }}>New team</h3>
+      <label className="f">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Platform" autoFocus /></label>
+      <div className="muted">Slug: <code>{slug || '—'}</code></div>
+      <ModalActions>
+        <button className="btn ghost" onClick={closeModal}>Cancel</button>
+        <button className="btn pri" disabled={!slug} onClick={() => { create.mutate({ slug, name: name.trim() }); closeModal() }}>Create team</button>
       </ModalActions>
     </>
   )
@@ -40,7 +58,7 @@ export default function Teams() {
     return (
       <>
         <Crumb items={[{ to: '/teams', label: 'Teams' }, { label: team.name }]} />
-        <div className="ph">
+        <div className="ph wide">
           <div className="t"><div className="row wrap"><h1>{team.name}</h1><Chip mono>{team.slug}</Chip></div><div className="muted">Team workspace and API ownership.</div></div>
           <span className="sp" /><button className="btn pri" onClick={() => openModal(<AddMember team={team.slug} />)}>Add member</button>
         </div>
@@ -67,7 +85,7 @@ export default function Teams() {
   return (
     <>
       <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Teams' }]} />
-      <div className="ph"><div className="t"><h1>Teams</h1><div className="muted">Manage team membership, ownership and policy settings.</div></div><span className="sp" /><Chip>{teams.length} teams</Chip></div>
+      <div className="ph wide"><div className="t"><h1>Teams</h1><div className="muted">Manage team membership, ownership and policy settings.</div></div><span className="sp" /><Chip>{teams.length} teams</Chip><button className="btn pri" style={{ marginLeft: 8 }} onClick={() => openModal(<NewTeam />)}>New team</button></div>
       <div className="card">
         <div className="tr th" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px minmax(0,1fr)' }}><span>Team</span><span>Members</span><span>APIs</span><span>Policy</span></div>
         {teams.map((t) => (

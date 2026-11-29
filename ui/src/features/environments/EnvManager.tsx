@@ -41,7 +41,7 @@ function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; bindin
           {urlErr && <span className="help b">{urlErr}</span>}
         </label>
         <div className="stack" style={{ gap: 10 }}>
-          <span className="faint small b">Credentials: one reference per security scheme of the contract</span>
+          <span className="faint small b">Credentials (optional): one reference per security scheme of the contract</span>
           {api.auth.map((s) => (
             <label key={s} className="f">
               <span className="row"><Chip cls="c-grey" mono>{s}</Chip></span>

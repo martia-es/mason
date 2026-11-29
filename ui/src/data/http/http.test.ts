@@ -248,3 +248,42 @@ describe('http repository', () => {
     await expect(repo.savePolicy('default', { threshold: '', rules: {} })).rejects.toThrow(/managed as code/)
   })
 })
+
+describe('sign-in aware client', () => {
+  const resp = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status })
+
+  it('sends the bearer token', async () => {
+    let seen = ''
+    const c = createClient('/api', async (_u, init) => { seen = (init?.headers as Record<string, string>).Authorization; return resp(200, {}) }, () => 'tok')
+    await c.get('/x')
+    expect(seen).toBe('Bearer tok')
+  })
+
+  it('on a 401 refreshes once and retries with the new token', async () => {
+    let token = 'old'
+    const used: string[] = []
+    const c = createClient('/api', async (_u, init) => {
+      const t = (init?.headers as Record<string, string>).Authorization
+      used.push(t)
+      return t === 'Bearer new' ? resp(200, { ok: true }) : resp(401, { detail: 'expired' })
+    }, () => token, async () => { token = 'new'; return true })
+    await expect(c.get('/x')).resolves.toEqual({ ok: true })
+    expect(used).toEqual(['Bearer old', 'Bearer new'])
+  })
+
+  it('does not loop when the refresh fails or the retry is rejected again', async () => {
+    let calls = 0
+    const c = createClient('/api', async () => { calls++; return resp(401, { detail: 'nope' }) }, () => 't', async () => true)
+    await expect(c.get('/x')).rejects.toMatchObject({ status: 401 })
+    expect(calls).toBe(2)
+    calls = 0
+    const d = createClient('/api', async () => { calls++; return resp(401, { detail: 'nope' }) }, () => 't', async () => false)
+    await expect(d.get('/x')).rejects.toMatchObject({ status: 401 })
+    expect(calls).toBe(1)
+  })
+
+  it('explains a 403 without detail', async () => {
+    const c = createClient('/api', async () => new Response('', { status: 403, statusText: 'Forbidden' }))
+    await expect(c.get('/x')).rejects.toMatchObject({ status: 403, message: 'You don’t have permission to do this.' })
+  })
+})

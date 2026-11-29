@@ -116,6 +116,7 @@ export const useRemoveVar = () =>
     optimistic: [{ key: qk.vars, apply: (m: Vars, v) => ({ ...m, [v.scope]: (m[v.scope] ?? []).filter((r) => r.key !== v.key) }) }],
   })
 
+export const useCreateTeam = () => useRepoMutation((v: { slug: string; name: string }) => repo().createTeam(v.slug, v.name), { invalidate: [qk.teams], success: 'Team created' })
 export const useAddMember = () => useRepoMutation((v: { team: string; name: string; role: 'owner' | 'member' }) => repo().addMember(v.team, v.name, v.role), { invalidate: [qk.teams], success: 'Team member added' })
 export const useRemoveMember = () => useRepoMutation((v: { team: string; index: number }) => repo().removeMember(v.team, v.index), { invalidate: [qk.teams], success: 'Team member removed' })
 export const useAddDep = () => useRepoMutation((d: { api: string; target: string; note: string }) => repo().addDep(d), { invalidate: [qk.deps], success: 'Dependency added' })

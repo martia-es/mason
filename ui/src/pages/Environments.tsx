@@ -55,7 +55,7 @@ export default function Environments() {
   const sel = envs.find((g) => g.name === params.get('env')) ?? envs[0]
 
   const head = (
-    <div className="ph"><div className="t"><h1>Environments</h1><div className="muted" style={{ maxWidth: 720 }}>Where your APIs run. Each environment has its own rules, variables and secrets, and each API says how to reach it.</div></div></div>
+    <div className="ph wide"><div className="t"><h1>Environments</h1><div className="muted" style={{ maxWidth: 720 }}>Where your APIs run. Each environment has its own rules, variables and secrets, and each API says how to reach it.</div></div></div>
   )
 
   if (!sel)

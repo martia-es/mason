@@ -62,9 +62,9 @@ export default function Versions() {
               <dt>Operations</dt><dd>{a.ops.length}</dd>
             </dl>
           </div>
-          <Card title="Design findings" count={fs.length || 'none'}>
+          <Card title="Design findings" count={fs.length || 'none'} className={fs.length ? 'findings' : undefined}>
             {fs.length ? fs.map((f, i) => (
-              <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><Chip cls={tone(f.rule)} mono>{f.rule}</Chip><span className="ell">{f.text}</span></div>
+              <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><Chip cls="bad" mono>{f.rule}</Chip><span className="ell">{f.text}</span></div>
             )) : <Empty>No findings.</Empty>}
           </Card>
         </section>

@@ -13,7 +13,6 @@ from catalog.application.errors import (
     DestinationBlocked,
     EnvironmentNotFound,
     InvalidProxyRequest,
-    MissingCredentials,
     ProxyDisabled,
     RateLimited,
     RateLimiterUnavailable,
@@ -276,9 +275,8 @@ class TryOperation:
             for n, s in ((contract.get("components") or {}).get("securitySchemes") or {}).items()
         }
         requirement = choose_requirement(operation_security(contract, op), set(env.credentials))
-        if requirement is None:
-            wanted = sorted({n for r in operation_security(contract, op) for n in r})
-            raise MissingCredentials([n for n in wanted if n not in env.credentials] or wanted)
+        if requirement is None:  # credentials are optional: send without them, the API decides
+            requirement = []
         secrets = {name: self._secrets.resolve(env.credentials[name]) for name in requirement}
         injection = build_injection(requirement, schemes, secrets)
 

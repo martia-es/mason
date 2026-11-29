@@ -18,7 +18,7 @@ export default function Create() {
   return (
     <>
       <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'New API' }]} />
-      <div className="ph"><div className="t"><h1>New API</h1><div className="muted">Design it here or import an OpenAPI contract. You review the result before anything is saved.</div></div></div>
+      <div className="ph wide"><div className="t"><h1>New API</h1><div className="muted">Design it here or import an OpenAPI contract. You review the result before anything is saved.</div></div></div>
       <div className="stack" style={{ gap: 18 }}>
         <div className="row wrap">
           <div className="seg" role="group" aria-label="How to create it">

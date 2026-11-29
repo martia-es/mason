@@ -249,7 +249,7 @@ function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft; setDra
               <div key={sc} className="tr hov" style={{ gridTemplateColumns: '110px minmax(0,1fr) auto' }}>
                 <Chip>{sc}</Chip>
                 <span className={cx('mono ell', !ref && 'muted')}>{ref ?? `No credential for ${env ? env.name : 'this API'}`}</span>
-                <span className={cx('chip st', ref ? 'st-ok' : 'st-bad')}>{ref ? 'Ready' : 'Missing'}</span>
+                <span className={cx('chip st', ref && 'st-ok')}>{ref ? 'Ready' : 'Optional'}</span>
               </div>
             )
           })}
