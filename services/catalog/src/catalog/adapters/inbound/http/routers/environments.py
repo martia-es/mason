@@ -41,7 +41,7 @@ def put_environment(
 @router.get("", response_model=list[EnvironmentResponse])
 def list_environments(slug: str, request: Request, who: Who) -> list[EnvironmentResponse]:
     try:
-        _c(request).access.require_api_visible(who, slug)
+        _c(request).access.require_api_team_member(who, slug)
         return [_out(e) for e in _c(request).list_environments.execute(slug)]
     except ApiNotFound as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "API not found") from e
@@ -66,7 +66,11 @@ global_router = APIRouter(prefix="/environments", tags=["environments"])
 
 def _global_out(e: GlobalEnvironment) -> GlobalEnvironmentResponse:
     return GlobalEnvironmentResponse(
-        name=e.name, description=e.description, console_rule=e.console_rule.value
+        name=e.name,
+        description=e.description,
+        console_rule=e.console_rule.value,
+        requires_published=e.requires_published,
+        requires_deployed_in=e.requires_deployed_in,
     )
 
 
@@ -81,7 +85,13 @@ def put_global_environment(
 ) -> GlobalEnvironmentResponse:
     _c(request).access.require_admin(who)
     try:
-        env = _c(request).put_global_environment.execute(name, body.description, body.console_rule)
+        env = _c(request).put_global_environment.execute(
+            name,
+            body.description,
+            body.console_rule,
+            body.requires_published,
+            body.requires_deployed_in,
+        )
     except InvalidEnvironment as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     return _global_out(env)

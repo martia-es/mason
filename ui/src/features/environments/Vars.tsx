@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Card, Empty, Hint, cx } from '../../components/ui'
+import { Card, Empty, Hint, Select, cx } from '../../components/ui'
 import { ModalActions, closeModal, openModal, toast } from '../../components/overlay'
 import { useAddVar, useAllVars, useEnvs, useRemoveVar, useSetVar, useVars } from '../../data/queries'
 import { REF_OK, VAR_KEY, varsFor } from '../../domain/envs'
@@ -63,9 +63,9 @@ export function AddVarDialog({ scope, env }: { scope: string; env?: string }) {
       <h3 style={{ fontSize: 16 }}>Add a variable or secret</h3>
       <label className="f">Key<input className="input mono" value={key} onChange={(e) => setKey(e.target.value)} placeholder="TENANT_ID" autoComplete="off" autoFocus /></label>
       <label className="f">Type
-        <select className="input" value={secret ? 'secret' : 'var'} onChange={(e) => setSecret(e.target.value === 'secret')}>
+        <Select className="input" value={secret ? 'secret' : 'var'} onChange={(e) => setSecret(e.target.value === 'secret')}>
           <option value="var">Variable (plain value)</option><option value="secret">Secret (reference to a secret)</option>
-        </select>
+        </Select>
       </label>
       {env && <label className="f">Value in <span className="mono">{env}</span> (optional)<input className="input mono" value={val} onChange={(e) => setVal(e.target.value)} autoComplete="off" /></label>}
       {err && <span className="help b">{err}</span>}
@@ -76,9 +76,10 @@ export function AddVarDialog({ scope, env }: { scope: string; env?: string }) {
 }
 
 /** Key × environment grid. Every key exists in every environment. */
-export function VarMatrix({ scope, title, hint }: { scope: string; title: string; hint: React.ReactNode }) {
+export function VarMatrix({ scope, title, hint, shared = [] }: { scope: string; title: string; hint: React.ReactNode; shared?: VarRow[] }) {
   const envs = useEnvs()
-  const rows = useVars(scope)
+  const own = useVars(scope)
+  const rows = varsFor(shared, own)
   const remove = useRemoveVar()
   const cols = `minmax(150px,1.1fr) ${envs.map(() => 'minmax(130px,1fr)').join(' ')} 44px`
   return (
@@ -88,9 +89,19 @@ export function VarMatrix({ scope, title, hint }: { scope: string; title: string
           <div className="tr th" style={{ gridTemplateColumns: cols }}><span>Key</span>{envs.map((e) => <span key={e.name} className="mono">{e.name}</span>)}<span /></div>
           {rows.map((r) => (
             <div key={r.key} className="tr" style={{ gridTemplateColumns: cols }}>
-              <span className="row" style={{ gap: 8, minWidth: 0 }}><b className="mono ell">{r.key}</b>{r.secret && <SecretChip />}</span>
-              {envs.map((e) => <VarCell key={e.name} scope={scope} row={r} env={e.name} />)}
+              <span className="row" style={{ gap: 8, minWidth: 0 }}>
+                <b className="mono ell">{r.key}</b>{r.secret && <SecretChip />}
+                {r.from === 'platform' && <Link className="faint small" to="/environments" title="Shared by every API. Edit it on the Environments page.">platform</Link>}
+              </span>
+              {r.from === 'platform'
+                ? <>
+                    {envs.map((e) => <span key={e.name} className={cx('mono ell', !r.vals[e.name] && 'muted')}>{r.vals[e.name] ? (r.secret ? '•••••• (reference set)' : r.vals[e.name]) : '—'}</span>)}
+                    <span />
+                  </>
+                : <>
+                    {envs.map((e) => <VarCell key={e.name} scope={scope} row={r} env={e.name} />)}
               <button className="btn ghost sm" aria-label={`Delete ${r.key}`} title="Delete from every environment" onClick={() => remove.mutate({ scope, key: r.key })}>×</button>
+                  </>}
             </div>
           ))}
         </>

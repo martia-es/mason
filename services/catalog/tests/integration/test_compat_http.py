@@ -7,6 +7,7 @@ from sqlalchemy import Engine
 
 from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container, build_sql_container
+from tests.publishing import report_ci_success
 from tests.unit.test_compat import BASE
 
 
@@ -30,6 +31,7 @@ def imp(c: TestClient, body: dict[str, Any], publish: bool = True) -> Any:
     r = c.post("/apis/import", json={"slug": "orders", "owner_team_id": "t", "contract": body})
     if r.status_code == 201 and publish:
         v = body["info"]["version"]
+        report_ci_success(c, "orders", v)
         assert (
             c.post(f"/apis/orders/versions/{v}/lifecycle", json={"target": "published"}).status_code
             == 200

@@ -8,6 +8,7 @@ from sqlalchemy import Engine
 
 from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container, build_sql_container
+from catalog.domain.services.hashing import contract_sha256
 from tests.contracts import GOOD, RICH, good
 
 
@@ -25,6 +26,23 @@ def _import(c: TestClient, contract: dict[str, Any], slug: str, publish: bool = 
     assert r.status_code == 201, r.text
     if publish:
         version = contract["info"]["version"]
+        imported = r.json()["version"]
+        operations = [
+            f"{method.upper()} {path}"
+            for path, path_item in contract["paths"].items()
+            for method in ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+            if method in path_item
+        ]
+        evidence = c.put(
+            f"/apis/{slug}/versions/{version}/test-results",
+            json={
+                "contract_sha256": contract_sha256(contract),
+                "covered_operations": operations,
+                "owner_tests_total": len(operations),
+                "owner_tests_passed": len(operations),
+            },
+        )
+        assert evidence.status_code == 200, evidence.text
         r = c.post(f"/apis/{slug}/versions/{version}/lifecycle", json={"target": "published"})
         assert r.status_code == 200, r.text
 
@@ -35,9 +53,30 @@ def _hits(c: TestClient, **params: object) -> list[tuple[str, str, str]]:
     return [(h["api_slug"], h["method"], h["path"]) for h in r.json()["items"]]
 
 
+def _record_evidence(c: TestClient, slug: str, contract: dict[str, Any]) -> None:
+    version = contract["info"]["version"]
+    operations = [
+        f"{method.upper()} {path}"
+        for path, path_item in contract["paths"].items()
+        for method in ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+        if method in path_item
+    ]
+    response = c.put(
+        f"/apis/{slug}/versions/{version}/test-results",
+        json={
+            "contract_sha256": contract_sha256(contract),
+            "covered_operations": operations,
+            "owner_tests_total": len(operations),
+            "owner_tests_passed": len(operations),
+        },
+    )
+    assert response.status_code == 200, response.text
+
+
 def test_only_published_versions_are_searchable(client: TestClient) -> None:
     _import(client, RICH, "orders", publish=False)
     assert _hits(client) == []
+    _record_evidence(client, "orders", RICH)
     client.post("/apis/orders/versions/2.0.0/lifecycle", json={"target": "published"})
     assert len(_hits(client)) == 4
 
@@ -59,6 +98,24 @@ def test_only_latest_published_version_of_each_api_is_searched(client: TestClien
     # la 1.0.0 no aparece duplicada: solo cuenta la última publicada
     body = client.get("/operations", params={"q": "payments"}).json()
     assert body["total"] == 1 and body["items"][0]["version"] == "1.1.0"
+
+
+def test_latest_deprecated_version_remains_searchable(client: TestClient) -> None:
+    contract = good("1.0.0")
+    contract["paths"]["/payments"]["get"]["summary"] = "Find current payments"
+    _import(client, contract, "payments")
+    c = good("1.1.0")
+    c["paths"]["/payments"]["get"]["summary"] = "Find current payments"
+    _import(client, c, "payments")
+    r = client.post(
+        "/apis/payments/versions/1.1.0/lifecycle",
+        json={"target": "deprecated", "sunset": "2027-01-15", "successor": "1.0.0"},
+    )
+    assert r.status_code == 200, r.text
+    found = _hits(client, q="current payments")
+    assert found == [("payments", "GET", "/payments")]
+    item = client.get("/operations", params={"q": "current payments"}).json()["items"][0]
+    assert item["version"] == "1.1.0" and item["deprecated"] is True
 
 
 def test_text_matches_path_operation_id_summary_description_and_tags(client: TestClient) -> None:

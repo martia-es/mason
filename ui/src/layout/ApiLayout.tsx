@@ -13,7 +13,7 @@ function Notice({ a }: { a: Api }) {
   if (a.status === 'retired')
     return <Banner kind="bad"><b>This API is retired.</b> It is kept for reference. The test console is not available.</Banner>
   if (a.status === 'draft')
-    return <Banner kind="info"><b>This API is a draft.</b> Its endpoints don’t appear in endpoint search. Publish a version so other teams can find and read it.</Banner>
+    return <Banner kind="info"><b>This API is a draft.</b> Its endpoints don’t appear in endpoint search. Publish it so other teams can find and read it.</Banner>
   return null
 }
 
@@ -46,11 +46,12 @@ export default function ApiLayout() {
     [`${base}/docs`, 'Docs', ''],
     [`${base}/try`, 'Try API', a.ops.length],
     [`${base}/versions`, 'Versions', a.versions.length],
+    [`${base}/consumer-tests`, 'Consumer tests', ''],
     [`${base}/dependencies`, 'Dependencies', deps.filter((d) => d.api === a.slug).length],
     [`${base}/environments`, 'Environments', `${(bindings[a.slug] ?? []).length}/${envs.length}`],
   ]
   const isOn = (to: string, end?: boolean) =>
-    end ? pathname === to : pathname === to || pathname.startsWith(to + '/') || (to.endsWith('/versions') && pathname.endsWith('/compare'))
+    end ? pathname === to : pathname === to || pathname.startsWith(to + '/') || (to.endsWith('/versions') && (pathname.endsWith('/compare') || pathname.includes('/drafts/')))
 
   return (
     <>
@@ -62,7 +63,7 @@ export default function ApiLayout() {
           <Chip cls="c-grey" mono>{(pub ?? shown(a)).v}</Chip>
           {a.tags.slice(0, 3).map((t) => <TagChip key={t} tag={t} />)}
           <span className="sp" />
-          {nx && <button className="btn sec sm" onClick={() => openModal(<StatusDialog api={a} />)}>{NEXT_VERB[nx]} API…</button>}
+          {nx && <button className="btn pri sm" onClick={() => openModal(<StatusDialog api={a} />)}>{NEXT_VERB[nx]}{a.status === 'draft' ? '' : ' API'}…</button>}
           <Link className="btn sec sm" to={`${base}/settings`}>Edit details</Link>
         </div>
         <nav className="tabs" aria-label="API sections">
@@ -71,6 +72,7 @@ export default function ApiLayout() {
               {label}{n !== '' && <em>{n}</em>}
             </NavLink>
           ))}
+          <NavLink to="/workflows" className={({ isActive }) => cx(isActive && 'on')}>Workflows</NavLink>
         </nav>
       </div>
       {handle?.raw ? (

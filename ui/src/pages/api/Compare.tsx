@@ -1,5 +1,5 @@
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
-import { Banner, Card, Chip } from '../../components/ui'
+import { Banner, Card, Chip, Select } from '../../components/ui'
 import type { Api } from '../../domain/types'
 
 export default function Compare() {
@@ -16,7 +16,7 @@ export default function Compare() {
   ]
   const set = (k: 'from' | 'to', v: string) => setParams({ from, to, [k]: v }, { replace: true })
   const select = (k: 'from' | 'to', value: string) => (
-    <select className="input mono" value={value} onChange={(e) => set(k, e.target.value)}>{versions.map((v) => <option key={v}>{v}</option>)}</select>
+    <Select className="input mono" value={value} onChange={(e) => set(k, e.target.value)}>{versions.map((v) => <option key={v}>{v}</option>)}</Select>
   )
 
   return (

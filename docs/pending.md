@@ -1,22 +1,20 @@
 # Mason — Outstanding items
 
-Last updated: November 28, 2026. Status of the `services/catalog` service.
+Last reviewed: December 1, 2026. Status of the `services/catalog` service, checked against the current source tree. “Pending” includes implementation gaps and product decisions; the distinction is called out below.
 
 ## Authentication-related items
 
 | Item | Details |
 |---|---|
-| Environment access | `GET /apis/{slug}/environments` returns secret *references* (not secrets) to any authenticated user. |
+| Environment access | Closed December 1, 2026: listing per-API environments now requires membership in the owner team (or platform-admin status), in addition to API visibility. Writers were already restricted. Secret values are never returned. |
 | Directory synchronization | Teams are managed in Mason; they are not synchronized with IdP groups. |
 
 ## UI console items
 
 | Item | Details |
 |---|---|
-| Non-JSON bodies | The console only sends JSON bodies; form, multipart, and raw modes are still examples (their fields are not read). The proxy already supports them. |
-| Parameters | The console derives parameters from the route (`{id}`) and an example; it does not read `parameters` from the contract. |
-| Variables in headers, parameters, and body | `{{KEY}}` is currently resolved only in the base URL. Expansion to other fields remains undecided. |
 | Edit lint policies | Policies are code (`lint-policies.yaml`) and the UI displays them as read-only via `GET /lint-policies`. Editing them in the UI would require storing them in the database and losing Git versioning: product decision pending. |
+| Inline "Try it" in HTML docs | The portal has inline “Try it”; the server-rendered `docs.html` intentionally has no script under its strict CSP and has no interactive console. |
 
 ## Known limitations
 
@@ -26,14 +24,45 @@ Last updated: November 28, 2026. Status of the `services/catalog` service.
 | Auditing | Audit is recorded after the call: if recording fails, the request has already been sent. No retention or rotation. |
 | Proxy: large files | Multipart files are sent as base64 inside JSON and limited by `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB by default). Large files would require accepting `multipart/form-data` directly in Mason and forwarding it without base64 encoding. |
 | Environments | No per-environment variant management (e.g. different credentials per operation). Only security schemes declared in the contract are executed. |
-| Operation search | Indexes only the latest **published** version of each API (not `deprecated`: an API disappears if its latest published version becomes deprecated). Without authentication, visibility is not distinguished. |
-| Visibility | Without authentication, search and docs also show APIs/versions in `draft`. With authentication, filter by status and team. |
-| Generated docs | Text is shown without Markdown rendering (escaped only). Schemas appear as JSON examples, without a field table. There is no “try” feature (it depends on the proxy console). |
-| Docs: `$ref` | Only local references (`#/...`) are resolved, with depth and size limits; external references remain unresolved. |
-| `GET /apis` | The response shape has changed: it is now `{items, total, limit, offset}` instead of a list. There are no consumers yet. |
-| Postgres/Redis tests | Require `TEST_DATABASE_URL` and `TEST_REDIS_URL`; without them, 78 tests are skipped (CI does not allow skips). |
+| Visibility | Current code requires authentication for operation search and docs, and applies visibility rules to drafts. The earlier note claiming anonymous access to drafts is stale. |
+| Docs: `$ref` | Only local references (`#/...`) are resolved, with depth and size limits; external references remain unresolved. Resolving them would mean bundling the spec at import time (SSRF-protected fetch, and the stored contract would no longer match its source hash): product decision pending. |
+| `GET /apis` | The response shape is `{items, total, limit, offset}` rather than a list. Recheck compatibility before external consumers adopt it. |
+| Postgres/Redis tests | Require `TEST_DATABASE_URL` and `TEST_REDIS_URL`; without them, integration tests are skipped locally. CI is configured to reject skips. |
+
+## Verified implementation gaps and decisions
+
+- **Contract URL fetch:** `POST /contracts/fetch` and URL-based `POST /apis/import` use the SSRF-protected forwarder with redirect revalidation, timeout and response-size limits, and a shared per-user limit (`MASON_CONTRACT_FETCH_RATE_PER_MINUTE`, default 10/minute). The fetcher sends no configurable authorization headers; authenticated/private contract sources are unsupported.
+- **Secret managers:** the resolver currently supports `env://` and HashiCorp Vault KV v2 (`vault://`). AWS, GCP and Azure secret-manager adapters are not present.
+- **Audit operations:** proxy/deployment events are recorded. Retention is now configurable with `MASON_AUDIT_RETENTION_DAYS`; schedule `python -m catalog.bootstrap.audit_retention` to purge expired rows. It is disabled by default. Proxy auditing is performed after the upstream call; persistence failure can therefore leave a completed request without an audit record.
+- **Large request files:** multipart file content is base64-encoded in the JSON proxy request and bounded by `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB by default). Direct multipart forwarding is not implemented.
+- **External OpenAPI `$ref`:** only local references are resolved. External references remain unresolved; bundling policy and source-hash semantics need a product/security decision.
+- **Policy editing:** lint policies are served read-only from versioned code. Keep this as a product decision unless there is a clear requirement for database-backed policy editing.
+- **Environment-level variants:** credentials/configuration are stored per API environment, but there is no separate per-operation/per-environment override model.
+- **IdP group synchronization:** team membership is managed in Mason and is not synchronized from identity-provider groups.
+- **Workflow catalog:** the current `/workflows` implementation stores definitions in process memory (`app.state.workflows`) and does not execute them. It is an initial UI/API scaffold, not durable workflow automation or an integration with an external runtime.
+- **Roadmap status:** contract drafts, lint/diff analysis, guided design, deployment records, discussions and notifications are present in the current workspace. Treat these as early Phase 3/4 foundations; validate completeness, persistence, delivery channels and operational behavior before counting the corresponding roadmap outcomes as done.
+
+## Recently closed
+
+- **Deprecated API operation search** (December 1, 2026): global endpoint search includes the latest published or deprecated version, and marks results deprecated when the API version or operation is deprecated.
+- **Cookie parameters in the console** (December 1, 2026): contract cookie parameters are editable and sent through Mason as a `Cookie` header.
+- **Environment configuration visibility** (December 1, 2026): listing an API's environments requires owner-team membership or platform-admin access; secret values remain server-side.
+- **Audit retention and purge** (December 1, 2026): configurable age filtering and scheduled cleanup; disabled unless an operator sets a positive retention window.
+
+## Suggested sequencing
+
+1. Validate the first real team’s producer/consumer workflow and confirm the new environment-access policy.
+2. Set audit retention/rotation and failure handling, then decide the authenticated-fetch model for private contract sources.
+3. Prioritize IdP synchronization, cloud secret managers, and large-file forwarding based on that team’s deployment needs.
+4. Decide whether external `$ref` bundling is in scope and specify its integrity and SSRF constraints.
+5. Validate the workflow catalog’s persistence/execution model and Phase 4 AI foundations against the producer/consumer workflow and deterministic governance checks.
+
+This sequencing is a recommendation, not a committed schedule. See [`vision-and-phases.md`](vision-and-phases.md) for phase scope.
 
 ## Resolved
+
+- **Consumer regression tests** (December 4, 2026): consumers submit sanitized fixtures (`POST /apis/{slug}/consumer-tests`), the owner team approves them, and the candidate's CI replays a random sample of up to 20 approved cases (`GET .../versions/{v}/consumer-tests/sample`) before publishing; `PUT .../test-results` must report every sampled case as passed. The portal tab explains the flow, flags tests waiting for the owner's review, and adds a test on one screen: pick an endpoint, edit the request and the expected response (prefilled from the contract's examples, validated as you type), or fill the response from a real call through the proxy. See [`ci-api-tests.md`](ci-api-tests.md).
+- **Console from the contract, and richer docs** (November 29, 2026): the portal reads each operation's parameters, request body (with its media types) and responses from `GET .../docs`, so the console no longer guesses them: parameters come with their contract examples, and the body type starts as the contract declares it. Form, multipart (text parts and files, 256 KB total by default) and raw bodies can be sent. `{{KEY}}` now also expands in path parameters, query, header values, JSON body strings, form values and text parts (**plain variables only**: a secret variable in a request field is refused with 422, so a consumer cannot route a secret to wherever the API points; secrets stay usable in the base URL). Docs render a safe Markdown subset (contract text never becomes markup, in the portal and in `docs.html`), show a field table per schema (nested objects, arrays, `allOf`, constraints; `fields` in the docs JSON) and list every declared response. The portal's docs page has an inline "Try it" per operation. Code samples follow the chosen body type.
 
 - **Working console and policies in the UI** (November 29, 2026): in API mode, the console sends requests through `/try` and `/try/stream` (proxy errors are translated: 403 `readonly`, 409 missing variable or credential, 429, 502/504…; the service audits, the UI only refreshes). `GET /lint-policies` (read-only) powers the policies page. `make dev` starts the backend with `MASON_PROXY_ENABLED`, `MASON_INSECURE_DEV`, and `MASON_PROXY_ALLOWED_NETWORKS=127.0.0.0/8` (local development only).
 
@@ -41,7 +70,7 @@ Last updated: November 28, 2026. Status of the `services/catalog` service.
 
 - **Global environments** (November 29, 2026): `GET/PUT/DELETE /environments` (description and console rule: `open`/`confirm`/`readonly`); writes and deletes are admin-only, reads are open to any authenticated user. An API environment whose name is not a global environment is **automatically adopted** (rule `open`), and migration 0010 groups existing environments by name. The database enforces this with an `ON DELETE RESTRICT` foreign key, and the API returns 409 if an environment is deleted while linked APIs use it. The proxy enforces `readonly` on the server: only GET/HEAD are allowed; other methods return 403 and are audited as `blocked` without calling upstream (`confirm` is UI-only). The per-API `environment` table remains unchanged (it is not renamed to `api_environment`).
 
-- **Import from URL** (November 29, 2026): `contract_url` in `POST /apis/import` and preview in `POST /contracts/fetch`. Accepts a direct spec link (JSON/YAML) or a docs page (Swagger UI, Redoc, `/docs`) from which it extracts the spec; when there are no clues, tries common paths (up to 12 requests). Uses the SSRF-protected forwarder (redirects revalidated, HTTP/HTTPS only, 5 MB, 10 seconds) and shares `MASON_PROXY_ALLOWED_NETWORKS`, so internal APIs require adding their network. Authorization is checked before download. UI: “From URL” tab in Import. Pending: `/contracts/fetch` has no dedicated rate limit and does not support specs requiring authentication.
+- **Import from URL** (November 29, 2026): `contract_url` in `POST /apis/import` and preview in `POST /contracts/fetch`. Accepts a direct spec link (JSON/YAML) or a docs page (Swagger UI, Redoc, `/docs`) from which it extracts the spec; when there are no clues, tries common paths (up to 12 requests). Uses the SSRF-protected forwarder (redirects revalidated, HTTP/HTTPS only, 5 MB, 10 seconds) and shares `MASON_PROXY_ALLOWED_NETWORKS`, so internal APIs require adding their network. Authorization is checked before download. Both URL paths share a per-user rate limit. UI: “From URL” tab in Import; authenticated source fetching remains unsupported.
 
 - **Deprecation with sunset** (November 28, 2026): deprecating a version requires `sunset` (future date) and `successor` (published version); it cannot be retired before sunset unless an admin uses `force`. Docs include `Deprecation`/`Sunset`/`Link` headers, and `GET /me/migrations` lists which of a user's API dependencies are being retired. There is no active notification channel (email/webhook).
 

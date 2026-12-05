@@ -40,6 +40,34 @@ class ApiVersionRow(Base):
     deprecated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sunset: Mapped[date | None] = mapped_column(Date, nullable=True)
     successor: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    test_evidence: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+
+
+class ConsumerTestCaseRow(Base):
+    __tablename__ = "consumer_test_case"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id", ondelete="CASCADE"), index=True)
+    submitted_by: Mapped[str] = mapped_column(String(255), index=True)
+    method: Mapped[str] = mapped_column(String(10))
+    path: Mapped[str] = mapped_column(Text)
+    request: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    expected_status: Mapped[int] = mapped_column(Integer)
+    expected_body: Mapped[Any] = mapped_column(JSONB, nullable=True)
+    approved: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ConsumerTestSampleRow(Base):
+    __tablename__ = "consumer_test_sample"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id", ondelete="CASCADE"), index=True)
+    version: Mapped[str] = mapped_column(String(100))
+    contract_sha256: Mapped[str] = mapped_column(String(64))
+    case_ids: Mapped[list[str]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consumed: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class LintReportRow(Base):
@@ -74,6 +102,8 @@ class GlobalEnvironmentRow(Base):
     name: Mapped[str] = mapped_column(String(32), primary_key=True)
     description: Mapped[str] = mapped_column(Text, default="")
     console_rule: Mapped[str] = mapped_column(String(10), default="open")
+    requires_published: Mapped[bool] = mapped_column(Boolean, default=False)
+    requires_deployed_in: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class EnvironmentRow(Base):
@@ -85,6 +115,76 @@ class EnvironmentRow(Base):
     name: Mapped[str] = mapped_column(String(32), ForeignKey("global_environment.name"))
     base_url: Mapped[str] = mapped_column(Text)
     credentials: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)  # references only
+
+
+class ContractDraftRow(Base):
+    """Mutable working copy of a version's contract; becomes an `api_version` when published."""
+
+    __tablename__ = "contract_draft"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id", ondelete="CASCADE"), index=True)
+    base_version: Mapped[str] = mapped_column(String(100))
+    contract: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    author: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DeploymentRow(Base):
+    """Append-only: the current deployment of an environment is the latest one."""
+
+    __tablename__ = "deployment"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id", ondelete="CASCADE"))
+    environment: Mapped[str] = mapped_column(
+        String(32), ForeignKey("global_environment.name", ondelete="CASCADE")
+    )
+    version: Mapped[str] = mapped_column(String(100))
+    by: Mapped[str] = mapped_column(String(255))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DiscussionThreadRow(Base):
+    __tablename__ = "discussion_thread"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id", ondelete="CASCADE"), index=True)
+    audience: Mapped[str] = mapped_column(String(10), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    created_by: Mapped[str] = mapped_column(String(255), index=True)
+    created_by_name: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class DiscussionMessageRow(Base):
+    __tablename__ = "discussion_message"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    thread_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("discussion_thread.id", ondelete="CASCADE"), index=True
+    )
+    author: Mapped[str] = mapped_column(String(255))
+    author_name: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class NotificationRow(Base):
+    __tablename__ = "notification"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    recipient: Mapped[str] = mapped_column(String(255), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    api_slug: Mapped[str] = mapped_column(String(100))
+    thread_id: Mapped[str] = mapped_column(String(36))
+    audience: Mapped[str] = mapped_column(String(10))
+    actor: Mapped[str] = mapped_column(String(255))
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class VariableRow(Base):
@@ -114,6 +214,7 @@ class VariableValueRow(Base):
 
 class AuditEventRow(Base):
     __tablename__ = "audit_event"
+    __table_args__ = {"info": {"audit_retention_index": True}}
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

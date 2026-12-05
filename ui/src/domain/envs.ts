@@ -52,7 +52,7 @@ export function baseUrlOk(u: string) {
 }
 
 export type BindingStatus = { k: 'ok' } | { k: 'gap'; miss: string[] } | { k: 'none' }
-export function bindingStatus(api: Api, b: Binding | undefined): BindingStatus {
+export function bindingStatus(_api: Api, b: Binding | undefined): BindingStatus {
   if (!b) return { k: 'none' }
   // Credentials are optional: many operations are public or accept alternative schemes.
   return { k: 'ok' }

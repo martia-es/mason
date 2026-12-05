@@ -14,6 +14,7 @@ from catalog.adapters.inbound.http.schemas import (
     FetchContractResponse,
     ImportRequest,
     ImportResponse,
+    TestEvidenceRequest,
     VersionDetail,
     VersionSummary,
     VersionTransitionRequest,
@@ -29,7 +30,12 @@ from catalog.application.errors import (
     VersionAlreadyExists,
     VersionNotFound,
 )
-from catalog.application.use_cases.versions import ImportOpenApiCommand, TransitionOptions
+from catalog.application.use_cases.versions import (
+    ImportOpenApiCommand,
+    ImportResult,
+    TestEvidenceCommand,
+    TransitionOptions,
+)
 from catalog.domain.entities.principal import Principal
 from catalog.domain.exceptions import DomainError, InvalidDeprecation, SunsetNotReached
 from catalog.domain.services.compat import Change, Severity
@@ -44,64 +50,23 @@ def _change(c: Change) -> ChangeResponse:
     )
 
 
-def _parse(body: ImportRequest, request: Request) -> dict[str, Any]:
-    if body.contract is not None:
-        return body.contract
-    if body.contract_url is not None:
-        try:
-            return _c(request).fetch_contract.execute(body.contract_url).contract
-        except ContractFetchFailed as e:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": e.errors}) from e
-    try:
-        parsed = yaml.safe_load(body.contract_yaml or "")
-    except yaml.YAMLError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": [str(e)]}) from e
-    if not isinstance(parsed, dict):
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": ["contract_yaml must be a mapping"]}
-        )
-    return parsed
+def breaking_conflict(e: BreakingChange) -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        {
+            "errors": [
+                (
+                    f"{e.version} breaks {e.against} without a major version bump "
+                    "(semver): publish it as the next major, or make the change compatible"
+                )
+            ],
+            "against": e.against,
+            "changes": [_change(c).model_dump() for c in e.changes],
+        },
+    )
 
 
-@router.post("/contracts/fetch", response_model=FetchContractResponse)
-def fetch_contract(body: FetchContractRequest, request: Request, who: Who) -> FetchContractResponse:
-    """Preview of `contract_url`: downloads and returns the document without saving anything."""
-    try:
-        got = _c(request).fetch_contract.execute(body.url)
-    except ContractFetchFailed as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": e.errors}) from e
-    return FetchContractResponse(source_url=got.source_url, contract=got.contract)
-
-
-@router.post("/apis/import", status_code=status.HTTP_201_CREATED, response_model=ImportResponse)
-def import_openapi(body: ImportRequest, request: Request, who: Who) -> ImportResponse:
-    try:
-        # Authorize BEFORE fetching: an unauthorized caller must not make the server fetch URLs.
-        _c(request).access.authorize_publish(who, body.slug, body.owner_team_id)
-        cmd = ImportOpenApiCommand(body.slug, body.owner_team_id, _parse(body, request))
-        result = _c(request).import_openapi.execute(cmd)
-    except TeamNotFound as e:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, f"Owner team '{e}' does not exist"
-        ) from e
-    except InvalidContract as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": e.errors}) from e
-    except BreakingChange as e:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            {
-                "errors": [
-                    (
-                        f"{e.version} breaks {e.against} without a major version bump "
-                        "(semver): publish it as the next major, or make the change compatible"
-                    )
-                ],
-                "against": e.against,
-                "changes": [_change(c).model_dump() for c in e.changes],
-            },
-        ) from e
-    except (VersionAlreadyExists, ApiAlreadyExists) as e:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"'{e}' already exists") from e
+def import_response(result: ImportResult) -> ImportResponse:
     compat = result.compatibility
     return ImportResponse(
         compatibility=(
@@ -117,6 +82,64 @@ def import_openapi(body: ImportRequest, request: Request, who: Who) -> ImportRes
         api_created=result.api_created,
         version=VersionSummary.from_domain(result.version),
     )
+
+
+def _fetch_contract(url: str, request: Request, who: Principal):
+    c = _c(request)
+    decision = c.rate_limiter.hit(f"contract-fetch:{who.subject}", c.contract_fetch_rate_limit)
+    if not decision.allowed:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Contract fetch rate limit exceeded",
+            headers={"Retry-After": str(decision.retry_after_s)},
+        )
+    try:
+        return c.fetch_contract.execute(url)
+    except ContractFetchFailed as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": e.errors}) from e
+
+
+def _parse(body: ImportRequest, request: Request, who: Principal) -> dict[str, Any]:
+    if body.contract is not None:
+        return body.contract
+    if body.contract_url is not None:
+        return _fetch_contract(body.contract_url, request, who).contract
+    try:
+        parsed = yaml.safe_load(body.contract_yaml or "")
+    except yaml.YAMLError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": [str(e)]}) from e
+    if not isinstance(parsed, dict):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": ["contract_yaml must be a mapping"]}
+        )
+    return parsed
+
+
+@router.post("/contracts/fetch", response_model=FetchContractResponse)
+def fetch_contract(body: FetchContractRequest, request: Request, who: Who) -> FetchContractResponse:
+    """Preview of `contract_url`: downloads and returns the document without saving anything."""
+    got = _fetch_contract(body.url, request, who)
+    return FetchContractResponse(source_url=got.source_url, contract=got.contract)
+
+
+@router.post("/apis/import", status_code=status.HTTP_201_CREATED, response_model=ImportResponse)
+def import_openapi(body: ImportRequest, request: Request, who: Who) -> ImportResponse:
+    try:
+        # Authorize BEFORE fetching: an unauthorized caller must not make the server fetch URLs.
+        _c(request).access.authorize_publish(who, body.slug, body.owner_team_id)
+        cmd = ImportOpenApiCommand(body.slug, body.owner_team_id, _parse(body, request, who))
+        result = _c(request).import_openapi.execute(cmd)
+    except TeamNotFound as e:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"Owner team '{e}' does not exist"
+        ) from e
+    except InvalidContract as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": e.errors}) from e
+    except BreakingChange as e:
+        raise breaking_conflict(e) from e
+    except (VersionAlreadyExists, ApiAlreadyExists) as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"'{e}' already exists") from e
+    return import_response(result)
 
 
 @router.get("/apis/{slug}/versions", response_model=list[VersionSummary])
@@ -164,6 +187,22 @@ def transition_version(
     except DomainError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     return VersionSummary.from_domain(done)
+
+
+@router.put("/apis/{slug}/versions/{version}/test-results", response_model=VersionSummary)
+def record_test_results(
+    slug: str, version: str, body: TestEvidenceRequest, request: Request, who: Who
+) -> VersionSummary:
+    """Record the CI attestation for a draft; it must match the immutable contract hash."""
+    try:
+        _c(request).access.require_api_writer(who, slug)
+        evidence = TestEvidenceCommand(**body.model_dump())
+        found = _c(request).record_test_evidence.execute(slug, version, evidence)
+    except (ApiNotFound, VersionNotFound) as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Version not found") from e
+    except DomainError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    return VersionSummary.from_domain(found)
 
 
 @router.get("/apis/{slug}/diff", response_model=DiffResponse)

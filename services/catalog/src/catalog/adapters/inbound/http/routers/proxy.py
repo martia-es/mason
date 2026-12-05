@@ -82,7 +82,7 @@ def _command(
         actor=who.subject if _c(request).access.enabled else "",
         path_params=body.path_params,
         query=body.query,
-        headers=body.headers,
+        headers={**body.headers, **({"Cookie": "; ".join(f"{k}={v}" for k, v in body.cookies.items())} if body.cookies else {})},
         body=body.body,
         form=body.form,
         multipart=(

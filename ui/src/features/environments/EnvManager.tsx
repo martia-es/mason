@@ -98,7 +98,7 @@ export default function EnvManager({ api, sel, onSel, compact }: { api: Api; sel
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: '380px minmax(0,1fr)' }}>{list}{editor}</div>
-      <VarMatrix scope={api.slug} title="Variables and secrets" hint={<>Only this API. {shared.length} shared <Link className="b" to="/environments" style={{ textDecoration: 'underline' }}>platform variables</Link> are also available; a key here overrides them. Use them as <span className="mono">{'{{KEY}}'}</span> in the base URL.</>} />
+      <VarMatrix scope={api.slug} shared={shared} title="Variables and secrets" hint={<>Rows marked <i>platform</i> are shared by every API and edited on the <Link className="b" to="/environments" style={{ textDecoration: 'underline' }}>Environments</Link> page; a key added here overrides them. Use them as <span className="mono">{'{{KEY}}'}</span> in the base URL.</>} />
     </div>
   )
 }

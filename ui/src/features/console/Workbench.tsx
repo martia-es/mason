@@ -1,31 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banner, Chip, Method, cx } from '../../components/ui'
+import { Banner, Chip, Icon, InfoTip, Method, Select, cx } from '../../components/ui'
+import { FieldTable } from '../../components/FieldTable'
+import { Picker } from '../../components/Picker'
 import { ModalActions, closeModal, openModal, toast } from '../../components/overlay'
 import { qk, queryClient, useAddAudit, useAllVars, useAudit, useBindings, useEnvs, useVars } from '../../data/queries'
 import { repo, type TryInput } from '../../data/repository'
 import { ApiError } from '../../data/http/client'
 import { ENV_POLICY, envPolicy, resolveUrl, varsFor } from '../../domain/envs'
-import { OUT, SCENARIOS, consoleErrorOf, outcomeOf, type ConsoleError } from '../../domain/outcomes'
+import { OUT, SCENARIOS, STATUS_TEXT, consoleErrorOf, outcomeOf, type ConsoleError } from '../../domain/outcomes'
 import { STATUS, latestPub } from '../../domain/rules'
 import { bodyOf, curlOf, hasBody, paramsOf, respOf, type Param } from '../../domain/samples'
 import type { Binding } from '../../domain/types'
 import { highlightJson } from '../../lib/html'
-import { buildUrl, paramValue, type BodyKind, type Draft, type Hit } from './model'
+import { RowsEditor } from './BodyEditor'
+import { MAX_UPLOAD, bodyInput, bodySpec, buildUrl, cookieHeader, cookieParams, extraHeaders, formRows, jsonText, paramValue, partRows, rawType, type BodyKind, type Draft, type Hit, type Row } from './model'
 import { useSession, type SidePanel } from './session'
 
 interface Res { status: number; ms: number; size: number; body: unknown; method: string; url: string; hdr: string; curl: string; headers?: Record<string, string> }
-type Result = ({ err?: undefined } & Res) | { err: ConsoleError } | null
+export type Result = ({ err?: undefined } & Res) | { err: ConsoleError } | null
 interface StreamLine { t: string; kind: 'start' | 'chunk' | 'end' | 'closed' | 'error'; ev?: string; sig?: boolean; /** real data from the service (not the mock's sample) */ raw?: boolean }
 interface StreamState { lines: StreamLine[]; bytes: number; events: number; done: boolean; aborted?: boolean }
 
 const Json = ({ json }: { json: unknown }) => <pre className="code" dangerouslySetInnerHTML={{ __html: highlightJson(json) }} />
 
-const STATUS_TEXT: Record<number, string> = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No content', 301: 'Moved', 302: 'Found', 304: 'Not modified', 400: 'Bad request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not found', 409: 'Conflict', 422: 'Unprocessable', 429: 'Too many requests', 500: 'Server error', 502: 'Bad gateway', 503: 'Unavailable', 504: 'Timeout' }
 
 /** Everything about sending one request. Against the service it goes through the real proxy (which audits and
  *  enforces the environment rules); with the in-memory mock it is simulated. */
-function useRun(h: Hit, env: Binding | undefined, url: string, curl: string, draft: Draft) {
+export function useRun(h: Hit, env: Binding | undefined, url: string, curl: string, draft: Draft) {
   const session = useSession()
   const envs = useEnvs()
   const audit = useAddAudit()
@@ -48,12 +50,12 @@ function useRun(h: Hit, env: Binding | undefined, url: string, curl: string, dra
     const { a, o, v } = h
     const ps = paramsOf(a, o)
     const pick = (loc: Param['loc']) => Object.fromEntries(ps.filter((p) => p.loc === loc).map((p) => [p.name, paramValue(draft.vals, p)] as const).filter(([, x]) => x !== ''))
-    let body: unknown
-    if (hasBody(o)) {
-      if (draft.kind !== 'json') return 'Only JSON bodies can be sent from the console for now. Switch the body type to JSON.'
-      try { body = JSON.parse(draft.vals.body ?? JSON.stringify(bodyOf(a, o)?.json ?? {})) } catch { return 'The JSON body isn’t valid.' }
+    const sent = bodyInput(a, o, draft)
+    if (typeof sent === 'string') return sent
+    return {
+      slug: a.slug, version: v.v, env: env.name, method: o.method, path: o.path, pathParams: pick('path'), query: pick('query'),
+      headers: { ...extraHeaders(draft), ...pick('header'), ...sent.headers, ...(cookieHeader(cookieParams(a, o, draft.vals)) ? { Cookie: cookieHeader(cookieParams(a, o, draft.vals)) } : {}) }, ...(sent.body !== undefined && { body: sent.body }), ...(sent.form && { form: sent.form }), ...(sent.multipart && { multipart: sent.multipart }),
     }
-    return { slug: a.slug, version: v.v, env: env.name, method: o.method, path: o.path, pathParams: pick('path'), query: pick('query'), headers: pick('header'), body }
   }
 
   const fail = (e: unknown) => {
@@ -174,7 +176,7 @@ function useRun(h: Hit, env: Binding | undefined, url: string, curl: string, dra
   return { res, stream, busy, send, stop }
 }
 
-function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft; setDraft: (d: Draft) => void; env: Binding | undefined }) {
+export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft; setDraft: (d: Draft) => void; env: Binding | undefined }) {
   const { a, o } = h
   const ps = paramsOf(a, o)
   const body = bodyOf(a, o)
@@ -183,18 +185,19 @@ function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft; setDra
   const setVal = (k: string, v: string) => setDraft({ ...draft, vals: { ...draft.vals, [k]: v } })
   const field = (p: Param) => (
     <label className="f" key={p.loc + p.name}>
-      <span>{p.name} <span className="faint" style={{ fontWeight: 400 }}>{p.type}{p.req ? ' · required' : ''}</span></span>
-      <input className="input mono" value={paramValue(draft.vals, p)} onChange={(e) => setVal(`${p.loc}:${p.name}`, e.target.value)} autoComplete="off" />
+      <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>{p.name} <span className="faint" style={{ fontWeight: 400 }}>{p.type}{p.req ? ' · required' : ''}</span><InfoTip text={p.desc || `No description is provided for ${p.name}.`} /></span>
+      <input className="input mono" value={paramValue(draft.vals, p)} onChange={(e) => { if (!p.req || e.target.value !== '') setVal(`${p.loc}:${p.name}`, e.target.value) }} autoComplete="off" />
     </label>
   )
   const by = (loc: string) => ps.filter((p) => p.loc === loc)
 
   let pane: React.ReactNode = null
   if (tab === 'params')
-    pane = by('path').length || by('query').length ? (
+    pane = by('path').length || by('query').length || by('cookie').length ? (
       <div className="stack" style={{ gap: 18, maxWidth: 640 }}>
         {by('path').length > 0 && <div className="stack" style={{ gap: 12 }}><span className="faint small b">Path parameters</span>{by('path').map(field)}</div>}
         {by('query').length > 0 && <div className="stack" style={{ gap: 12 }}><span className="faint small b">Query parameters</span>{by('query').map(field)}</div>}
+        {by('cookie').length > 0 && <div className="stack" style={{ gap: 12 }}><span className="faint small b">Cookie parameters</span>{by('cookie').map(field)}</div>}
       </div>
     ) : <p className="muted">This operation has no parameters.</p>
   if (tab === 'headers')
@@ -207,34 +210,57 @@ function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft; setDra
           {hasBody(o) && <div className="tr hov" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><span className="mono">Content-Type</span><span className="mono muted">set from the body type (automatic)</span></div>}
           <div className="tr hov" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><span className="mono">{a.auth[0] === 'apiKey' ? 'X-Api-Key' : 'Authorization'}</span><span className="mono muted">added by Mason · value hidden</span></div>
         </div>
+        <RowsEditor noun="header" nameHint="Header-Name" rows={draft.headers ?? []} onChange={(r) => setDraft({ ...draft, headers: r as Row[] })}
+          hint={<>Extra headers sent with the request. Mason ignores <span className="mono">Host</span>, <span className="mono">Content-Length</span> and hop-by-hop headers, and its own auth wins.</>} />
       </div>
     )
   if (tab === 'body') {
     const kinds: [BodyKind, string][] = [['json', 'JSON'], ['form', 'Form'], ['multipart', 'Multipart'], ['raw', 'Raw']]
+    const bodyFields = o.doc?.body?.fields ?? []
+    const requiredNames = bodyFields.filter((f) => f.required && !/[.\[\]]/.test(f.path)).map((f) => f.path)
+    const descriptions = Object.fromEntries(bodyFields.map((f) => [f.path, f.description]))
+    const setJsonBody = (text: string) => {
+      if (requiredNames.length) {
+        try {
+          const parsed = JSON.parse(text)
+          let prior: Record<string, unknown> = {}
+          try { prior = JSON.parse(jsonText(a, o, draft)) } catch { prior = body?.json && typeof body.json === 'object' && !Array.isArray(body.json) ? body.json as Record<string, unknown> : {} }
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            for (const name of requiredNames) {
+              if (!Object.prototype.hasOwnProperty.call(parsed, name)) parsed[name] = prior[name] ?? ''
+              else if (parsed[name] == null || parsed[name] === '') parsed[name] = prior[name] ?? ''
+            }
+            text = JSON.stringify(parsed, null, 2)
+          }
+        } catch { /* Let the user finish editing temporarily invalid JSON. */ }
+      }
+      setVal('body', text)
+    }
     pane = (
       <div className="stack" style={{ gap: 12, maxWidth: 760 }}>
         <div className="row">
           <div className="seg" role="group" aria-label="Body type">
             {kinds.map(([k, l]) => <button key={k} className={cx(draft.kind === k && 'on')} onClick={() => setDraft({ ...draft, kind: k })}>{l}</button>)}
           </div>
-          <span className="sp" /><span className="faint small">{body ? (body.from === 'contract' ? 'Example from the contract' : 'Example generated from the schema') : ''}</span>
+          <span className="sp" /><span className="faint small">{o.doc?.body && o.doc.body.mediaTypes.length ? `Contract: ${o.doc.body.mediaTypes.join(', ')}` : body ? (body.from === 'contract' ? 'Example from the contract' : 'Example generated from the schema') : ''}</span>
         </div>
-        {draft.kind === 'json' && <textarea className="input mono" rows={9} value={draft.vals.body ?? JSON.stringify(body ? body.json : {}, null, 2)} onChange={(e) => setVal('body', e.target.value)} />}
+        {o.doc?.body && <FieldTable rows={o.doc.body.fields} />}
+        {draft.kind === 'json' && <textarea className="input mono" rows={9} value={jsonText(a, o, draft)} onChange={(e) => setJsonBody(e.target.value)} />}
         {draft.kind === 'form' && (
-          <div className="stack" style={{ gap: 8 }}>
-            <div className="row"><input className="input mono" defaultValue="q" aria-label="Field name" /><input className="input mono" defaultValue="a b&c" aria-label="Field value" /></div>
-            <div className="row"><input className="input mono" defaultValue="tag" aria-label="Field name" /><input className="input mono" defaultValue="x" aria-label="Field value" /></div>
-            <span className="help">Sent as <span className="mono">application/x-www-form-urlencoded</span>.</span>
-          </div>
+          <RowsEditor rows={formRows(a, o, draft)} requiredNames={requiredNames} descriptions={descriptions} onChange={(r) => setDraft({ ...draft, form: r as Row[] })}
+            hint={<>Sent as <span className="mono">application/x-www-form-urlencoded</span>. Repeat a name to send several values.</>} />
         )}
         {draft.kind === 'multipart' && (
+          <RowsEditor files rows={partRows(a, o, draft)} requiredNames={requiredNames} descriptions={descriptions} onChange={(r) => setDraft({ ...draft, parts: r })}
+            hint={<>Files go in as parts, up to {MAX_UPLOAD / 1024} KB in total. Mason creates the multipart boundary.</>} />
+        )}
+        {draft.kind === 'raw' && (
           <div className="stack" style={{ gap: 8 }}>
-            <div className="row"><input className="input mono" defaultValue="title" aria-label="Part name" /><input className="input mono" defaultValue="Report" aria-label="Part value" /></div>
-            <div className="row"><input className="input mono" defaultValue="doc" aria-label="Part name" /><input className="input" type="file" aria-label="File" /></div>
-            <span className="help">Files go in as parts, up to 256 KB in total. Mason creates the multipart boundary.</span>
+            <input className="input mono" style={{ maxWidth: 320 }} value={rawType(o, draft)} aria-label="Content-Type" onChange={(e) => setDraft({ ...draft, rawType: e.target.value })} />
+            <textarea className="input mono" rows={6} placeholder="Raw text" value={draft.raw ?? ''} onChange={(e) => setDraft({ ...draft, raw: e.target.value })} />
           </div>
         )}
-        {draft.kind === 'raw' && <textarea className="input mono" rows={6} placeholder="Raw text" />}
+        <span className="help">Use <span className="mono">{'{{KEY}}'}</span> in any value to fill it from the environment’s variables. Secret variables can’t be used here.</span>
       </div>
     )
   }
@@ -267,7 +293,7 @@ function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft; setDra
   )
 }
 
-function ResponsePane({ h, run, left }: { h: Hit; run: ReturnType<typeof useRun>; left: number }) {
+function ResponsePane({ h, run, left, onHide }: { h: Hit; run: ReturnType<typeof useRun>; left: number; onHide: () => void }) {
   const { a, o } = h
   const { res, stream, busy } = run
   const session = useSession()
@@ -354,10 +380,11 @@ function ResponsePane({ h, run, left }: { h: Hit; run: ReturnType<typeof useRun>
         {tabs.map(([k, l]) => <button key={k} className={cx('rtab', tab === k && 'on')} onClick={() => setTab(k)}>{l}</button>)}
         <span className="row" style={{ gap: 10, marginBottom: 6 }}>{status}</span><span className="sp" />
         {!repo().tryOperation && <label className="row small muted" style={{ gap: 8, marginBottom: 6 }}>Mock only
-          <select className="input" style={{ width: 210, height: 30 }} aria-label="Simulate an outcome" value={session.scenario} onChange={(e) => session.set({ scenario: e.target.value })}>
+          <Select className="input" style={{ width: 210, height: 30 }} aria-label="Simulate an outcome" value={session.scenario} onChange={(e) => session.set({ scenario: e.target.value })}>
             {SCENARIOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
+          </Select>
         </label>}
+        <button className="btn ghost sm" style={{ marginBottom: 6 }} onClick={onHide} aria-label="Hide response">Hide ✕</button>
       </div>
       <div style={{ paddingTop: 16 }}>{body}</div>
     </>
@@ -376,8 +403,9 @@ export default function Workbench({ h, single, side, onSide, draft, setDraft }: 
   const env = bindings.find((b) => b.name === session.envByApi[a.slug]) ?? bindings[0]
   const base = env ? resolveUrl(env.url, env.name, varsFor(shared, own)) : '{BASE_URL}'
   const url = useMemo(() => buildUrl(base, a, o, draft.vals), [base, a, o, draft.vals])
-  const body = bodyOf(a, o)
-  const run = useRun(h, env, url, curlOf(a, o, base, body ? body.json : null), draft)
+  const run = useRun(h, env, url, curlOf(a, o, base, bodySpec(a, o, draft)), draft)
+  const [hideResp, setHideResp] = useState(false)
+  useEffect(() => { if (run.busy) setHideResp(false) }, [run.busy])
   const retired = a.status === 'retired'
   const pol = env ? envPolicy(envs, env.name) : 'open'
 
@@ -398,16 +426,14 @@ export default function Workbench({ h, single, side, onSide, draft, setDraft }: 
             <h2 className="ell" style={{ minWidth: 0 }} title={o.summary}>{o.summary || <span className="faint">No summary in the contract</span>}</h2>
             {o.stream && <Chip>stream</Chip>}
             <span className="sp" />
-            <button className={cx('btn sm', side === 'env' ? 'dark' : 'sec')} style={{ flex: 'none' }} aria-pressed={side === 'env'} onClick={() => onSide(side === 'env' ? null : 'env')}>Environments</button>
-            <button className={cx('btn sm', side === 'docs' ? 'dark' : 'sec')} style={{ flex: 'none' }} aria-pressed={side === 'docs'} onClick={() => onSide(side === 'docs' ? null : 'docs')}>Docs</button>
+            <button className={cx('btn ghost sm', side === 'docs' && 'dark')} style={{ flex: 'none', padding: '6px 8px' }} aria-label="Documentation" title="Documentation" aria-pressed={side === 'docs'} onClick={() => onSide(side === 'docs' ? null : 'docs')}>{Icon.book()}</button>
           </div>
           {notice}
           <div className="urlbar">
             <Method m={o.method} big />
-            <select className="input" style={{ width: 132, height: 40 }} aria-label="Environment" value={env?.name ?? ''} onChange={(e) => session.pickEnv(a.slug, e.target.value)}>
-              {bindings.map((b) => <option key={b.name}>{b.name}</option>)}
-              {!bindings.length && <option value="">none</option>}
-            </select>
+            {bindings.length ? (
+              <Picker label="Environment" value={env?.name ?? ''} placeholder="Choose environment" options={bindings.map((b) => ({ value: b.name, label: b.name, dot: true }))} onChange={(name) => session.pickEnv(a.slug, name)} footer={<Link key="manage" className="env-menu-manage" to="/environments"><span>＋</span> Manage environments</Link>} />
+            ) : <button className="btn sec" style={{ height: 40, flex: 'none' }} onClick={() => onSide('env')}>+ Create environment</button>}
             <div className="urlbox" title={url}><span className="ell">{url}</span></div>
             <button className="btn pri" style={{ height: 40 }} disabled={!env || retired} onClick={() => run.send(false)}>Send</button>
             <button className="btn sec" style={{ height: 40 }} disabled={!env || retired} onClick={() => run.send(true)}>Stream</button>
@@ -415,12 +441,12 @@ export default function Workbench({ h, single, side, onSide, draft, setDraft }: 
           <div className="row small muted">
             {!repo().tryOperation && <span>{session.left} of 30 requests left this minute</span>}
             {env && pol !== 'open' && <span className="chip c-sand">{env.name}: {ENV_POLICY[pol].label.toLowerCase()}</span>}
-            {!env && <span>· <button className="b" style={{ textDecoration: 'underline', background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'inherit' }} onClick={() => onSide('env')}>Set up an environment</button> to send requests</span>}
+            
           </div>
         </div>
         <RequestPane h={h} draft={draft} setDraft={setDraft} env={env} />
       </div>
-      <div className="ep-resp"><ResponsePane h={h} run={run} left={session.left} /></div>
+      {!hideResp && (run.busy || run.res || run.stream) && <div className="ep-resp"><ResponsePane h={h} run={run} left={session.left} onHide={() => setHideResp(true)} /></div>}
     </section>
   )
 }

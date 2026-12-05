@@ -63,8 +63,21 @@ class PutGlobalEnvironment:
     def __init__(self, globals_: GlobalEnvironmentRepository) -> None:
         self._globals = globals_
 
-    def execute(self, name: str, description: str, console_rule: str) -> GlobalEnvironment:
-        env = GlobalEnvironment(name, description, console_rule)  # type: ignore[arg-type]
+    def execute(
+        self,
+        name: str,
+        description: str,
+        console_rule: str,
+        requires_published: bool = False,
+        requires_deployed_in: str | None = None,
+    ) -> GlobalEnvironment:
+        env = GlobalEnvironment(
+            name,
+            description,
+            console_rule,  # type: ignore[arg-type]
+            requires_published,
+            requires_deployed_in,
+        )
         self._globals.put(env)
         return env
 

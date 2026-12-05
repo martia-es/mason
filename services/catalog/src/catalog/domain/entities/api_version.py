@@ -33,6 +33,7 @@ class ApiVersion:
     deprecated_at: datetime | None = None
     sunset: date | None = None  # last day clients can rely on it
     successor: str | None = None  # version consumers should migrate to
+    test_evidence: dict[str, Any] | None = None
 
     def deprecate(
         self, *, today: date, sunset: date | None = None, successor: str | None = None

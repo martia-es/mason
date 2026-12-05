@@ -107,3 +107,52 @@ def test_curl_uses_placeholders_never_real_secrets_and_quotes_safely() -> None:
     assert "Authorization: Bearer $ACCESS_TOKEN" in by_id["getOrder"].curl
     assert '-u "$USERNAME:$PASSWORD"' in by_id["deleteOrder"].curl
     assert "Authorization" not in by_id["listOrders"].curl  # pública
+
+
+def test_schema_fields_flatten_nested_arrays_allof_and_constraints() -> None:
+    from catalog.domain.services.schema_tools import schema_fields
+
+    schema = {
+        "type": "object",
+        "required": ["id", "items"],
+        "properties": {
+            "id": {"type": "string", "format": "uuid", "description": "The **id**."},
+            "qty": {"type": "integer", "minimum": 1, "maximum": 9, "default": 1},
+            "address": {
+                "allOf": [
+                    {"type": "object", "properties": {"city": {"type": "string"}}},
+                    {"required": ["city"], "properties": {"zip": {"type": ["string", "null"]}}},
+                ]
+            },
+            "items": {
+                "type": "array",
+                "items": {"type": "object", "properties": {"sku": {"type": "string"}}},
+            },
+        },
+    }
+    rows = {r.path: r for r in schema_fields(schema)}
+    assert list(rows) == [
+        "id",
+        "qty",
+        "address",
+        "address.city",
+        "address.zip",
+        "items",
+        "items[].sku",
+    ]
+    assert rows["id"].required and rows["id"].type == "string (uuid)"
+    assert rows["qty"].constraints == ["min 1", "max 9", "default 1"]
+    assert rows["address.city"].required and "nullable" in rows["address.zip"].constraints
+    assert rows["items"].type == "array<object>"
+
+
+def test_schema_fields_are_bounded() -> None:
+    from catalog.domain.services.schema_tools import MAX_FIELDS, schema_fields
+
+    wide = {"type": "object", "properties": {f"f{i}": {"type": "string"} for i in range(500)}}
+    assert len(schema_fields(wide)) == MAX_FIELDS
+    deep: dict = {"type": "string"}
+    for _ in range(30):
+        deep = {"type": "object", "properties": {"n": deep}}
+    assert len(schema_fields(deep)) <= 6
+    assert schema_fields(None) == [] and schema_fields("x") == []

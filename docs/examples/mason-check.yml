@@ -1,0 +1,51 @@
+# Example GitHub Action: block pull requests that would break the contract published in Mason,
+# and comment the result on the PR. Copy it to .github/workflows/ in the API's repository.
+#
+# Secrets: MASON_URL (e.g. https://mason.example.com) and MASON_TOKEN (a bearer token).
+name: mason-check
+on:
+  pull_request:
+    paths: ["openapi.yaml"]   # your contract file
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      MASON_URL: ${{ secrets.MASON_URL }}
+      MASON_TOKEN: ${{ secrets.MASON_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      # mason.py only needs the standard library: fetch it from your Mason repository or vendor it.
+      - run: curl -fsSL "$MASON_CLI_URL" -o mason.py
+        env: { MASON_CLI_URL: "${{ vars.MASON_CLI_URL }}" }
+      - name: Check the contract
+        id: check
+        run: |
+          set +e
+          python mason.py check openapi.yaml --api orders --format markdown > comment.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - name: Comment on the pull request
+        uses: marocchino/sticky-pull-request-comment@v2
+        with: { path: comment.md }
+      - name: Fail if the contract cannot be published
+        if: steps.check.outputs.code != '0'
+        run: exit 1
+
+  drift:  # on main: does the code still match what production serves?
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      MASON_URL: ${{ secrets.MASON_URL }}
+      MASON_TOKEN: ${{ secrets.MASON_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: curl -fsSL "${{ vars.MASON_CLI_URL }}" -o mason.py
+      - run: python mason.py drift openapi.yaml --api orders --env prod

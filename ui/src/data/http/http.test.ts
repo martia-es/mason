@@ -62,6 +62,9 @@ function fakeService() {
     { version: '2.3.0', lifecycle: 'deprecated', contract_sha256: 'h1', lint_score: 100, created_at: '2026-10-01T00:00:00Z', sunset: '2027-01-01', successor: '2.4.0', lint_findings: [] },
   ]
   const globals: { name: string; description: string; console_rule: string }[] = []
+  const drafts: unknown[] = []
+  const consumerCases: any[] = []
+  const deployed: { environment: string; version: string; by: string; at: string }[] = []
   const vars: Record<string, { key: string; is_secret: boolean; values: Record<string, string> }[]> = { '*': [], payments: [] }
   const contract = { paths: { '/payments': { get: { summary: 'List' } } }, components: { securitySchemes: { bearer: {} } } }
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
@@ -71,10 +74,29 @@ function fakeService() {
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     calls.push({ method, path, body })
+    if (path === '/designer/generate') return json({ contract: { openapi: '3.1.0', info: { title: body.resource } } })
     if (path.startsWith('/apis?')) return json({ items: [api], total: 1, limit: 100, offset: 0 })
     if (path === '/apis/payments') return json(api)
+    if (path === '/apis/payments/consumer-tests') {
+      if (method === 'GET') return json(consumerCases)
+      if (method === 'POST') {
+        const row = { ...body, id: 'case-1', submitted_by: 'consumer', request: { path_params: body.path_params, query: body.query, body: body.body }, approved: false, created_at: '2026-12-01T00:00:00Z' }
+        consumerCases.push(row); return json(row, 201)
+      }
+    }
+    const consumerCase = path.match(/^\/apis\/payments\/consumer-tests\/([^/]+)(?:\/(approve))?$/)
+    if (consumerCase) {
+      const row = consumerCases.find((c) => c.id === consumerCase[1])
+      if (!row) return json({ detail: 'not found' }, 404)
+      if (method === 'POST' && consumerCase[2]) { row.approved = true; return json(row) }
+      if (method === 'DELETE') { consumerCases.splice(consumerCases.indexOf(row), 1); return new Response(null, { status: 204 }) }
+    }
     if (path === '/apis/payments/versions') return json(versions)
     if (path === '/apis/payments/versions/2.4.0') return json({ ...versions[0], contract })
+    if (/^\/apis\/payments\/versions\/[^/]+\/test-results$/.test(path) && method === 'PUT') return json({ version: '2.5.0', lifecycle: 'draft' })
+    if (/^\/apis\/payments\/versions\/[^/]+\/lifecycle$/.test(path) && method === 'POST') return json({ version: '2.5.0', lifecycle: body.target })
+    if (path === '/apis/payments/versions/2.4.0/docs')
+      return json({ operations: [{ method: 'GET', path: '/payments', description: 'Lists **payments**.', parameters: [{ name: 'limit', location: 'query', required: false, description: '', type: 'integer', example: 10 }], request_body: null, responses: [{ status: '200', description: 'OK', media_type: 'application/json', example: [], example_source: 'generated', fields: [] }] }] })
     const env = path.match(/^\/apis\/payments\/environments(?:\/(\w+))?$/)
     if (env) {
       if (method === 'GET') return json(envs.payments)
@@ -99,6 +121,29 @@ function fakeService() {
       if (method === 'PUT') { const row = { key: vr[2], ...body }; vars[scope] = [...list.filter((v) => v.key !== vr[2]), row]; return json(fill(row)) }
       if (method === 'DELETE') { vars[scope] = list.filter((v) => v.key !== vr[2]); return new Response(null, { status: 204 }) }
     }
+    const draftRoute = path.match(/^\/apis\/payments\/drafts(?:\/(\w+))?(\/publish)?$/)
+    if (draftRoute) {
+      const analysis = (breaking: number) => ({
+        errors: [], lint_score: 90, lint_findings: [], breaking, warnings: 0, suggested_version: breaking ? '3.0.0' : '2.4.1', modified: breaking > 0,
+        changes: breaking ? [{ rule: 'response-prop-removed', severity: 'breaking', location: 'GET /payments', message: "property 'id' removed" }] : [],
+      })
+      const base = { id: 'd1', base_version: '2.4.0', author: 'me', updated_at: '2026-11-29T10:00:00Z' }
+      const contract = { openapi: '3.1.0', info: { version: '2.4.0' } }
+      if (method === 'POST' && !draftRoute[1]) { drafts.push(base); return json({ ...base, contract, analysis: analysis(0) }, 201) }
+      if (method === 'GET' && !draftRoute[1]) return json(drafts)
+      if (method === 'GET') return json({ ...base, contract, analysis: analysis(0) })
+      if (method === 'PUT') return json({ ...base, contract: { ...contract, info: { version: '3.0.0' } }, analysis: analysis(1) })
+      if (draftRoute[2]) { drafts.splice(0); return json(api, 201) }
+      if (method === 'DELETE') { drafts.splice(0); return new Response(null, { status: 204 }) }
+    }
+    const promote = path.match(/^\/apis\/payments\/environments\/(\w+)\/deployments$/)
+    if (promote && method === 'POST') {
+      if (promote[1] === 'prod') return json({ detail: "2.4.0 must be deployed in 'staging' before 'prod'" }, 409)
+      const changed = !deployed.some((d) => d.environment === promote[1] && d.version === body.version)
+      if (changed) deployed.push({ environment: promote[1], version: body.version, by: 'me', at: '2026-11-29T10:00:00Z' })
+      return json({ environment: promote[1], version: body.version, by: 'me', at: '2026-11-29T10:00:00Z', changed, previous: null }, changed ? 201 : 200)
+    }
+    if (path === '/apis/payments/deployments') return json(deployed)
     if (path.startsWith('/users')) {
       const q = new URL('http://x' + path).searchParams.get('q')?.toLowerCase() ?? ''
       const all = [{ subject: 'uuid-1', email: 'alice@example.com', name: 'Alice Dev' }, { subject: 'uuid-2', email: 'bob@example.com', name: '' }]
@@ -142,7 +187,7 @@ describe('http repository', () => {
     const { repo } = make()
     const [a] = await repo.listApis()
     expect(a).toMatchObject({ slug: 'payments', owner: 'team-payments', status: 'published', auth: ['bearer'], repoUrl: '' })
-    expect(a.ops).toEqual([{ method: 'GET', path: '/payments', summary: 'List', stream: false }])
+    expect(a.ops).toMatchObject([{ method: 'GET', path: '/payments', summary: 'List', stream: false }])
     expect(a.versions.map((v) => v.v)).toEqual(['2.4.0', '2.3.0']) // newest first
     expect(a.versions[0].fin).toEqual([['security', 0, 'No security']])
     expect(a.versions[1]).toMatchObject({ status: 'deprecated', sunset: '2027-01-01', successor: '2.4.0' })
@@ -202,8 +247,37 @@ describe('http repository', () => {
     const { repo, svc } = make()
     await repo.createEnv({ name: 'prod', desc: 'Live', policy: 'readonly' })
     await repo.updateEnv('prod', { policy: 'confirm' })
-    expect(svc.globals).toEqual([{ name: 'prod', description: 'Live', console_rule: 'confirm' }])
-    expect(await repo.listEnvs()).toEqual([{ name: 'prod', desc: 'Live', policy: 'confirm' }])
+    expect(svc.globals).toEqual([{ name: 'prod', description: 'Live', console_rule: 'confirm', requires_published: false, requires_deployed_in: null }])
+    expect(await repo.listEnvs()).toEqual([{ name: 'prod', desc: 'Live', policy: 'confirm', requiresPublished: false }])
+  })
+
+  it('keeps an environment’s promotion rules when something else about it is edited', async () => {
+    const { repo, svc } = make()
+    svc.globals.push({ name: 'prod', description: '', console_rule: 'open', requires_published: true, requires_deployed_in: 'staging' } as never)
+    await repo.updateEnv('prod', { policy: 'readonly' }) // the service replaces the whole environment on PUT
+    expect(svc.globals[0]).toMatchObject({ console_rule: 'readonly', requires_published: true, requires_deployed_in: 'staging' })
+    expect(await repo.listEnvs()).toEqual([{ name: 'prod', desc: '', policy: 'readonly', requiresPublished: true, requiresDeployedIn: 'staging' }])
+    await repo.updateEnv('prod', { requiresDeployedIn: undefined })
+    expect(svc.globals[0]).toMatchObject({ requires_deployed_in: null })
+  })
+
+  it('evolves a contract through drafts and records deployments', async () => {
+    const { repo, svc } = make()
+    const d = await repo.drafts!.open('payments', '2.4.0')
+    expect(d).toMatchObject({ id: 'd1', base: '2.4.0', author: 'me' })
+    expect(JSON.parse(d.text)).toEqual({ openapi: '3.1.0', info: { version: '2.4.0' } })
+    expect(d.analysis).toMatchObject({ errors: [], lintScore: 90, suggestedVersion: '2.4.1', changes: [] })
+    const saved = await repo.drafts!.save('payments', 'd1', 'openapi: 3.1.0\ninfo:\n  version: 3.0.0\n')
+    expect(svc.calls.at(-1)).toMatchObject({ method: 'PUT', path: '/apis/payments/drafts/d1', body: { contract_yaml: 'openapi: 3.1.0\ninfo:\n  version: 3.0.0\n' } })
+    expect(saved.analysis).toMatchObject({ breaking: 1, suggestedVersion: '3.0.0', changes: [{ rule: 'response-prop-removed', severity: 'breaking' }] })
+    expect((await repo.drafts!.list('payments')).map((x) => x.id)).toEqual(['d1'])
+    await repo.drafts!.publish('payments', 'd1')
+    expect(await repo.drafts!.list('payments')).toEqual([])
+
+    expect(await repo.deployments!.promote('payments', 'dev', '2.4.0')).toEqual({ changed: true })
+    expect(await repo.deployments!.promote('payments', 'dev', '2.4.0')).toEqual({ changed: false })
+    await expect(repo.deployments!.promote('payments', 'prod', '2.4.0')).rejects.toThrow(/must be deployed in 'staging'/)
+    expect(await repo.deployments!.current('payments')).toEqual([{ env: 'dev', version: '2.4.0', by: 'me', at: '2026-11-29T10:00:00Z' }])
   })
 
   it('keeps variables per scope in the service: global under * and each API under its slug', async () => {
@@ -237,6 +311,23 @@ describe('http repository', () => {
     expect(r).toMatchObject({ status: 200, ms: 12, body: '{"ok":true}', binary: false, request: { headers: { Authorization: '***' } } })
   })
 
+  it('forwards form and multipart bodies as the proxy expects them', async () => {
+    const { repo, svc } = make()
+    await repo.tryOperation!({ ...input, method: 'POST', form: { q: 'a b', tag: ['x', 'y'] } })
+    const multipart = [{ name: 't', value: 'v' }, { name: 'f', content_base64: 'aGk=', filename: 'a.txt' }]
+    await repo.tryOperation!({ ...input, method: 'POST', multipart })
+    const sent = svc.calls.filter((c) => c.path.endsWith('/try')).map((c) => c.body)
+    expect(sent[0]).toMatchObject({ form: { q: 'a b', tag: ['x', 'y'] } })
+    expect(sent[0]).not.toHaveProperty('body')
+    expect(sent[1]).toMatchObject({ multipart })
+  })
+
+  it('puts what the contract documents on each operation', async () => {
+    const { repo } = make()
+    const [a] = await repo.listApis()
+    expect(a.ops[0].doc).toMatchObject({ description: 'Lists **payments**.', params: [{ name: 'limit', loc: 'query', example: 10 }], responses: [{ status: '200' }] })
+  })
+
   it('surfaces the proxy refusal, such as a read-only environment', async () => {
     const { repo } = make()
     await expect(repo.tryOperation!({ ...input, env: 'prod', method: 'POST' })).rejects.toMatchObject({ status: 403, message: expect.stringMatching(/read-only/) })
@@ -253,14 +344,42 @@ describe('http repository', () => {
     ])
   })
 
-  it('shows the lint policies in force and refuses to edit them', async () => {
+  it('asks the service to generate a contract from a pattern', async () => {
+    const { svc, repo } = make()
+    const text = await repo.designer!.generate({ pattern: 'crud', resource: 'Label' })
+    expect(JSON.parse(text).info.title).toBe('Label')
+    expect(svc.calls.at(-1)).toMatchObject({ method: 'POST', path: '/designer/generate', body: { pattern: 'crud' } })
+  })
+
+  it('reads the lint policies in force', async () => {
     const { repo } = make()
-    expect(repo.policiesReadOnly).toBe(true)
     expect(await repo.listPolicies()).toEqual({
       default: { threshold: '', rules: {} },
       'team-payments': { threshold: '85', rules: { 'operation-id': { enabled: true, severity: 'error' }, 'request-example': { enabled: false, severity: 'warning' } } },
     })
-    await expect(repo.savePolicy('default', { threshold: '', rules: {} })).rejects.toThrow(/managed as code/)
+  })
+
+  it('submits, lists and approves consumer test cases', async () => {
+    const { svc, repo } = make()
+    const input = { method: 'GET', path: '/payments', path_params: {}, query: {}, body: null, expected_status: 200, expected_body: [] }
+    const submitted = await repo.consumerTests!.submit('payments', input)
+    expect(submitted).toMatchObject({ id: 'case-1', approved: false, expected_status: 200 })
+    expect(await repo.consumerTests!.list('payments')).toHaveLength(1)
+    await repo.consumerTests!.approve('payments', submitted.id)
+    expect((await repo.consumerTests!.list('payments'))[0]!.approved).toBe(true)
+    expect(svc.calls.map((c) => [c.method, c.path])).toContainEqual(['POST', '/apis/payments/consumer-tests/case-1/approve'])
+  })
+
+  it('posts the CI report before publishing a version', async () => {
+    const { svc, repo } = make()
+    await repo.advanceVersion('payments', '2.5.0', 'published', undefined, {
+      contract_sha256: 'a'.repeat(64), covered_operations: ['GET /payments'], owner_tests_total: 1, owner_tests_passed: 1,
+    })
+    expect(svc.calls.map((c) => [c.method, c.path])).toContainEqual(['PUT', '/apis/payments/versions/2.5.0/test-results'])
+    expect(svc.calls.map((c) => [c.method, c.path])).toContainEqual(['POST', '/apis/payments/versions/2.5.0/lifecycle'])
+    const reportIndex = svc.calls.findIndex((c) => c.path === '/apis/payments/versions/2.5.0/test-results')
+    const lifecycleIndex = svc.calls.findIndex((c) => c.path === '/apis/payments/versions/2.5.0/lifecycle')
+    expect(reportIndex).toBeLessThan(lifecycleIndex)
   })
 })
 

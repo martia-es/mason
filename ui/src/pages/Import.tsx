@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Card, Chip, Icon, Method, Score, cx } from '../components/ui'
+import { Link, useNavigate } from 'react-router-dom'
+import { Card, Chip, Icon, Method, Score, Select, cx } from '../components/ui'
 import { toast } from '../components/overlay'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { useApis, useEnvs, useFetchContract, useImportVersion, usePolicies, useSaveBinding, useTeams } from '../data/queries'
@@ -34,6 +34,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
   const [ownerPick, setOwnerPick] = useState('')
   const [drag, setDrag] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
+  const navigate = useNavigate()
   const [serverErr, setServerErr] = useState('')
 
   // The teams you can publish for: yours (all of them for a platform admin). The service enforces it too.
@@ -91,7 +92,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
     run.mutate(
       { slug, owner: ex ? ex.owner : owner, name: sp.title!, desc: sp.desc || 'Imported contract.', v: sp.version!, auth: ['bearer'], ops, tags: sp.tags, fin, contract: text },
       { onError: (e) => setServerErr(e.message), onSuccess: () => { setServerErr(''); if (!ex) autoBind(slug, sp)
-        ; setDone({ name: sp.title!, v: sp.version!, slug, owner: ex ? ex.owner : owner, created: !ex, fs, n: ops.length, score }); toast(ex ? 'New version imported as a draft' : 'API imported as a draft') } },
+        ; setDone({ name: sp.title!, v: sp.version!, slug, owner: ex ? ex.owner : owner, created: !ex, fs, n: ops.length, score }); toast(ex ? 'New version imported as a draft' : 'API imported as a draft'); navigate(`/apis/${slug}/versions`) } },
     )
   }
 
@@ -213,9 +214,9 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
             <div className="lbl">2 · Details</div>
             <label className="f">Slug<input className="input mono" value={st.slug} onChange={(e) => setSlugInput(e.target.value)} placeholder="shipping-labels" autoComplete="off" /><span className="help">{hint}</span></label>
             <label className="f">Owner team
-              <select className="input" disabled={!!st.ex || !choices.length} value={st.ex ? st.ex.owner : owner} onChange={(e) => setOwnerPick(e.target.value)}>
+              <Select className="input" aria-label="Owner team" disabled={!!st.ex || !choices.length} value={st.ex ? st.ex.owner : owner} onChange={(e) => setOwnerPick(e.target.value)}>
                 {choices.map((t) => <option key={t.slug} value={t.slug}>{t.name} · {t.slug}</option>)}
-              </select>
+              </Select>
               <span className="help">{st.ex && !done ? 'Kept from the existing API.' : noTeam ? <>You are not on any team yet. <Link to="/teams">Create one in Teams</Link>, or ask an owner to add you.</> : 'The team people ask when the docs are not enough.'}</span>
             </label>
           </div>

@@ -1,9 +1,10 @@
 import { Suspense, createContext, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, NavLink, Outlet, useMatch, useMatches } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch, useMatches, useNavigate } from 'react-router-dom'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { OverlayHost } from '../components/overlay'
 import { Icon, cx } from '../components/ui'
+import { useMarkNotificationRead, useNotifications } from '../data/queries'
 
 const CrumbSlot = createContext<HTMLElement | null>(null)
 
@@ -28,8 +29,7 @@ export function Crumb({ items }: { items: { to?: string; label: ReactNode }[] })
 const NAV = [
   { to: '/', label: 'Catalog', match: ['/', '/apis/*'], icon: <><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="11" y="3" width="6" height="6" rx="1.5" /><rect x="3" y="11" width="6" height="6" rx="1.5" /><rect x="11" y="11" width="6" height="6" rx="1.5" /></> },
   { to: '/endpoints', label: 'Endpoints', icon: <path d="M3 7h12M12 4l3 3-3 3M17 13H5M8 10l-3 3 3 3" /> },
-  { to: '/new', label: 'New API', icon: <path d="M10 4v12M4 10h12" /> },
-  { to: '/policies', label: 'Policies', icon: <><path d="M4 4h12M4 8h8M4 12h12M4 16h7" /><circle cx="14" cy="8" r="1.5" fill="currentColor" stroke="none" /></> },
+  { to: '/inbox', label: 'Private messages', icon: <><path d="M3 5h14v11H8l-5 3z" /><path d="M7 9h6M7 12h4" /></> },
   { to: '/environments', label: 'Environments', icon: <path d="M10 3 3 6.5 10 10l7-3.5zM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5" /> },
   { to: '/teams', label: 'Teams', icon: <><circle cx="7" cy="7" r="3" /><path d="M2.5 17c.4-2.6 2-4 4.5-4s4.1 1.4 4.5 4M13 5.5a2.5 2.5 0 010 5M14 13c2.1.2 3.3 1.5 3.5 4" /></> },
   { to: '/migrations', label: 'Migrations', icon: <path d="M4 4h12v12H4zM7 8h6M7 12h4M10 1.5v3M7 1.5v3" /> },
@@ -48,11 +48,15 @@ function NavItem({ item }: { item: (typeof NAV)[number] }) {
   )
 }
 
-function Foot() {
-  const me = useCurrentUser()
-  return me.signOut
-    ? <div className="foot"><button className="btn sec sm" onClick={me.signOut}>Sign out</button></div>
-    : <div className="foot">Local mode · no sign-in</div>
+function Foot({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  return (
+    <div className="foot">
+      <button className="collapse" onClick={onToggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+        {Icon.nav(collapsed ? <path d="M8 5l5 5-5 5" /> : <path d="M12 5l-5 5 5 5" />)}
+        <span className="lbl">Collapse</span>
+      </button>
+    </div>
+  )
 }
 
 function Profile() {
@@ -60,25 +64,72 @@ function Profile() {
   return <Link className="profile" to="/me"><span className="av">{me.initials}</span><span>{me.name}</span></Link>
 }
 
+function NotificationBell() {
+  const [open, setOpen] = useState(false)
+  const inbox = useNotifications()
+  const markRead = useMarkNotificationRead()
+  const navigate = useNavigate()
+  const unread = inbox.data?.unreadCount ?? 0
+  return (
+    <div className="notification-bell">
+      <button className="notification-bell__trigger" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+        aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+        {unread > 0 && <span className="notification-bell__count">{unread > 9 ? '9+' : unread}</span>}
+      </button>
+      {open && <section className="notification-popover" aria-label="Notifications">
+        <header><b>Notifications</b>{unread > 0 && <span>{unread} unread</span>}</header>
+        {inbox.isPending && <p className="notification-empty">Loading notifications…</p>}
+        {inbox.isError && <p className="notification-empty">Notifications are unavailable right now.</p>}
+        {inbox.data?.items.length === 0 && <p className="notification-empty">You’re all caught up.</p>}
+        {inbox.data && inbox.data.items.length > 0 && <div className="notification-list">
+          {inbox.data.items.map((item) => <button key={item.id} className={cx('notification-item', !item.readAt && 'unread')}
+            onClick={() => {
+              if (!item.readAt) markRead.mutate(item.id)
+              setOpen(false)
+              navigate(item.kind === 'consumer_test'
+                ? `/apis/${item.apiSlug}/consumer-tests?filter=pending`
+                : `/apis/${item.apiSlug}/discussions?audience=${item.audience}&thread_id=${item.threadId}`)
+            }}>
+            <span className="notification-item__dot" />
+            <span className="notification-item__copy"><b>{item.title}</b><small>{item.actor} · {item.body}</small><time>{new Date(item.createdAt).toLocaleString()}</time></span>
+          </button>)}
+        </div>}
+      </section>}
+    </div>
+  )
+}
+
 export default function AppShell() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('mason.side') === '1' } catch { return false }
+  })
+  const toggle = () => setCollapsed((c) => {
+    try { localStorage.setItem('mason.side', c ? '0' : '1') } catch { /* ignore */ }
+    return !c
+  })
   const bleed = useMatches().some((m) => (m.handle as { bleed?: boolean } | undefined)?.bleed)
+  const isWorkflow = !!useMatch('/workflows')
   return (
     <CrumbSlot.Provider value={slot}>
       <div className="app">
-        <aside className="side">
+        <aside className={cx('side', collapsed && 'collapsed')}>
           <Link className="brand" to="/"><img src="/logo.png" alt="" /><span>Mason</span></Link>
           {NAV.map((n) => <NavItem key={n.to} item={n} />)}
-          <Foot />
+          <Foot collapsed={collapsed} onToggle={toggle} />
         </aside>
         <div className="main">
           <header className="top">
             <div className="crumb" ref={setSlot} />
-            <Profile />
+            <div className="top__account">
+              <NotificationBell />
+              <Profile />
+            </div>
           </header>
-          <div className={cx('content', bleed && 'bleed')} id="content">
+          <div className={cx('content', bleed && 'bleed', isWorkflow && 'workflow-content')} id="content">
             <Suspense fallback={<div className="page"><div className="muted">Loading…</div></div>}>
-              {bleed ? <Outlet /> : <div className="page"><Outlet /></div>}
+              {bleed || isWorkflow ? <Outlet /> : <div className="page"><Outlet /></div>}
             </Suspense>
           </div>
         </div>

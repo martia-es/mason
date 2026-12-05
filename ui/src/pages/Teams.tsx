@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Card, Chip, Empty, StatusChip } from '../components/ui'
+import { Card, Chip, Empty, Select, StatusChip } from '../components/ui'
 import { ModalActions, closeModal, openModal } from '../components/overlay'
-import { useAddMember, useApis, useCreateTeam, usePolicies, useRemoveMember, useTeams, useUsers } from '../data/queries'
+import { useAddMember, useApis, useCreateTeam, useRemoveMember, useTeams, useUsers } from '../data/queries'
 import { initials } from '../domain/format'
 import { slugify } from '../domain/openapi'
 import { Crumb } from '../layout/AppShell'
@@ -39,7 +39,7 @@ function AddMember({ team, existing }: { team: string; existing: string[] }) {
           </button>
         ))}
       </div>
-      <label className="f">Role<select className="input" value={role} onChange={(e) => setRole(e.target.value as 'member' | 'owner')}><option value="member">Member</option><option value="owner">Owner</option></select></label>
+      <label className="f">Role<Select className="input" value={role} onChange={(e) => setRole(e.target.value as 'member' | 'owner')}><option value="member">Member</option><option value="owner">Owner</option></Select></label>
       <ModalActions>
         <button className="btn ghost" onClick={closeModal}>Cancel</button>
         <button className="btn pri" disabled={!chosen} onClick={() => { if (chosen) { add.mutate({ team, name: chosen.subject, role }); closeModal() } }}>{chosen ? `Add ${chosen.name}` : 'Add member'}</button>
@@ -69,7 +69,6 @@ export default function Teams() {
   const { slug } = useParams()
   const teams = useTeams()
   const apis = useApis()
-  const policies = usePolicies()
   const remove = useRemoveMember()
   const team = teams.find((t) => t.slug === slug)
 
@@ -100,7 +99,7 @@ export default function Teams() {
             {!owned.length && <Empty>No APIs owned by this team.</Empty>}
           </Card>
         </div>
-        <div className="row"><Link className="btn sec" to="/teams">All teams</Link><Link className="btn ghost" to={`/policies?team=${team.slug}`}>View team policies →</Link></div>
+        <div className="row"><Link className="btn sec" to="/teams">All teams</Link></div>
       </>
     )
   }
@@ -108,13 +107,12 @@ export default function Teams() {
   return (
     <>
       <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Teams' }]} />
-      <div className="ph wide"><div className="t"><h1>Teams</h1><div className="muted">Manage team membership, ownership and policy settings.</div></div><span className="sp" /><Chip>{teams.length} teams</Chip><button className="btn pri" style={{ marginLeft: 8 }} onClick={() => openModal(<NewTeam />)}>New team</button></div>
+      <div className="ph wide"><div className="t"><h1>Teams</h1><div className="muted">Manage team membership and API ownership.</div></div><span className="sp" /><Chip>{teams.length} teams</Chip><button className="btn pri" style={{ marginLeft: 8 }} onClick={() => openModal(<NewTeam />)}>New team</button></div>
       <div className="card">
-        <div className="tr th" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px minmax(0,1fr)' }}><span>Team</span><span>Members</span><span>APIs</span><span>Policy</span></div>
+        <div className="tr th" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px' }}><span>Team</span><span>Members</span><span>APIs</span></div>
         {teams.map((t) => (
-          <div key={t.slug} className="tr" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px minmax(0,1fr)' }}>
+          <div key={t.slug} className="tr" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px' }}>
             <Link className="b" to={`/teams/${t.slug}`}>{t.name}</Link><span>{t.members.length} people</span><span>{apis.filter((a) => a.owner === t.slug).length}</span>
-            <Link className="muted" to={`/policies?team=${t.slug}`}>{policies[t.slug] ? 'Custom policy' : 'Default policy'} →</Link>
           </div>
         ))}
       </div>

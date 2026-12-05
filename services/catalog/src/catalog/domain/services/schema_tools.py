@@ -1,5 +1,6 @@
 """Pure helpers over OpenAPI/JSON Schema fragments: $ref resolution, examples, short descriptions."""
 
+from dataclasses import dataclass
 from typing import Any
 
 MAX_REF_DEPTH = 20
@@ -140,3 +141,107 @@ def describe_schema(schema: Any) -> str:
         return "any"
     fmt = schema.get("format")
     return f"{kind} ({fmt})" if fmt else kind
+
+
+MAX_FIELD_DEPTH = 5
+MAX_FIELDS = 200
+
+
+@dataclass(frozen=True)
+class FieldRow:
+    """One line of a schema's field table: `address.street`, `items[].id`…"""
+
+    path: str
+    type: str
+    required: bool
+    description: str
+    constraints: list[str]
+
+
+_CONSTRAINT_KEYS = (
+    ("minimum", "min"),
+    ("maximum", "max"),
+    ("exclusiveMinimum", "> "),
+    ("exclusiveMaximum", "< "),
+    ("minLength", "min length"),
+    ("maxLength", "max length"),
+    ("minItems", "min items"),
+    ("maxItems", "max items"),
+    ("pattern", "pattern"),
+    ("default", "default"),
+)
+
+
+def _constraints(schema: dict[str, Any]) -> list[str]:
+    found = []
+    for key, label in _CONSTRAINT_KEYS:
+        if key in schema and not isinstance(schema[key], dict | list):
+            found.append(f"{label}{'' if label.endswith(' ') else ' '}{schema[key]}")
+    if schema.get("nullable") is True or (
+        isinstance(schema.get("type"), list) and "null" in schema["type"]
+    ):
+        found.append("nullable")
+    for key in ("readOnly", "writeOnly", "deprecated"):
+        if schema.get(key) is True:
+            found.append(key)
+    return found
+
+
+def _merge_all_of(schema: dict[str, Any]) -> dict[str, Any]:
+    """Flattens `allOf` into one object schema (properties and required are unioned)."""
+    parts = schema.get("allOf")
+    if not isinstance(parts, list):
+        return schema
+    merged: dict[str, Any] = {k: v for k, v in schema.items() if k != "allOf"}
+    props = dict(merged.get("properties") or {})
+    required = list(merged.get("required") or [])
+    for part in parts:
+        if not isinstance(part, dict):
+            continue
+        part = _merge_all_of(part)
+        props.update(part.get("properties") or {})
+        required.extend(part.get("required") or [])
+        for k, v in part.items():
+            if k not in ("properties", "required", "allOf"):
+                merged.setdefault(k, v)
+    if props:
+        merged["properties"] = props
+        merged.setdefault("type", "object")
+    if required:
+        merged["required"] = required
+    return merged
+
+
+def schema_fields(schema: Any) -> list[FieldRow]:
+    """Flattens a (reference-resolved) schema into table rows, depth- and size-limited."""
+    rows: list[FieldRow] = []
+
+    def walk(node: Any, prefix: str, required: bool, depth: int, row: bool = True) -> None:
+        if len(rows) >= MAX_FIELDS or not isinstance(node, dict):
+            return
+        node = _merge_all_of(node)
+        kind = _main_type(node)
+        if prefix and row:
+            rows.append(
+                FieldRow(
+                    prefix,
+                    describe_schema(node),
+                    required,
+                    str(node.get("description", "")),
+                    _constraints(node),
+                )
+            )
+        if depth >= MAX_FIELD_DEPTH:
+            return
+        if kind == "object":
+            req = set(node.get("required") or [])
+            for name, sub in (node.get("properties") or {}).items():
+                walk(sub, f"{prefix}.{name}" if prefix else str(name), name in req, depth + 1)
+        elif kind == "array":
+            items = node.get("items")
+            if isinstance(items, dict) and _main_type(_merge_all_of(items)) == "object":
+                # the array row already says "array<object>": list the item's fields as `x[].id`
+                walk(items, f"{prefix}[]" if prefix else "[]", True, depth + 1, row=False)
+
+    walk(schema, "", False, 0)
+    return rows

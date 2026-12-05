@@ -6,9 +6,11 @@ import yaml
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
+from catalog.application.ports.outbound.rate_limiter import RateDecision
 from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container, build_sql_container
 from tests.contracts import GOOD, SLOPPY, good
+from tests.publishing import report_ci_success
 
 
 @pytest.fixture(params=["memory", "sql"])
@@ -88,6 +90,7 @@ def test_request_needs_exactly_one_contract_source(client: TestClient) -> None:
 def test_version_lifecycle_and_unknowns(client: TestClient) -> None:
     _import(client, GOOD)
     base = "/apis/payments/versions/1.0.0/lifecycle"
+    report_ci_success(client, "payments", "1.0.0")
     assert client.post(base, json={"target": "published"}).json()["lifecycle"] == "published"
     assert client.post(base, json={"target": "draft"}).status_code == 409
     assert client.get("/apis/payments/versions/9.9.9").status_code == 404
@@ -187,3 +190,41 @@ def test_fetch_contract_preview_blocks_private_destinations() -> None:
     r = c.post("/contracts/fetch", json={"url": "http://169.254.169.254/latest/meta-data"})
     assert r.status_code == 422 and "not allowed" in str(r.json())
     assert c.post("/contracts/fetch", json={"url": "file:///etc/passwd"}).status_code == 422
+
+
+def test_fetch_contract_preview_rate_limit_returns_retry_after() -> None:
+    container = build_memory_container()
+
+    class Limited:
+        def hit(self, key: str, limit_per_minute: int) -> RateDecision:
+            assert key == "contract-fetch:dev"
+            assert limit_per_minute == 10
+            return RateDecision(False, 37)
+
+    container.rate_limiter = Limited()  # type: ignore[assignment]
+    c = TestClient(create_app(container))
+    r = c.post("/contracts/fetch", json={"url": "https://example.com/openapi.json"})
+    assert r.status_code == 429
+    assert r.headers["retry-after"] == "37"
+
+
+def test_import_contract_url_uses_the_same_rate_limit() -> None:
+    container = build_memory_container()
+
+    class Limited:
+        def hit(self, key: str, limit_per_minute: int) -> RateDecision:
+            assert key == "contract-fetch:dev"
+            return RateDecision(False, 12)
+
+    container.rate_limiter = Limited()  # type: ignore[assignment]
+    c = TestClient(create_app(container))
+    r = c.post(
+        "/apis/import",
+        json={
+            "slug": "remote",
+            "owner_team_id": "team-a",
+            "contract_url": "https://example.com/openapi.json",
+        },
+    )
+    assert r.status_code == 429
+    assert r.headers["retry-after"] == "12"

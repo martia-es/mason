@@ -54,7 +54,8 @@ install: ui/node_modules services/catalog/.venv ## Install UI and backend depend
 
 # ---------- run ----------
 db: ## Start Postgres in Docker (persistent volume)
-	$(COMPOSE) up -d --wait postgres
+	$(COMPOSE) up -d postgres
+	@printf "Esperando a Postgres "; for i in $$(seq 1 60); do nc -z localhost $(PG_PORT) 2>/dev/null && break; printf "."; sleep 1; done; nc -z localhost $(PG_PORT) && echo " listo" || { echo " Postgres no responde"; exit 1; }
 
 db-reset: ## Delete the local database (including its volume)
 	$(COMPOSE) down -v

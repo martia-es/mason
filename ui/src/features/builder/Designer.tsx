@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Method as MethodTag, cx } from '../../components/ui'
+import { Method as MethodTag, Select, cx } from '../../components/ui'
 import { PRIMS, inferModels, newEndpoint, newField, pathParams, type Draft, type Endpoint, type Field, type Model, type Param, type Prim } from '../../domain/builder'
 import type { Method } from '../../domain/types'
 
@@ -12,17 +12,27 @@ export function ParamsEditor({ e, set }: { e: Endpoint; set: (p: Param[]) => voi
   const implied = pathParams(e.path)
   const upd = (i: number, p: Partial<Param>) => set(e.params.map((x, j) => (j === i ? { ...x, ...p } : x)))
   return (
-    <div className="stack" style={{ gap: 8 }}>
-      {implied.map((n) => <div key={n} className="row"><span className="chip mono">path</span><span className="mono">{n}</span><span className="help">Detected from the URL, always required.</span></div>)}
-      {e.params.map((p, i) => p.in === 'path' ? null : (
-        <div key={i} className="row">
-          <select className="input" style={{ width: 96 }} value={p.in} onChange={(ev) => upd(i, { in: ev.target.value as Param['in'] })}><option value="query">query</option><option value="header">header</option></select>
-          <input className="input mono" placeholder="name" value={p.name} onChange={(ev) => upd(i, { name: ev.target.value })} />
-          <select className="input" style={{ width: 110 }} value={p.type} onChange={(ev) => upd(i, { type: ev.target.value as Prim })}>{PRIMS.map((t) => <option key={t}>{t}</option>)}</select>
-          <label className="row help" style={{ gap: 6 }}><input type="checkbox" checked={p.required} onChange={(ev) => upd(i, { required: ev.target.checked })} />required</label>
-          <button className="btn ghost sm" aria-label="Remove parameter" onClick={() => set(e.params.filter((_, j) => j !== i))}>✕</button>
+    <div className="stack" style={{ gap: 10 }}>
+      <span className="help">Query and header parameters. Path parameters like <span className="mono">{'{id}'}</span> are detected from the URL.</span>
+      {(implied.length > 0 || e.params.some((p) => p.in !== 'path')) && (
+        <div className="pr-grid pr-params">
+          <span className="pr-h">In</span><span className="pr-h">Name</span><span className="pr-h">Type</span><span className="pr-h">Required</span><span />
+          {implied.map((n) => (
+            <div key={n} className="pr-row">
+              <span className="chip mono">path</span><span className="mono ell">{n}</span><span className="faint">string</span><span className="faint">always</span><span />
+            </div>
+          ))}
+          {e.params.map((p, i) => p.in === 'path' ? null : (
+            <div key={i} className="pr-row">
+              <Select className="input" aria-label="Parameter location" value={p.in} onChange={(ev) => upd(i, { in: ev.target.value as Param['in'] })}><option value="query">query</option><option value="header">header</option></Select>
+              <input className="input mono" aria-label="Parameter name" placeholder="name" value={p.name} onChange={(ev) => upd(i, { name: ev.target.value })} />
+              <Select className="input" aria-label="Parameter type" value={p.type} onChange={(ev) => upd(i, { type: ev.target.value as Prim })}>{PRIMS.map((t) => <option key={t}>{t}</option>)}</Select>
+              <label className="pr-check"><input type="checkbox" checked={p.required} onChange={(ev) => upd(i, { required: ev.target.checked })} /></label>
+              <button className="btn ghost sm" aria-label="Remove parameter" onClick={() => set(e.params.filter((_, j) => j !== i))}>✕</button>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       <div><button className="btn sec sm" onClick={() => set([...e.params, { in: 'query', name: '', type: 'string', required: false }])}>+ Add parameter</button></div>
     </div>
   )
@@ -54,10 +64,10 @@ export function ModelCard({ m, models, set, remove }: { m: Model; models: Model[
         {m.fields.map((f, i) => (
           <div key={i} className="row">
             <input className="input mono" aria-label="Field name" placeholder="fieldName" value={f.name} onChange={(e) => upd(i, { name: e.target.value })} />
-            <select className="input" style={{ width: 170 }} aria-label="Field type" value={typeKey(f)} onChange={(e) => { const v = e.target.value; upd(i, v.startsWith('ref:') ? { type: 'ref', ref: v.slice(4) } : { type: v as Field['type'], ref: undefined }) }}>
+            <Select className="input" style={{ width: 170 }} aria-label="Field type" value={typeKey(f)} onChange={(e) => { const v = e.target.value; upd(i, v.startsWith('ref:') ? { type: 'ref', ref: v.slice(4) } : { type: v as Field['type'], ref: undefined }) }}>
               <optgroup label="Basic">{PRIMS.map((t) => <option key={t} value={t}>{t}</option>)}</optgroup>
               {models.filter((x) => x.name !== m.name).length > 0 && <optgroup label="Another model">{models.filter((x) => x.name !== m.name).map((x) => <option key={x.name} value={`ref:${x.name}`}>{x.name}</option>)}</optgroup>}
-            </select>
+            </Select>
             <label className="row help" style={{ gap: 6 }}><input type="checkbox" checked={f.list} onChange={(e) => upd(i, { list: e.target.checked })} />list</label>
             <label className="row help" style={{ gap: 6 }}><input type="checkbox" checked={f.required} onChange={(e) => upd(i, { required: e.target.checked })} />required</label>
             <button className="btn ghost sm" aria-label="Remove field" onClick={() => set({ ...m, fields: m.fields.filter((_, j) => j !== i) }, m.name)}>✕</button>
@@ -104,6 +114,16 @@ export default function Designer({ draft, setDraft }: { draft: Draft; setDraft: 
   const modelOpts = (<><option value="">none</option>{draft.models.map((m) => <option key={m.name}>{m.name}</option>)}</>)
   const setReply = (j: number, p: Partial<Endpoint['responses'][number]>) => patch({ responses: e!.responses.map((x, k) => (k === j ? { ...x, ...p } : x)) })
 
+  if (!draft.endpoints.length && !draft.models.length) {
+    return (
+      <div className="card"><div className="b stack" style={{ gap: 10, padding: 22 }}>
+        <b>Add your first request</b>
+        <span className="muted">Pick a method, type the URL, paste an example response. Mason builds the contract for you.</span>
+        <div><button className="btn pri" onClick={addRequest}>+ New request</button></div>
+      </div></div>
+    )
+  }
+
   return (
     <div className="bld-req">
       <aside className="card bld-list">
@@ -126,7 +146,7 @@ export default function Designer({ draft, setDraft }: { draft: Draft; setDraft: 
       ) : (
         <div className="card"><div className="b stack" style={{ gap: 18, paddingTop: 22 }}>
           <div className="row">
-            <select className="input mono" style={{ width: 110, fontWeight: 600 }} aria-label="Method" value={e.method} onChange={(ev) => patch({ method: ev.target.value as Method })}>{METHODS.map((m) => <option key={m}>{m}</option>)}</select>
+            <Select className="input mono" style={{ width: 110, fontWeight: 600 }} aria-label="Method" value={e.method} onChange={(ev) => patch({ method: ev.target.value as Method })}>{METHODS.map((m) => <option key={m}>{m}</option>)}</Select>
             <input className="input mono" aria-label="Path" placeholder="/labels/{id}" value={e.path} onChange={(ev) => patch({ path: ev.target.value })} />
             <button className="btn ghost sm" onClick={() => removeRequest(sel)}>Delete</button>
           </div>
@@ -134,27 +154,34 @@ export default function Designer({ draft, setDraft }: { draft: Draft; setDraft: 
             <input className="input" aria-label="Summary" placeholder="What does it do? e.g. Create a label" value={e.summary} onChange={(ev) => patch({ summary: ev.target.value })} />
             <input className="input" style={{ width: 180 }} aria-label="Tag" placeholder="tag (optional)" value={e.tag} onChange={(ev) => patch({ tag: ev.target.value })} />
           </div>
-          <div className="tabs">{(['params', 'body', 'responses'] as Tab[]).map((t) => <button key={t} className={cx('tab', tab === t && 'on')} onClick={() => setTab(t)} style={{ textTransform: 'capitalize' }}>{t}</button>)}</div>
+          <div className="tabs">{([
+            ['params', 'params', e.params.filter((x) => x.in !== 'path').length + pathParams(e.path).length],
+            ['body', 'body', e.body ? 1 : 0],
+            ['responses', 'responses', e.responses.length],
+          ] as [Tab, string, number][]).map(([t, l, n]) => <button key={t} aria-pressed={tab === t} className={cx('tab', tab === t && 'on')} onClick={() => setTab(t)}>{l}{n > 0 && <em aria-hidden>{n}</em>}</button>)}</div>
           {tab === 'params' && <ParamsEditor e={e} set={(params) => patch({ params })} />}
           {tab === 'body' && (
-            <div className="stack" style={{ gap: 12 }}>
-              <label className="row help" style={{ gap: 8 }}>Request body<select className="input" style={{ width: 200 }} aria-label="Request body model" value={e.body ?? ''} onChange={(ev) => patch({ body: ev.target.value || undefined })}>{modelOpts}</select></label>
-              <span className="help">Pick a model, or paste an example and Mason creates the model for you.</span>
+            <div className="stack" style={{ gap: 14 }}>
+              <label className="f" style={{ maxWidth: 320 }}>Request body model<Select className="input" aria-label="Request body model" value={e.body ?? ''} onChange={(ev) => patch({ body: ev.target.value || undefined })}>{modelOpts}</Select></label>
+              <span className="help">Pick an existing model, or paste an example below and Mason creates the model for you.</span>
               <Example label="Use as request body" onApply={(v) => { const { r, models } = withModels(v, reqName + ' request'); if (r.root) setDraft({ ...draft, models, endpoints: draft.endpoints.map((x, i) => (i === sel ? { ...x, body: r.root!.model } : x)) }) }} />
             </div>
           )}
           {tab === 'responses' && (
             <div className="stack" style={{ gap: 12 }}>
-              {e.responses.map((r, i) => (
-                <div key={i} className="row">
-                  <input className="input mono" style={{ width: 80 }} aria-label="Status" value={r.status} onChange={(ev) => setReply(i, { status: ev.target.value })} />
-                  <input className="input" aria-label="Description" placeholder="Description" value={r.desc} onChange={(ev) => setReply(i, { desc: ev.target.value })} />
-                  <select className="input" style={{ width: 150 }} aria-label="Response model" value={r.model ?? ''} onChange={(ev) => setReply(i, { model: ev.target.value || undefined })}>{modelOpts}</select>
-                  <label className="row help" style={{ gap: 6 }}><input type="checkbox" checked={!!r.list} onChange={(ev) => setReply(i, { list: ev.target.checked })} />list</label>
-                  <button className="btn ghost sm" aria-label="Edit response example" onClick={() => setResp(i)}>{resp === i ? '●' : '○'}</button>
-                  <button className="btn ghost sm" aria-label="Remove response" onClick={() => patch({ responses: e.responses.filter((_, j) => j !== i) })}>✕</button>
-                </div>
-              ))}
+              <div className="pr-grid pr-resp">
+                <span className="pr-h">Status</span><span className="pr-h">Description</span><span className="pr-h">Model</span><span className="pr-h">List</span><span /><span />
+                {e.responses.map((r, i) => (
+                  <div key={i} className={cx('pr-row', resp === i && 'on')}>
+                    <input className="input mono" aria-label="Status" value={r.status} onChange={(ev) => setReply(i, { status: ev.target.value })} />
+                    <input className="input" aria-label="Description" placeholder="Description" value={r.desc} onChange={(ev) => setReply(i, { desc: ev.target.value })} />
+                    <Select className="input" aria-label="Response model" value={r.model ?? ''} onChange={(ev) => setReply(i, { model: ev.target.value || undefined })}>{modelOpts}</Select>
+                    <label className="pr-check"><input type="checkbox" aria-label="List" checked={!!r.list} onChange={(ev) => setReply(i, { list: ev.target.checked })} /></label>
+                    <button className={cx('btn sm', resp === i ? 'sec' : 'ghost')} aria-pressed={resp === i} onClick={() => setResp(i)}>Example</button>
+                    <button className="btn ghost sm" aria-label="Remove response" onClick={() => patch({ responses: e.responses.filter((_, j) => j !== i) })}>✕</button>
+                  </div>
+                ))}
+              </div>
               <div><button className="btn sec sm" onClick={() => patch({ responses: [...e.responses, { status: '400', desc: 'Bad request' }] })}>+ Add response</button></div>
               {e.responses[resp] && <Example label={`Use as ${e.responses[resp].status} response`} onApply={(v) => { const { r, models } = withModels(v, `${reqName} ${e.responses[resp].status}`); if (r.root) setDraft({ ...draft, models, endpoints: draft.endpoints.map((x, i) => (i === sel ? { ...x, responses: x.responses.map((y, j) => (j === resp ? { ...y, model: r.root!.model, list: r.root!.list } : y)) } : x)) }) }} />}
             </div>

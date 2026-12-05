@@ -46,6 +46,6 @@ MASON_API_URL=http://localhost:8000 npm run dev:api
 
 **What remains in the browser** (`localStorage`): only the log of simulated requests, and only with in-memory data. In API mode, everything goes to the service.
 
-The console sends requests through the service proxy (`/try`, `/try/stream`), which enforces the `readonly` rule, injects credentials, and audits; with in-memory data, requests are still simulated. Lint policies are displayed read-only (they are code: `lint-policies.yaml`). Limits: the console only sends JSON bodies; in teams, the “name” entered when adding someone is their *username* (subject), and that person must have signed in before. The base URL is stored with its `{{KEY}}` variables, which the service fills in for each request.
+The console sends requests through the service proxy (`/try`, `/try/stream`), which enforces the `readonly` rule, injects credentials, and audits; with in-memory data, requests are still simulated. Lint policies are not shown in the UI: they are configuration (`lint-policies.yaml`) and only drive import scoring. Limits: the console only sends JSON bodies; in teams, the “name” entered when adding someone is their *username* (subject), and that person must have signed in before. The base URL is stored with its `{{KEY}}` variables, which the service fills in for each request.
 
 The code lives in `src/data/http/` (`client`, `mappers`, `repository`); the implementation is selected in `src/data/select.ts` according to `VITE_DATA`.

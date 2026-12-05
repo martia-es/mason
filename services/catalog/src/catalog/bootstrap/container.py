@@ -10,19 +10,37 @@ from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryApiRepository,
     InMemoryApiVersionRepository,
     InMemoryAuditLog,
+    InMemoryConsumerTestCaseRepository,
+    InMemoryContractDraftRepository,
     InMemoryDependencyRepository,
+    InMemoryDeploymentRepository,
+    InMemoryDiscussionRepository,
     InMemoryEnvironmentRepository,
     InMemoryGlobalEnvironmentRepository,
+    InMemoryNotificationRepository,
     InMemoryOperationSearch,
     InMemoryTeamRepository,
     InMemoryUnitOfWork,
     InMemoryVariableRepository,
 )
 from catalog.adapters.outbound.persistence.sql_audit_log import SqlAuditLog
+from catalog.adapters.outbound.persistence.sql_consumer_test_case_repository import (
+    SqlConsumerTestCaseRepository,
+)
+from catalog.adapters.outbound.persistence.sql_contract_draft_repository import (
+    SqlContractDraftRepository,
+)
 from catalog.adapters.outbound.persistence.sql_dependency_repository import SqlDependencyRepository
+from catalog.adapters.outbound.persistence.sql_deployment_repository import (
+    SqlDeploymentRepository,
+)
+from catalog.adapters.outbound.persistence.sql_discussion_repository import SqlDiscussionRepository
 from catalog.adapters.outbound.persistence.sql_environment_repository import (
     SqlEnvironmentRepository,
     SqlGlobalEnvironmentRepository,
+)
+from catalog.adapters.outbound.persistence.sql_notification_repository import (
+    SqlNotificationRepository,
 )
 from catalog.adapters.outbound.persistence.sql_operation_search import SqlOperationSearch
 from catalog.adapters.outbound.persistence.sql_repository import SqlApiRepository
@@ -39,12 +57,19 @@ from catalog.adapters.outbound.validation.openapi31 import OpenApi31Validator
 from catalog.application.ports.outbound.api_repository import ApiRepository
 from catalog.application.ports.outbound.api_version_repository import ApiVersionRepository
 from catalog.application.ports.outbound.audit_log import AuditLog
+from catalog.application.ports.outbound.consumer_test_case_repository import (
+    ConsumerTestCaseRepository,
+)
+from catalog.application.ports.outbound.contract_draft_repository import ContractDraftRepository
 from catalog.application.ports.outbound.dependency_repository import DependencyRepository
+from catalog.application.ports.outbound.deployment_repository import DeploymentRepository
+from catalog.application.ports.outbound.discussion_repository import DiscussionRepository
 from catalog.application.ports.outbound.environment_repository import EnvironmentRepository
 from catalog.application.ports.outbound.global_environment_repository import (
     GlobalEnvironmentRepository,
 )
 from catalog.application.ports.outbound.http_forwarder import HttpForwarder
+from catalog.application.ports.outbound.notification_repository import NotificationRepository
 from catalog.application.ports.outbound.operation_search import OperationSearch
 from catalog.application.ports.outbound.rate_limiter import RateLimiter
 from catalog.application.ports.outbound.secret_resolver import SecretResolver
@@ -62,12 +87,25 @@ from catalog.application.use_cases.apis import (
     TransitionApi,
 )
 from catalog.application.use_cases.audit import ListAuditEvents
+from catalog.application.use_cases.check import CheckContract
+from catalog.application.use_cases.consumer_tests import ConsumerTestReviews
 from catalog.application.use_cases.dependencies import (
     DeleteDependency,
     ListDependencies,
     PutDependency,
 )
+from catalog.application.use_cases.deployments import ListDeployments, PromoteVersion
+from catalog.application.use_cases.discussions import Discussions
 from catalog.application.use_cases.docs import GetApiDocs
+from catalog.application.use_cases.drafts import (
+    AnalyzeDraft,
+    CreateDraft,
+    DiscardDraft,
+    GetDraft,
+    ListDrafts,
+    PublishDraft,
+    UpdateDraft,
+)
 from catalog.application.use_cases.environments import (
     DeleteEnvironment,
     DeleteGlobalEnvironment,
@@ -79,6 +117,7 @@ from catalog.application.use_cases.environments import (
 from catalog.application.use_cases.fetch_contract import FetchContract
 from catalog.application.use_cases.metadata import UpdateApi
 from catalog.application.use_cases.migrations import ListMigrations
+from catalog.application.use_cases.notifications import Notifications
 from catalog.application.use_cases.operations import SearchOperations
 from catalog.application.use_cases.proxy import ProxyPolicy, TryOperation
 from catalog.application.use_cases.teams import (
@@ -102,6 +141,7 @@ from catalog.application.use_cases.versions import (
     GetVersion,
     ImportOpenApi,
     ListVersions,
+    RecordTestEvidence,
     TransitionVersion,
 )
 from catalog.bootstrap.lint_policies import load_lint_policies
@@ -187,10 +227,22 @@ class Container:
     restore_api: RestoreApi
     import_openapi: ImportOpenApi
     fetch_contract: FetchContract
+    rate_limiter: RateLimiter
+    contract_fetch_rate_limit: int
     list_versions: ListVersions
     get_version: GetVersion
     transition_version: TransitionVersion
+    record_test_evidence: RecordTestEvidence
     compare_versions: CompareVersions
+    create_draft: CreateDraft
+    list_drafts: ListDrafts
+    get_draft: GetDraft
+    update_draft: UpdateDraft
+    discard_draft: DiscardDraft
+    publish_draft: PublishDraft
+    check_contract: CheckContract
+    promote_version: PromoteVersion
+    list_deployments: ListDeployments
     get_api_docs: GetApiDocs
     search_operations: SearchOperations
     put_environment: PutEnvironment
@@ -221,6 +273,10 @@ class Container:
     delete_dependency: DeleteDependency
     list_dependencies: ListDependencies
     list_migrations: ListMigrations
+    discussions: Discussions
+    notifications: Notifications
+    consumer_test_cases: ConsumerTestCaseRepository
+    consumer_test_reviews: ConsumerTestReviews
 
 
 def _assemble(
@@ -236,9 +292,19 @@ def _assemble(
     deps: DependencyRepository,
     global_envs: GlobalEnvironmentRepository,
     variables: VariableRepository,
+    drafts: ContractDraftRepository,
+    deployments: DeploymentRepository,
+    discussions: DiscussionRepository,
+    notifications: NotificationRepository,
+    consumer_cases: ConsumerTestCaseRepository,
 ) -> Container:
     access = AccessPolicy(auth.enabled, teams, apis, versions)
     lint_policies = load_lint_policies()
+    validator = OpenApi31Validator()
+    import_openapi = ImportOpenApi(uow_factory, validator, lint_policies)
+    transition_version = TransitionVersion(versions)
+    record_test_evidence = RecordTestEvidence(versions, consumer_cases)
+    analyze_draft = AnalyzeDraft(apis, versions, validator, lint_policies)
     return Container(
         register_api=RegisterApi(apis),
         get_api=GetApi(apis),
@@ -246,13 +312,27 @@ def _assemble(
         transition_api=TransitionApi(apis, versions),
         delete_api=DeleteApi(apis, audit, access),
         restore_api=RestoreApi(apis, audit, access),
-        import_openapi=ImportOpenApi(uow_factory, OpenApi31Validator(), lint_policies),
+        import_openapi=import_openapi,
         lint_policies=lint_policies,
         fetch_contract=FetchContract(proxy.forwarder),
+        rate_limiter=proxy.limiter,
+        contract_fetch_rate_limit=proxy.policy.rate_per_contract_fetch_per_minute,
         list_versions=ListVersions(apis, versions),
         get_version=GetVersion(versions),
-        transition_version=TransitionVersion(versions),
+        transition_version=transition_version,
+        record_test_evidence=record_test_evidence,
         compare_versions=CompareVersions(versions),
+        create_draft=CreateDraft(apis, versions, drafts, analyze_draft),
+        list_drafts=ListDrafts(apis, drafts),
+        get_draft=GetDraft(drafts, analyze_draft),
+        update_draft=UpdateDraft(drafts, analyze_draft),
+        discard_draft=DiscardDraft(drafts),
+        publish_draft=PublishDraft(
+            apis, drafts, import_openapi, transition_version, record_test_evidence
+        ),
+        check_contract=CheckContract(apis, versions, validator, lint_policies),
+        promote_version=PromoteVersion(apis, versions, global_envs, deployments, audit),
+        list_deployments=ListDeployments(apis, deployments),
         get_api_docs=GetApiDocs(apis, versions),
         search_operations=SearchOperations(operations),
         put_environment=PutEnvironment(apis, envs, proxy.secrets, global_envs),
@@ -293,6 +373,10 @@ def _assemble(
         delete_dependency=DeleteDependency(deps, access),
         list_dependencies=ListDependencies(apis, deps, access),
         list_migrations=ListMigrations(apis, versions, deps, access),
+        discussions=Discussions(apis, discussions, notifications, access),
+        notifications=Notifications(notifications),
+        consumer_test_cases=consumer_cases,
+        consumer_test_reviews=ConsumerTestReviews(notifications, access),
     )
 
 
@@ -305,13 +389,18 @@ def build_sql_container(
         lambda: SqlUnitOfWork(engine),
         SqlOperationSearch(engine),
         SqlEnvironmentRepository(engine),
-        SqlAuditLog(engine),
+        SqlAuditLog(engine, load_proxy_settings().audit_retention_days),
         proxy or default_proxy_wiring(),
         SqlTeamRepository(engine),
         auth or AuthWiring(enabled=False),
         SqlDependencyRepository(engine),
         SqlGlobalEnvironmentRepository(engine),
         SqlVariableRepository(engine),
+        SqlContractDraftRepository(engine),
+        SqlDeploymentRepository(engine),
+        SqlDiscussionRepository(engine),
+        SqlNotificationRepository(engine),
+        SqlConsumerTestCaseRepository(engine),
     )
 
 
@@ -325,13 +414,18 @@ def build_memory_container(
         lambda: InMemoryUnitOfWork(apis, versions),
         InMemoryOperationSearch(apis, versions),
         InMemoryEnvironmentRepository(),
-        InMemoryAuditLog(),
+        InMemoryAuditLog(load_proxy_settings().audit_retention_days),
         proxy or default_proxy_wiring(),
         InMemoryTeamRepository(),
         auth or AuthWiring(enabled=False),
         InMemoryDependencyRepository(),
         InMemoryGlobalEnvironmentRepository(),
         InMemoryVariableRepository(),
+        InMemoryContractDraftRepository(),
+        InMemoryDeploymentRepository(),
+        InMemoryDiscussionRepository(),
+        InMemoryNotificationRepository(),
+        InMemoryConsumerTestCaseRepository(),
     )
 
 

@@ -115,6 +115,14 @@ export function login(returnTo = here(window.location)) {
   return manager?.signinRedirect({ state: { returnTo } })
 }
 
+/** Drops the token held in memory and asks the IdP for a new one (silent if its own session is still alive). */
+export async function renewSession() {
+  if (!manager) return
+  await manager.removeUser()
+  setUser(null)
+  await login()
+}
+
 export async function logout() {
   if (!manager) return
   await manager.signoutRedirect({ post_logout_redirect_uri: window.location.origin })

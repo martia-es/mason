@@ -25,6 +25,9 @@ class GlobalEnvironment:
     name: str
     description: str = ""
     console_rule: ConsoleRule = ConsoleRule.OPEN
+    # Promotion rules: what a version needs before it can be deployed here.
+    requires_published: bool = False  # only published or deprecated versions
+    requires_deployed_in: str | None = None  # must have been deployed in this environment first
 
     def __post_init__(self) -> None:
         if not NAME_PATTERN.match(self.name):
@@ -35,3 +38,8 @@ class GlobalEnvironment:
             self.console_rule = ConsoleRule(self.console_rule)
         except ValueError as e:
             raise InvalidEnvironment("console_rule must be open, confirm or readonly") from e
+        if self.requires_deployed_in is not None:
+            if not NAME_PATTERN.match(self.requires_deployed_in):
+                raise InvalidEnvironment("requires_deployed_in is not a valid environment name")
+            if self.requires_deployed_in == self.name:
+                raise InvalidEnvironment("An environment cannot require itself")

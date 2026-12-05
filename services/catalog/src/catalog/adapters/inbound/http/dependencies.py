@@ -1,9 +1,14 @@
+import logging
 import time
 from typing import Protocol
 
 from fastapi import Request
 
 from catalog.application.errors import NotAuthenticated
+from catalog.application.ports.outbound.consumer_test_case_repository import (
+    ConsumerTestCaseRepository,
+)
+from catalog.application.ports.outbound.rate_limiter import RateLimiter
 from catalog.application.ports.outbound.token_verifier import InvalidToken, TokenVerifier
 from catalog.application.use_cases.access import AccessPolicy
 from catalog.application.use_cases.apis import (
@@ -15,12 +20,24 @@ from catalog.application.use_cases.apis import (
     TransitionApi,
 )
 from catalog.application.use_cases.audit import ListAuditEvents
+from catalog.application.use_cases.check import CheckContract
+from catalog.application.use_cases.consumer_tests import ConsumerTestReviews
 from catalog.application.use_cases.dependencies import (
     DeleteDependency,
     ListDependencies,
     PutDependency,
 )
+from catalog.application.use_cases.deployments import ListDeployments, PromoteVersion
+from catalog.application.use_cases.discussions import Discussions
 from catalog.application.use_cases.docs import GetApiDocs
+from catalog.application.use_cases.drafts import (
+    CreateDraft,
+    DiscardDraft,
+    GetDraft,
+    ListDrafts,
+    PublishDraft,
+    UpdateDraft,
+)
 from catalog.application.use_cases.environments import (
     DeleteEnvironment,
     DeleteGlobalEnvironment,
@@ -32,6 +49,7 @@ from catalog.application.use_cases.environments import (
 from catalog.application.use_cases.fetch_contract import FetchContract
 from catalog.application.use_cases.metadata import UpdateApi
 from catalog.application.use_cases.migrations import ListMigrations
+from catalog.application.use_cases.notifications import Notifications
 from catalog.application.use_cases.operations import SearchOperations
 from catalog.application.use_cases.proxy import TryOperation
 from catalog.application.use_cases.teams import (
@@ -60,6 +78,8 @@ from catalog.application.use_cases.versions import (
 from catalog.domain.entities.principal import ANONYMOUS_DEV, Principal
 from catalog.domain.services.lint_policy import LintPolicies
 
+log = logging.getLogger(__name__)
+
 
 class UseCases(Protocol):
     register_api: RegisterApi
@@ -70,10 +90,21 @@ class UseCases(Protocol):
     restore_api: RestoreApi
     import_openapi: ImportOpenApi
     fetch_contract: FetchContract
+    rate_limiter: RateLimiter
+    contract_fetch_rate_limit: int
     list_versions: ListVersions
     get_version: GetVersion
     transition_version: TransitionVersion
     compare_versions: CompareVersions
+    create_draft: CreateDraft
+    list_drafts: ListDrafts
+    get_draft: GetDraft
+    update_draft: UpdateDraft
+    discard_draft: DiscardDraft
+    publish_draft: PublishDraft
+    check_contract: CheckContract
+    promote_version: PromoteVersion
+    list_deployments: ListDeployments
     search_operations: SearchOperations
     put_environment: PutEnvironment
     list_environments: ListEnvironments
@@ -104,6 +135,10 @@ class UseCases(Protocol):
     delete_dependency: DeleteDependency
     list_dependencies: ListDependencies
     list_migrations: ListMigrations
+    discussions: Discussions
+    notifications: Notifications
+    consumer_test_cases: ConsumerTestCaseRepository
+    consumer_test_reviews: ConsumerTestReviews
 
 
 def use_cases(request: Request) -> UseCases:
@@ -128,6 +163,8 @@ def current_principal(request: Request) -> Principal:
     try:
         who = c.token_verifier.verify(token.strip())
     except InvalidToken as e:
+        # The client only learns "Invalid token" (no oracle); the operator learns why (never the token).
+        log.warning("token rejected: %s", e)
         raise NotAuthenticated("Invalid token") from e
     _remember(request, c, who)
     return who

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { Card, Chip, Empty } from '../../components/ui'
+import { Card, Chip, Empty, Select } from '../../components/ui'
 import { ModalActions, closeModal, openModal } from '../../components/overlay'
 import { useAddDep, useApis, useDeps, useRemoveDep } from '../../data/queries'
 import type { Api, Dependency } from '../../domain/types'
@@ -13,9 +13,9 @@ function AddDependency({ a, options }: { a: Api; options: Api[] }) {
     <>
       <h3 style={{ fontSize: 16 }}>Add API dependency</h3>
       <label className="f">API called by {a.name}
-        <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
+        <Select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
           {options.map((x) => <option key={x.slug} value={x.slug}>{x.name} · {x.slug}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="f">Reason<input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What does this API use it for?" /></label>
       <ModalActions>

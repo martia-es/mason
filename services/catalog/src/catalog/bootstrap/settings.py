@@ -14,6 +14,7 @@ class ProxySettings:
     policy: ProxyPolicy
     allowed_networks: list[IPNetwork]
     redis_url: str | None = None
+    audit_retention_days: int | None = None
 
 
 def _int(env: Mapping[str, str], name: str, default: int, minimum: int = 1) -> int:
@@ -40,6 +41,7 @@ def load_proxy_settings(env: Mapping[str, str] | None = None) -> ProxySettings:
         enabled=enabled,
         rate_per_api_per_minute=_int(env, "MASON_PROXY_RATE_PER_API", 60),
         rate_per_client_per_minute=_int(env, "MASON_PROXY_RATE_PER_CLIENT", 30),
+        rate_per_contract_fetch_per_minute=_int(env, "MASON_CONTRACT_FETCH_RATE_PER_MINUTE", 10),
         timeout_s=float(_int(env, "MASON_PROXY_TIMEOUT_S", 10)),
         max_response_bytes=_int(env, "MASON_PROXY_MAX_RESPONSE_BYTES", 1_048_576),
         max_request_bytes=_int(env, "MASON_PROXY_MAX_REQUEST_BYTES", 262_144),
@@ -49,7 +51,9 @@ def load_proxy_settings(env: Mapping[str, str] | None = None) -> ProxySettings:
     redis_url = env.get("MASON_REDIS_URL", "").strip() or None
     if redis_url and not redis_url.startswith(("redis://", "rediss://", "unix://")):
         raise ValueError("MASON_REDIS_URL must start with redis://, rediss:// or unix://")
-    return ProxySettings(policy, networks, redis_url)
+    retention_raw = env.get("MASON_AUDIT_RETENTION_DAYS", "").strip()
+    retention_days = _int(env, "MASON_AUDIT_RETENTION_DAYS", 0) if retention_raw else None
+    return ProxySettings(policy, networks, redis_url, retention_days)
 
 
 @dataclass(frozen=True)

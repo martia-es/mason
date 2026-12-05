@@ -1,11 +1,13 @@
 import { QueryClient, keepPreviousData, useMutation, useQuery, useQueryClient, useSuspenseQuery, type QueryKey } from '@tanstack/react-query'
 import { repo } from './repository'
 import { toast } from '../components/overlay'
-import type { Api, Binding, GlobalEnv, PolicyState, Status, VarRow } from '../domain/types'
+import type { Api, Binding, DiscussionAudience, GlobalEnv, Status, VarRow } from '../domain/types'
+import type { DeploymentsApi, DraftsApi } from './repository'
 
 export const qk = {
   apis: ['apis'], envs: ['envs'], bindings: ['bindings'], vars: ['vars'],
   trash: ['apis', 'trash'], teams: ['teams'], deps: ['deps'], audit: ['audit'], policies: ['policies'],
+  notifications: ['notifications'],
 } as const
 
 export const queryClient = new QueryClient({
@@ -88,14 +90,14 @@ export const useDeleteApi = () => useRepoMutation((slug: string) => repo().delet
 export const useRestoreApi = () => useRepoMutation((slug: string) => repo().restoreApi(slug), { invalidate: [qk.apis, qk.audit, qk.deps], success: 'API restored' })
 export const useAdvanceApi = () => useRepoMutation((v: { slug: string; target: Status }) => repo().advanceApi(v.slug, v.target), { invalidate: [qk.apis], success: 'Status updated' })
 export const useAdvanceVersion = () =>
-  useRepoMutation((v: { slug: string; v: string; target: Status; meta?: { sunset: string; successor: string } }) => repo().advanceVersion(v.slug, v.v, v.target, v.meta), { invalidate: [qk.apis], success: 'Status updated' })
+  useRepoMutation((v: { slug: string; v: string; target: Status; meta?: { sunset: string; successor: string }; evidence?: import('./repository').TestEvidence }) => repo().advanceVersion(v.slug, v.v, v.target, v.meta, v.evidence), { invalidate: [qk.apis], success: 'Status updated' })
 export const useImportVersion = () => useRepoMutation((i: Parameters<ReturnType<typeof repo>['importVersion']>[0]) => repo().importVersion(i), { invalidate: [qk.apis] })
 
 export const useFetchContract = () => useMutation({ mutationFn: (url: string) => repo().fetchContract(url) })
 
 export const useCreateEnv = () => useRepoMutation((e: GlobalEnv) => repo().createEnv(e), { invalidate: [qk.envs, qk.vars], success: 'Environment added' })
 export const useUpdateEnv = () =>
-  useRepoMutation((v: { name: string; patch: Partial<Pick<GlobalEnv, 'desc' | 'policy'>> }) => repo().updateEnv(v.name, v.patch), {
+  useRepoMutation((v: { name: string; patch: Partial<Pick<GlobalEnv, 'desc' | 'policy' | 'requiresPublished' | 'requiresDeployedIn'>> }) => repo().updateEnv(v.name, v.patch), {
     optimistic: [{ key: qk.envs, apply: (l: GlobalEnv[], v) => l.map((e) => (e.name === v.name ? { ...e, ...v.patch } : e)) }],
   })
 export const useDeleteEnv = () => useRepoMutation((name: string) => repo().deleteEnv(name), { invalidate: [qk.envs, qk.vars], success: 'Environment deleted' })
@@ -124,5 +126,89 @@ export const useAddMember = () => useRepoMutation((v: { team: string; name: stri
 export const useRemoveMember = () => useRepoMutation((v: { team: string; index: number }) => repo().removeMember(v.team, v.index), { invalidate: [qk.teams], success: 'Team member removed' })
 export const useAddDep = () => useRepoMutation((d: { api: string; target: string; note: string }) => repo().addDep(d), { invalidate: [qk.deps], success: 'Dependency added' })
 export const useRemoveDep = () => useRepoMutation((v: { api: string; target: string }) => repo().removeDep(v.api, v.target), { invalidate: [qk.deps], success: 'Dependency removed' })
-export const useSavePolicy = () => useRepoMutation((v: { scope: string; p: PolicyState }) => repo().savePolicy(v.scope, v.p), { invalidate: [qk.policies], success: 'Policy saved to the local mock' })
 export const useAddAudit = () => useRepoMutation((e: Parameters<ReturnType<typeof repo>['addAudit']>[0]) => repo().addAudit(e), { invalidate: [qk.audit] })
+
+// ---- contract evolution (only with the catalog service: the mock has neither drafts nor deployments)
+
+const need = <T,>(x: T | undefined, what: string): T => {
+  if (!x) throw new Error(`${what} need the catalog service. Run “make dev” instead of the mock.`)
+  return x
+}
+const drafts = (): DraftsApi => need(repo().drafts, 'Contract drafts')
+const deployments = (): DeploymentsApi => need(repo().deployments, 'Deployments')
+
+/** True when the backend can evolve contracts (false in the in-memory mock). */
+export const canEvolve = () => Boolean(repo().drafts && repo().deployments)
+
+export const qkDrafts = (slug: string) => ['drafts', slug] as const
+export const qkDeployments = (slug: string) => ['deployments', slug] as const
+export const qkDiscussions = (slug: string, audience: DiscussionAudience) => ['discussions', slug, audience] as const
+export const qkConsumerTests = (slug: string) => ['consumer-tests', slug] as const
+const consumerTests = () => {
+  const api = repo().consumerTests
+  if (!api) throw new Error('Consumer test cases need the catalog service. Run “make dev” instead of the mock.')
+  return api
+}
+export const canManageConsumerTests = () => Boolean(repo().consumerTests)
+export const useConsumerTests = (slug: string) => useQuery({
+  queryKey: qkConsumerTests(slug), queryFn: () => consumerTests().list(slug), enabled: canManageConsumerTests(), staleTime: 0,
+})
+export const useSubmitConsumerTest = (slug: string) => useRepoMutation(
+  (input: Parameters<NonNullable<ReturnType<typeof repo>['consumerTests']>['submit']>[1]) => consumerTests().submit(slug, input),
+  { invalidate: [qkConsumerTests(slug)], success: 'Consumer test submitted for owner review' },
+)
+export const useApproveConsumerTest = (slug: string) => useRepoMutation(
+  (id: string) => consumerTests().approve(slug, id), { invalidate: [qkConsumerTests(slug)], success: 'Consumer test approved' },
+)
+export const useDeleteConsumerTest = (slug: string) => useRepoMutation(
+  (id: string) => consumerTests().remove(slug, id), { invalidate: [qkConsumerTests(slug)], success: 'Consumer test removed' },
+)
+export const useDiscussions = (slug: string, audience: DiscussionAudience) =>
+  useQuery({ queryKey: qkDiscussions(slug, audience), queryFn: () => repo().listDiscussions(slug, audience) })
+export const useCreateDiscussion = (slug: string, audience: DiscussionAudience) =>
+  useRepoMutation((v: { title: string; body: string }) => repo().createDiscussion(slug, audience, v.title, v.body), {
+    invalidate: [qkDiscussions(slug, audience)], success: 'Question posted',
+  })
+export const useReplyDiscussion = (slug: string, audience: DiscussionAudience) =>
+  useRepoMutation((v: { threadId: string; body: string }) => repo().replyDiscussion(slug, v.threadId, v.body), {
+    invalidate: [qkDiscussions(slug, audience)], success: 'Reply posted',
+  })
+export const useNotifications = () => useQuery({
+  queryKey: qk.notifications, queryFn: () => repo().listNotifications(),
+  staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true,
+})
+export const useMarkNotificationRead = () => useRepoMutation(
+  (id: string) => repo().markNotificationRead(id), { invalidate: [qk.notifications] },
+)
+
+export const useDrafts = (slug: string) =>
+  useQuery({ queryKey: qkDrafts(slug), queryFn: () => drafts().list(slug), enabled: canEvolve(), staleTime: 0 })
+export const useDeployments = (slug: string) =>
+  useQuery({ queryKey: qkDeployments(slug), queryFn: () => deployments().current(slug), enabled: canEvolve(), staleTime: 0 })
+export const useDraft = (slug: string, id: string) =>
+  useQuery({ queryKey: ['draft', slug, id], queryFn: () => drafts().get(slug, id), enabled: canEvolve(), staleTime: Infinity })
+
+export const useOpenDraft = () => useRepoMutation((v: { slug: string; base: string }) => drafts().open(v.slug, v.base))
+/** No toast on error: while typing, an invalid contract is expected and shown next to the editor. */
+export const useSaveDraft = (slug: string, id: string) => useMutation({ mutationFn: (text: string) => drafts().save(slug, id, text) })
+export const useDiscardDraft = () =>
+  useRepoMutation((v: { slug: string; id: string }) => drafts().discard(v.slug, v.id), { success: 'Draft discarded' })
+export const usePublishDraft = () =>
+  useRepoMutation((v: { slug: string; id: string; evidence?: import('./repository').TestEvidence }) => drafts().publish(v.slug, v.id, v.evidence), { invalidate: [qk.apis, qk.audit], success: 'Version published' })
+export const usePromote = (slug: string) =>
+  useRepoMutation((v: { env: string; version: string }) => deployments().promote(slug, v.env, v.version), { invalidate: [qkDeployments(slug), qk.audit], success: 'Deployment updated' })
+
+// ---- guided designer (only with the catalog service: it generates the contract)
+
+/** True when the backend can expand design patterns (false in the in-memory mock). */
+export const canGuide = () => Boolean(repo().designer)
+
+/** The contract for a pattern request; `undefined` request means the form is not ready yet. */
+export const useGeneratedContract = (request: Record<string, unknown> | undefined) =>
+  useQuery({
+    queryKey: ['designer', request],
+    queryFn: () => need(repo().designer, 'The guided designer').generate(request!),
+    enabled: canGuide() && request !== undefined,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  })

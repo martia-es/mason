@@ -30,6 +30,16 @@ Use only one of these fields per request:
 
 Files are sent as base64 inside JSON, so **their total size is limited by `MASON_PROXY_MAX_REQUEST_BYTES`** (256 KB by default; increase it if you need larger files).
 
+### Variables in a request
+
+`{{KEY}}` is expanded in **path parameter values, query values, header values, string values inside `body`, `form` values and text
+`multipart` parts** (never in names or keys), using the environment's variables (an API variable wins over a global one).
+
+- Only **plain** variables: a secret variable there is refused (422), because any consumer can type that field.
+  Secrets remain usable in the environment base URL and as credentials.
+- A key without a value in that environment is a 409 and nothing is sent.
+- The result is validated like any other input (header values, body size limit, path encoding).
+
 ### Streaming (`/try/stream`)
 
 For responses that arrive incrementally (SSE, *chunked*, LLM tokens). Errors before the first byte (404, 422, 403, 429…) are
@@ -51,11 +61,13 @@ The body is delivered as UTF-8 text (binary data appears with replacement charac
 |---|---|---|
 | `MASON_PROXY_ENABLED` | `false` | Enables the proxy. |
 | `MASON_PROXY_ALLOWED_NETWORKS` | empty | CIDRs allowed in addition to public IPs, e.g. `10.0.0.0/8,127.0.0.1`. Required for internal APIs. |
-| `MASON_PROXY_RATE_PER_CLIENT` | `30` | Requests/minute per client IP. |
+| `MASON_PROXY_RATE_PER_CLIENT` | `30` | Requests/minute per authenticated user (or development client when auth is off). |
 | `MASON_PROXY_RATE_PER_API` | `60` | Requests/minute per API. |
+| `MASON_CONTRACT_FETCH_RATE_PER_MINUTE` | `10` | Contract URL fetches per authenticated user per minute, across preview and import (`POST /contracts/fetch` and URL-based `POST /apis/import`). |
 | `MASON_PROXY_TIMEOUT_S` | `10` | Total request timeout. |
 | `MASON_PROXY_MAX_RESPONSE_BYTES` | `1048576` | Responses are truncated (`truncated: true`). |
 | `MASON_PROXY_MAX_REQUEST_BYTES` | `262144` | Maximum forwarded body size (includes decoded multipart files). |
+| `MASON_AUDIT_RETENTION_DAYS` | empty (disabled) | Retention window for audit queries and purge. When set to a positive number, schedule `python -m catalog.bootstrap.audit_retention` periodically with `DATABASE_URL` configured. |
 | `MASON_PROXY_STREAM_MAX_SECONDS` | `60` | Maximum total duration of a streamed response. |
 | `MASON_PROXY_STREAM_MAX_BYTES` | `10485760` | Maximum bytes in a streamed response. |
 | `MASON_REDIS_URL` | empty | `redis://host:6379/0`. If set, rate limits are **shared across replicas** (see below). Empty means an in-memory counter for a single process. |

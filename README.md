@@ -7,8 +7,7 @@ Vision, principles, and phases: [`docs/vision-and-phases.md`](docs/vision-and-ph
 
 ## Status
 
-Restarted from scratch (November 27, 2026). The previous codebase (local Studio and contract-first engine) was removed.
-Work is based on **Phase 2: catalog and consumer portal**. `services/catalog` already exists (hexagonal FastAPI + PostgreSQL): API registration, OpenAPI 3.1 import with linting, immutable versions, lifecycle management, search (APIs and endpoints), generated documentation (JSON/HTML), and a test console with a proxy (`docs/proxy.md`).
+Work is based on **Phase 2: catalog and consumer portal**, with substantial Phase 3 governance and early Phase 4 foundations implemented. `services/catalog` is a hexagonal FastAPI + PostgreSQL service with OIDC authentication, teams and authorization, OpenAPI 3.1 import and linting, immutable versions, lifecycle and deprecation, compatibility checks, catalog and endpoint search, generated documentation, environments and secret references, audit, and a test proxy. The current workspace also has contract drafts with validation/lint/diff analysis, guided design, deployment records, discussions, notifications, and an initial workflow catalog. Those newer features need product-level validation and, in places, production persistence/integration before they count as complete roadmap capabilities. See [`docs/pending.md`](docs/pending.md) for verified gaps and [`docs/vision-and-phases.md`](docs/vision-and-phases.md) for the product roadmap.
 
 ## Run it
 
@@ -25,14 +24,15 @@ Requires `node` and `uv`. Ports are configurable: `make dev API_PORT=9000 UI_POR
 - [`ui/`](ui/README.md): the production web portal (Vite + React + TypeScript). It runs with in-memory data until connected to `services/catalog`.
 - `ui-mock/`: the original static mock, retained as a design reference.
 
-## Immediate plan
+## Recommended next steps
 
-1. Catalog data model (API, version, owner, lifecycle status, environment, repository).
-2. Multi-user backend with persistence and OIDC/SSO authentication.
-3. Import OpenAPI 3.1 into the catalog (adoption path, with validation and linting).
-4. ~~Generated documentation and search.~~ (done)
-5. ~~Proxy-based test console~~ (done, disabled by default: see `docs/proxy.md`).
-6. ~~OIDC/SSO authentication and `team`/`user` entities~~ (done, see `docs/auth.md`).
+1. **Validate the end-to-end producer/consumer workflow with the first adopting team.** Confirm which current features are useful and identify operational requirements before widening scope.
+2. **Validate the recently closed portal gaps:** operation search now includes deprecated APIs, the console can send cookie parameters, and environment configuration is limited to owner-team members/admins.
+3. **Harden operational behavior:** define audit failure handling and decide how authenticated contract sources should work. Contract URL preview already has a configurable per-user rate limit.
+4. **Make adoption priorities with the target team:** IdP group synchronization, cloud secret managers, and large-file proxying depend on their deployment needs.
+5. **Settle contract integrity policy:** decide whether external OpenAPI `$ref` bundling is in scope, with explicit SSRF and source-hash rules. Then validate the early AI/workflow foundations against deterministic governance checks before calling Phase 4 ready.
+
+This is a suggested order, not a committed delivery schedule. See [`docs/pending.md`](docs/pending.md) for details and open product decisions.
 
 ## Outstanding items
 

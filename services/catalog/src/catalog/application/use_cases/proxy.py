@@ -3,7 +3,8 @@ import binascii
 import json
 import re
 import time
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 from urllib.parse import quote, quote_plus, urlencode
 
@@ -40,6 +41,7 @@ from catalog.domain.services.auth_injection import build_injection, choose_requi
 from catalog.domain.services.content_types import is_textual
 from catalog.domain.services.multipart import InvalidMultipart, Part, build_multipart
 from catalog.domain.services.operations import find_operation, operation_security
+from catalog.domain.services.placeholders import placeholders, substitute
 from catalog.domain.services.redaction import MASK, Redactor
 from catalog.domain.services.schema_tools import resolve_refs
 
@@ -59,6 +61,7 @@ class ProxyPolicy:
     enabled: bool = False  # off until authentication exists
     rate_per_api_per_minute: int = 60
     rate_per_client_per_minute: int = 30
+    rate_per_contract_fetch_per_minute: int = 10
     timeout_s: float = 10.0
     max_response_bytes: int = 1_048_576
     max_request_bytes: int = 262_144
@@ -259,6 +262,7 @@ class TryOperation:
         if not api.allowed:
             raise RateLimited(api.retry_after_s)
 
+        cmd = self._expand_variables(cmd)
         path = self._fill_path(cmd.path, cmd.path_params)
         headers = self._check_headers(cmd.headers)
         body = self._encode_body(cmd, headers)
@@ -341,6 +345,45 @@ class TryOperation:
             request_method=prepared.method,
             request_url=prepared.masked_url,
             request_headers=prepared.masked_headers,
+        )
+
+    def _expand_variables(self, cmd: TryCommand) -> TryCommand:
+        """Fills `{{KEY}}` typed in the path, query, header values, body, form and text parts."""
+        found: list[str] = []
+
+        def collect(text: str) -> str:
+            found.extend(placeholders(text))
+            return text
+
+        self._rewrite(cmd, collect)
+        if not found:
+            return cmd
+        values = self._variables.for_request(cmd.slug, cmd.environment, list(dict.fromkeys(found)))
+        return self._rewrite(cmd, lambda text: substitute(text, values))
+
+    @staticmethod
+    def _rewrite(cmd: TryCommand, fn: Callable[[str], str]) -> TryCommand:
+        def walk(node: Any) -> Any:
+            if isinstance(node, str):
+                return fn(node)
+            if isinstance(node, list):
+                return [walk(x) for x in node]
+            if isinstance(node, dict):
+                return {k: walk(v) for k, v in node.items()}  # keys are never templates
+            return node
+
+        return replace(
+            cmd,
+            path_params=walk(cmd.path_params),
+            query=walk(cmd.query),
+            headers=walk(cmd.headers),
+            body=walk(cmd.body),
+            form=walk(cmd.form) if cmd.form is not None else None,
+            multipart=[
+                replace(p, value=fn(p.value)) if p.value is not None else p for p in cmd.multipart
+            ]
+            if cmd.multipart is not None
+            else None,
         )
 
     @staticmethod

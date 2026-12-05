@@ -6,6 +6,10 @@ class InvalidLifecycleTransition(DomainError):
     pass
 
 
+class TestEvidenceRequired(DomainError):
+    pass
+
+
 class OwnerRequired(DomainError):
     pass
 
@@ -35,4 +39,8 @@ class SunsetNotReached(DomainError):
 
 
 class ApiNotDeletable(DomainError):
+    pass
+
+
+class InvalidDraft(DomainError):
     pass

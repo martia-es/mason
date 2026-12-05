@@ -1,4 +1,10 @@
+from __future__ import annotations
+
+import copy
+import uuid
 from collections.abc import Sequence
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from types import TracebackType
 from typing import Self
 
@@ -17,9 +23,14 @@ from catalog.application.ports.outbound.operation_search import (
 from catalog.domain.entities.api import Api, Lifecycle
 from catalog.domain.entities.api_version import ApiVersion
 from catalog.domain.entities.audit_event import AuditEvent
+from catalog.domain.entities.consumer_test_case import ConsumerTestCase, ConsumerTestSample
+from catalog.domain.entities.contract_draft import ContractDraft
 from catalog.domain.entities.dependency import Dependency
+from catalog.domain.entities.deployment import Deployment
+from catalog.domain.entities.discussion import Audience, DiscussionMessage, DiscussionThread
 from catalog.domain.entities.environment import Environment
 from catalog.domain.entities.global_environment import GlobalEnvironment
+from catalog.domain.entities.notification import Notification, NotificationKind
 from catalog.domain.entities.principal import Principal
 from catalog.domain.entities.team import Member, Team, TeamRole, User
 from catalog.domain.entities.variable import Variable
@@ -83,6 +94,9 @@ class InMemoryApiVersionRepository:
     def save_lifecycle(self, version: ApiVersion) -> None:
         self._items[(version.api_slug, version.version)] = version
 
+    def save_test_evidence(self, version: ApiVersion) -> None:
+        self._items[(version.api_slug, version.version)] = version
+
     def get(self, api_slug: str, version: str) -> ApiVersion | None:
         return self._items.get((api_slug, version))
 
@@ -93,11 +107,74 @@ class InMemoryApiVersionRepository:
     def all_versions(self) -> Sequence[ApiVersion]:
         return tuple(self._items.values())
 
+    def has_deprecated(self, slug: str) -> bool:
+        return any(
+            v.api_slug == slug and v.lifecycle is Lifecycle.DEPRECATED for v in self._items.values()
+        )
+
+    def has_deprecated_for(self, slug: str) -> bool:
+        return any(
+            v.api_slug == slug and v.lifecycle is Lifecycle.DEPRECATED for v in self._items.values()
+        )
+
     def snapshot(self) -> dict[tuple[str, str], ApiVersion]:
         return dict(self._items)
 
     def restore(self, snapshot: dict[tuple[str, str], ApiVersion]) -> None:
         self._items = snapshot
+
+
+class InMemoryConsumerTestCaseRepository:
+    def __init__(self) -> None:
+        self._items: dict[str, ConsumerTestCase] = {}
+        self._samples: dict[str, ConsumerTestSample] = {}
+
+    def add(self, case: ConsumerTestCase) -> None:
+        self._items[case.id] = case
+
+    def get(self, case_id: str) -> ConsumerTestCase | None:
+        return self._items.get(case_id)
+
+    def list_for_api(self, api_slug: str, *, approved_only: bool = False) -> list[ConsumerTestCase]:
+        return sorted(
+            (
+                c
+                for c in self._items.values()
+                if c.api_slug == api_slug and (c.approved or not approved_only)
+            ),
+            key=lambda c: (c.created_at or datetime.min.replace(tzinfo=UTC), c.id),
+        )
+
+    def save(self, case: ConsumerTestCase) -> None:
+        self._items[case.id] = case
+
+    def delete(self, case_id: str) -> bool:
+        return self._items.pop(case_id, None) is not None
+
+    def create_sample(
+        self, api_slug: str, version: str, contract_sha256: str, case_ids: list[str]
+    ) -> ConsumerTestSample:
+        sample = ConsumerTestSample(
+            str(uuid.uuid4()), api_slug, version, contract_sha256, sorted(case_ids), datetime.now(UTC)
+        )
+        self._samples[sample.id] = sample
+        return sample
+
+    def consume_sample(
+        self, sample_id: str, api_slug: str, version: str, contract_sha256: str, case_ids: list[str]
+    ) -> bool:
+        sample = self._samples.get(sample_id)
+        if (
+            sample is None
+            or sample.consumed
+            or sample.api_slug != api_slug
+            or sample.version != version
+            or sample.contract_sha256 != contract_sha256
+            or sample.case_ids != sorted(case_ids)
+        ):
+            return False
+        sample.consumed = True
+        return True
 
 
 class InMemoryUnitOfWork:
@@ -136,7 +213,7 @@ class InMemoryOperationSearch:
     def search(self, query: OperationQuery) -> OperationPage:
         latest: dict[str, ApiVersion] = {}
         for v in self._versions.all_versions():
-            if v.lifecycle is not Lifecycle.PUBLISHED:
+            if v.lifecycle not in (Lifecycle.PUBLISHED, Lifecycle.DEPRECATED):
                 continue
             current = latest.get(v.api_slug)
             if current is None or (v.created_at, v.version) > (current.created_at, current.version):
@@ -180,7 +257,7 @@ class InMemoryOperationSearch:
                                 op.operation_id,
                                 op.summary,
                                 op.tags,
-                                op.deprecated,
+                                op.deprecated or v.lifecycle is Lifecycle.DEPRECATED,
                             ),
                         )
                     )
@@ -262,15 +339,29 @@ class InMemoryVariableRepository:
 
 
 class InMemoryAuditLog:
-    def __init__(self) -> None:
+    def __init__(self, retention_days: int | None = None) -> None:
+        if retention_days is not None and retention_days < 1:
+            raise ValueError("retention_days must be >= 1 or None")
         self._events: list[AuditEvent] = []
+        self._retention_days = retention_days
 
     def record(self, event: AuditEvent) -> None:
         self._events.append(event)
 
     def recent(self, limit: int = 50, api_slug: str | None = None) -> list[AuditEvent]:
         events = [e for e in self._events if api_slug is None or e.api_slug == api_slug]
+        if self._retention_days is not None:
+            cutoff = datetime.now(UTC) - timedelta(days=self._retention_days)
+            events = [e for e in events if e.at >= cutoff]
         return list(reversed(events))[:limit]
+
+    def purge_expired(self, now: datetime | None = None) -> int:
+        if self._retention_days is None:
+            return 0
+        cutoff = (now or datetime.now(UTC)) - timedelta(days=self._retention_days)
+        before = len(self._events)
+        self._events = [event for event in self._events if event.at >= cutoff]
+        return before - len(self._events)
 
 
 class InMemoryTeamRepository:
@@ -347,3 +438,144 @@ class InMemoryDependencyRepository:
         return sorted(
             (d for (_, b), d in self._items.items() if b == api_slug), key=lambda d: d.api_slug
         )
+
+
+class InMemoryContractDraftRepository:
+    def __init__(self) -> None:
+        self._items: dict[tuple[str, str], ContractDraft] = {}
+
+    @staticmethod
+    def _copy(d: ContractDraft) -> ContractDraft:
+        return ContractDraft(
+            d.api_slug,
+            d.base_version,
+            copy.deepcopy(d.contract),
+            d.author,
+            d.id,
+            d.created_at,
+            d.updated_at,
+        )
+
+    def add(self, draft: ContractDraft) -> None:
+        self._items[(draft.api_slug, draft.id)] = self._copy(draft)
+
+    def get(self, api_slug: str, draft_id: str) -> ContractDraft | None:
+        d = self._items.get((api_slug, draft_id))
+        return self._copy(d) if d else None
+
+    def save(self, draft: ContractDraft) -> None:
+        if (draft.api_slug, draft.id) in self._items:
+            self._items[(draft.api_slug, draft.id)] = self._copy(draft)
+
+    def list(self, api_slug: str) -> list[ContractDraft]:
+        found = [self._copy(d) for (slug, _), d in self._items.items() if slug == api_slug]
+        return sorted(found, key=lambda d: d.updated_at, reverse=True)
+
+    def delete(self, api_slug: str, draft_id: str) -> bool:
+        return self._items.pop((api_slug, draft_id), None) is not None
+
+
+class InMemoryDeploymentRepository:
+    def __init__(self) -> None:
+        self._items: list[Deployment] = []
+
+    def add(self, deployment: Deployment) -> None:
+        self._items.append(deployment)
+
+    def history(self, api_slug: str, environment: str, limit: int = 50) -> list[Deployment]:
+        found = [d for d in self._items if d.api_slug == api_slug and d.environment == environment]
+        return list(reversed(found))[:limit]
+
+    def current(self, api_slug: str, environment: str) -> Deployment | None:
+        found = self.history(api_slug, environment, 1)
+        return found[0] if found else None
+
+    def list_current(self, api_slug: str) -> list[Deployment]:
+        envs = sorted({d.environment for d in self._items if d.api_slug == api_slug})
+        return [d for e in envs if (d := self.current(api_slug, e)) is not None]
+
+    def was_deployed(self, api_slug: str, environment: str, version: str) -> bool:
+        return any(
+            d.api_slug == api_slug and d.environment == environment and d.version == version
+            for d in self._items
+        )
+
+
+class InMemoryDiscussionRepository:
+    def __init__(self) -> None:
+        self._threads: dict[str, DiscussionThread] = {}
+
+    def list_for_api(self, api_slug: str, audience: Audience) -> list[DiscussionThread]:
+        rows = [
+            t for t in self._threads.values() if t.api_slug == api_slug and t.audience == audience
+        ]
+        return sorted(rows, key=lambda t: t.created_at, reverse=True)
+
+    def create(
+        self,
+        api_slug: str,
+        audience: Audience,
+        title: str,
+        body: str,
+        author: str,
+        author_name: str,
+    ) -> DiscussionThread:
+        now = datetime.now(UTC)
+        mid, tid = str(uuid.uuid4()), str(uuid.uuid4())
+        message = DiscussionMessage(mid, author, author_name, body, now)
+        thread = DiscussionThread(
+            tid, api_slug, audience, title, author, author_name, now, (message,)
+        )
+        self._threads[tid] = thread
+        return thread
+
+    def reply(
+        self, thread_id: str, body: str, author: str, author_name: str
+    ) -> DiscussionThread | None:
+        thread = self._threads.get(thread_id)
+        if thread is None:
+            return None
+        message = DiscussionMessage(str(uuid.uuid4()), author, author_name, body, datetime.now(UTC))
+        updated = DiscussionThread(
+            thread.id,
+            thread.api_slug,
+            thread.audience,
+            thread.title,
+            thread.created_by,
+            thread.created_by_name,
+            thread.created_at,
+            (*thread.messages, message),
+        )
+        self._threads[thread_id] = updated
+        return updated
+
+
+class InMemoryNotificationRepository:
+    def __init__(self) -> None:
+        self._items: dict[str, Notification] = {}
+
+    def add_many(self, notifications: list[Notification]) -> None:
+        self._items.update({item.id: item for item in notifications})
+
+    def list_for_user(self, subject: str, limit: int = 50) -> list[Notification]:
+        rows = [item for item in self._items.values() if item.recipient == subject]
+        return sorted(rows, key=lambda item: item.created_at, reverse=True)[:limit]
+
+    def unread_count(self, subject: str) -> int:
+        return sum(
+            item.recipient == subject and item.read_at is None for item in self._items.values()
+        )
+
+    def has_unread(self, subject: str, kind: NotificationKind, api_slug: str) -> bool:
+        return any(
+            item.recipient == subject and item.kind == kind and item.api_slug == api_slug
+            and item.read_at is None
+            for item in self._items.values()
+        )
+
+    def mark_read(self, notification_id: str, subject: str) -> bool:
+        item = self._items.get(notification_id)
+        if item is None or item.recipient != subject or item.read_at is not None:
+            return False
+        self._items[notification_id] = replace(item, read_at=datetime.now(UTC))
+        return True

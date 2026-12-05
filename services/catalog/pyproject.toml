@@ -17,6 +17,9 @@ dependencies = [
     "pyjwt[crypto]>=2.9",
 ]
 
+[project.scripts]
+mason = "catalog.adapters.inbound.cli.mason:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8",

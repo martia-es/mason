@@ -1,18 +1,24 @@
 import { useMemo, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, useSearchParams } from 'react-router-dom'
 import { Icon, StatusChip, cx } from '../components/ui'
+import { Picker } from '../components/Picker'
 import { toast } from '../components/overlay'
-import { useApis, useDeletedApis, useRestoreApi } from '../data/queries'
-import { DEPT, PEOPLE } from '../data/seed'
+import { useApis, useDeletedApis, useRestoreApi, useTeams } from '../data/queries'
+import { DEPT } from '../data/seed'
 import { hash, initials, updatedOn } from '../domain/format'
 import { STATUS } from '../domain/rules'
-import type { Api, Status } from '../domain/types'
+import type { Api, Status, Team } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
 import { useHotkey } from '../lib/hooks'
 
-function ApiCard({ a }: { a: Api }) {
+/** The people behind an API are the members of its owner team, owners first. */
+const peopleOf = (t?: Team) =>
+  [...(t?.members ?? [])].sort((x, y) => Number(y.role === 'owner') - Number(x.role === 'owner')).map((m) => m.name)
+const teamName = (slug: string, t?: Team) => t?.name ?? DEPT[slug] ?? slug
+
+function ApiCard({ a, team }: { a: Api; team?: Team }) {
   const off = a.status === 'deprecated' || a.status === 'retired'
-  const ppl = PEOPLE[a.slug] ?? []
+  const ppl = peopleOf(team)
   return (
     <article className={cx('gcard', off && 'off')}>
       <h3><Link className="stretch" to={`/apis/${a.slug}`}>{a.name}</Link></h3>
@@ -23,7 +29,7 @@ function ApiCard({ a }: { a: Api }) {
         </span>
         <div className="stack" style={{ minWidth: 0, lineHeight: 1.4 }}>
           <span className="ell" style={{ fontWeight: 500 }}>{ppl.join(', ') || 'No people assigned'}</span>
-          <span className="faint small ell">{DEPT[a.owner] ?? a.owner} department</span>
+          <span className="faint small ell">{teamName(a.owner, team)} department</span>
         </div>
       </div>
       <div className="gfoot">
@@ -68,51 +74,67 @@ export default function Catalog() {
   const input = useRef<HTMLInputElement>(null)
   useHotkey('/', () => input.current?.focus())
 
+  const allTeams = useTeams()
+  const bySlug = useMemo(() => new Map(allTeams.map((t) => [t.slug, t])), [allTeams])
+  const label = (slug: string) => teamName(slug, bySlug.get(slug))
   const teams = useMemo(
-    () => [...new Set(apis.map((a) => a.owner))].sort((x, y) => (DEPT[x] ?? x).localeCompare(DEPT[y] ?? y)),
-    [apis],
+    () => [...new Set(apis.map((a) => a.owner))].sort((x, y) => label(x).localeCompare(label(y))),
+    [apis, bySlug],
   )
 
   const results = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return apis
       .filter((a) => (!status || a.status === status) && (!team || a.owner === team))
-      .filter((a) => !needle || [a.slug, a.name, a.desc, ...a.tags, DEPT[a.owner] ?? '', a.owner, ...(PEOPLE[a.slug] ?? [])].join(' ').toLowerCase().includes(needle))
+      .filter((a) => !needle || [a.slug, a.name, a.desc, ...a.tags, label(a.owner), a.owner, ...peopleOf(bySlug.get(a.owner))].join(' ').toLowerCase().includes(needle))
       .sort((x, y) => x.slug.localeCompare(y.slug))
-  }, [apis, q, status, team])
+  }, [apis, q, status, team, bySlug])
 
   return (
     <>
       <Crumb items={[{ label: 'Catalog' }]} />
-      <div className="row wrap cat-bar" style={{ gap: 12 }}>
-        <label className="bigsearch">
-          {Icon.search()}
-          <input
-            ref={input}
-            placeholder="Search by name, description, team or person"
-            value={q}
-            onChange={(e) => patch('q', e.target.value)}
-            autoComplete="off"
-          />
-          <span className="kbd">/</span>
-        </label>
-        {!trash && (
-          <>
-            <select className="input cat-filter" aria-label="Filter by status" value={status} onChange={(e) => patch('status', e.target.value)}>
-              <option value="">All statuses</option>
-              {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
-            </select>
-            <select className="input cat-filter" aria-label="Filter by team" value={team} onChange={(e) => patch('team', e.target.value)}>
-              <option value="">All teams</option>
-              {teams.map((t) => <option key={t} value={t}>{DEPT[t] ?? t}</option>)}
-            </select>
-          </>
-        )}
-        <button className={cx('btn', trash ? 'pri' : 'ghost')} onClick={() => setParams(trash ? {} : { deleted: '1' }, { replace: true })}>{trash ? 'Back to catalog' : 'Deleted'}</button>
-        <Link className="btn pri" to="/new">New API</Link>
+      <nav className="tabs catalog-tabs" aria-label="Catalog sections">
+        <NavLink to="/" end className={({ isActive }) => cx(isActive && 'on')}>APIs</NavLink>
+        <NavLink to="/workflows" className={({ isActive }) => cx(isActive && 'on')}>Workflows</NavLink>
+      </nav>
+      <div className="cat-bar">
+        <div className="cat-top">
+          <label className="bigsearch">
+            {Icon.search()}
+            <input
+              ref={input}
+              placeholder="Search by name, description, team or person"
+              value={q}
+              onChange={(e) => patch('q', e.target.value)}
+              autoComplete="off"
+            />
+            <span className="kbd">/</span>
+          </label>
+          <Link className="btn pri big" to="/new">{Icon.plus()} New Catalog</Link>
+        </div>
+        <div className="cat-filters">
+          {!trash && (
+            <>
+              <div className="seg" role="group" aria-label="Filter by status">
+                <button className={cx(!status && 'on')} aria-pressed={!status} onClick={() => patch('status', '')}>All</button>
+                {(Object.keys(STATUS) as Status[]).map((s) => (
+                  <button key={s} className={cx(status === s && 'on')} aria-pressed={status === s} onClick={() => patch('status', status === s ? '' : s)}>{STATUS[s].label}</button>
+                ))}
+              </div>
+              <Picker
+                className="cat-filter"
+                label="Filter by team"
+                value={team}
+                onChange={(value) => patch('team', value)}
+                options={[{ value: '', label: 'All teams' }, ...teams.map((t) => ({ value: t, label: label(t) }))]}
+              />
+            </>
+          )}
+          <button className="btn ghost sm cat-trash" onClick={() => setParams(trash ? {} : { deleted: '1' }, { replace: true })}>{trash ? '← Back to catalog' : 'Deleted'}</button>
+        </div>
       </div>
       {trash ? <Trash /> : results.length ? (
-        <div className="gal">{results.map((a) => <ApiCard key={a.slug} a={a} />)}</div>
+        <div className="gal">{results.map((a) => <ApiCard key={a.slug} a={a} team={bySlug.get(a.owner)} />)}</div>
       ) : (
         <div className="card"><div className="empty">
           <h3>No APIs match your filters.</h3>

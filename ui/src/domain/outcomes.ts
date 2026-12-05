@@ -67,3 +67,5 @@ export function consoleErrorOf(status: number, detail: string, a: Api, envName: 
   if (status === 0) return bad('Check that the catalog service is running.')
   return warn('The request doesn’t match the contract or the environment.', envLink)
 }
+
+export const STATUS_TEXT: Record<number, string> = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No content', 301: 'Moved', 302: 'Found', 304: 'Not modified', 400: 'Bad request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not found', 409: 'Conflict', 422: 'Unprocessable', 429: 'Too many requests', 500: 'Server error', 502: 'Bad gateway', 503: 'Unavailable', 504: 'Timeout' }

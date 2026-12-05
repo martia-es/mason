@@ -11,6 +11,7 @@ from tests import auth_support as a
 from tests.contracts import RICH
 from tests.proxy_support import CREDENTIALS, PROXY_CONTRACT, Upstream, running_upstream, wiring
 from tests.publishing import publish_api as publish_with_version
+from tests.publishing import report_ci_success
 
 ADMIN = {"realm_access": {"roles": ["mason-admin"]}}
 
@@ -170,6 +171,7 @@ def test_only_the_owner_team_can_change_an_api(c: TestClient) -> None:
     life = {"target": "deprecated"}
     assert c.post("/apis/orders/lifecycle", json=life, headers=h("bob")).status_code == 403
     v = RICH["info"]["version"]
+    report_ci_success(c, "orders", v, h("alice"))
     assert (
         c.post(f"/apis/orders/versions/{v}/lifecycle", json=life, headers=h("bob")).status_code
         == 403
@@ -253,6 +255,7 @@ def test_proxy_audit_records_the_user_not_the_ip(upstream: Upstream) -> None:
     api(app, "alice")
     imp = {"slug": "orders", "owner_team_id": "payments", "contract": PROXY_CONTRACT}
     assert app.post("/apis/import", json=imp, headers=h("alice")).status_code == 201
+    report_ci_success(app, "orders", "1.0.0", h("alice"))
     app.post(
         "/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"}, headers=h("alice")
     )
@@ -278,6 +281,7 @@ def test_proxy_rate_limit_is_per_user_not_per_address(upstream: Upstream) -> Non
     api(app, "alice")
     imp = {"slug": "orders", "owner_team_id": "payments", "contract": PROXY_CONTRACT}
     app.post("/apis/import", json=imp, headers=h("alice"))
+    report_ci_success(app, "orders", "1.0.0", h("alice"))
     app.post(
         "/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"}, headers=h("alice")
     )
@@ -329,6 +333,21 @@ def test_a_draft_api_is_invisible_to_other_teams(c: TestClient) -> None:
     assert c.put("/apis/orders/environments/dev", json=env, headers=h("bob")).status_code == 404
 
 
+def test_environment_config_is_visible_only_to_owner_team_and_admin(c: TestClient) -> None:
+    draft_api(c)
+    env = {
+        "base_url": "https://orders.internal.example",
+        "credentials": {"bearer": "env://MASON_SECRET_ORDERS"},
+    }
+    assert c.put("/apis/orders/environments/dev", json=env, headers=h("alice")).status_code == 200
+    assert c.get("/apis/orders/environments", headers=h("bob")).status_code == 404
+    member_read = c.get("/apis/orders/environments", headers=h("alice"))
+    admin_read = c.get("/apis/orders/environments", headers=h("root", claims=ADMIN))
+    assert member_read.status_code == admin_read.status_code == 200
+    assert "env://MASON_SECRET_ORDERS" in member_read.text
+    assert admin_read.json()[0]["credentials"]["bearer"] == "env://MASON_SECRET_ORDERS"
+
+
 def test_members_of_the_team_and_admins_see_drafts(c: TestClient) -> None:
     v = draft_api(c)
     c.get("/me", headers=h("bob"))
@@ -351,6 +370,7 @@ def test_leaving_the_team_hides_the_drafts_again(c: TestClient) -> None:
 
 def test_a_draft_version_of_a_published_api_is_hidden_from_other_teams(c: TestClient) -> None:
     first = draft_api(c)
+    report_ci_success(c, "orders", first, h("alice"))
     c.post(
         f"/apis/orders/versions/{first}/lifecycle", json={"target": "published"}, headers=h("alice")
     )
@@ -362,6 +382,7 @@ def test_a_draft_version_of_a_published_api_is_hidden_from_other_teams(c: TestCl
     contract = {**RICH, "info": {**RICH["info"], "version": v}}
     imp = {"slug": "orders", "owner_team_id": "payments", "contract": contract}
     assert c.post("/apis/import", json=imp, headers=h("alice")).status_code == 201
+    report_ci_success(c, "orders", v, h("alice"))
     assert c.get("/apis/orders", headers=h("bob")).status_code == 200
     assert [x["version"] for x in c.get("/apis/orders/versions", headers=h("bob")).json()] == [
         first
@@ -377,6 +398,7 @@ def test_a_draft_version_of_a_published_api_is_hidden_from_other_teams(c: TestCl
 
 def test_operation_search_skips_drafts_of_other_teams(c: TestClient) -> None:
     v = draft_api(c)
+    report_ci_success(c, "orders", v, h("alice"))
     c.post(
         f"/apis/orders/versions/{v}/lifecycle", json={"target": "published"}, headers=h("alice")
     )  # version published, API still draft
@@ -419,3 +441,17 @@ def test_users_lists_people_who_signed_in_and_needs_auth(c: TestClient) -> None:
         ).status_code
         == 204
     )
+
+
+def test_a_rejected_token_tells_the_client_nothing_but_the_log_says_why(
+    c: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An expired token (often a clock skew between the identity provider and this service)."""
+    expired = h("alice", exp_in=-600)
+    with caplog.at_level("WARNING", logger="catalog.adapters.inbound.http.dependencies"):
+        r = c.get("/me", headers=expired)
+    assert r.status_code == 401 and r.json() == {"detail": "Invalid token"}
+    assert any("token rejected" in m and "expired" in m.lower() for m in caplog.messages)
+    assert (
+        expired["Authorization"].split()[1] not in caplog.text
+    )  # the token itself is never logged

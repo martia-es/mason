@@ -72,7 +72,22 @@ A single API registry with owner (team and contact), description, version, lifec
 - Integration with external secret managers (Vault, cloud secrets). Mason stores references only.
 - Per-API environments (dev/staging/prod), with their own credentials and URLs.
 
-### 4.6 AI across the lifecycle
+### 4.6 Differentiators
+
+What sets Mason apart from catalogs (Backstage), linters/diff tools (Spectral, Optic), and API clients (Postman):
+
+- **Real dependency graph.** Consumers are inferred from traffic through the Mason proxy (and OpenTelemetry traces later), not
+  only declared by hand. This makes "this change breaks N consumers" trustworthy.
+- **Contract drift from real traffic.** Compare observed requests/responses with the contract: undocumented fields, new error
+  codes, and use of deprecated endpoints. It also shows which consumers are actually blocking a sunset.
+- **Agents/MCP as first-class citizens.** Each API can be published as an MCP server generated from its contract, with
+  permissions and audit through the proxy. Governs which APIs agents may use. *(Moved earlier than the original Phase 5.)*
+- **AI with deterministic verification.** Every AI proposal passes the linter, the compatibility diff, and the consumer graph
+  before being shown. The promise is "AI never proposes something that breaks a consumer".
+- **Assisted migration for consumers.** On deprecation, AI opens PRs in consumer repositories to move them to the successor
+  version, closing the loop that today only notifies.
+
+### 4.7 AI across the lifecycle
 
 | Stage | What AI does | Autonomy |
 |---|---|---|
@@ -95,11 +110,14 @@ proxy. Import existing APIs (adoption path, no AI yet).
 
 ### Phase 3 — Governance and safe evolution
 Git repository per API and Mason CI. Policies as code. Breaking-change checks. Lifecycle and deprecation with
-consumer notifications. Integration with secret managers.
+consumer notifications. Integration with secret managers. **Real dependency graph inferred from proxy traffic** and
+**contract drift detection from real traffic** (§4.6).
 **Outcome:** APIs evolve under shared rules without breaking consumers.
 
 ### Phase 4 — Operational AI
-Design and evolution assistant (diffs/PRs). Contract inference for adoption. Drift detection. Consumer assistant.
+Design and evolution assistant (diffs/PRs) **with deterministic verification** (linter + diff + consumer graph).
+Contract inference for adoption. Consumer assistant. **Assisted migration PRs** in consumer repositories on deprecation.
+**MCP servers generated from contracts** (first slice of Phase 5, moved earlier).
 **Outcome:** faster development while retaining good engineering practices.
 
 ### Phase 5 — Agents and AI ecosystem

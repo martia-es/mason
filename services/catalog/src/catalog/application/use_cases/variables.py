@@ -1,6 +1,11 @@
 from dataclasses import dataclass
 
-from catalog.application.errors import ApiNotFound, UnresolvedVariable, VariableNotFound
+from catalog.application.errors import (
+    ApiNotFound,
+    InvalidProxyRequest,
+    UnresolvedVariable,
+    VariableNotFound,
+)
 from catalog.application.ports.outbound.api_repository import ApiRepository
 from catalog.application.ports.outbound.global_environment_repository import (
     GlobalEnvironmentRepository,
@@ -74,12 +79,36 @@ class ResolveVariables:
         self._variables = variables
         self._secrets = secrets
 
+    def for_request(self, api_slug: str, environment: str, keys: list[str]) -> dict[str, str]:
+        """Values for `{{KEY}}` typed by a *caller* (path, query, headers, body of a console request).
+
+        Only plain variables: a secret may go to the base URL, which the owning team controls, but
+        never into a field any consumer can fill, or they could send it wherever the API points.
+        """
+        if not keys:
+            return {}
+        by_key = self._index(api_slug)
+        secret = [k for k in keys if k in by_key and by_key[k].is_secret]
+        if secret:
+            raise InvalidProxyRequest(
+                "Secret variables can only be used in the environment base URL, not in a request: "
+                + ", ".join(secret)
+            )
+        missing = [k for k in keys if not (k in by_key and by_key[k].values.get(environment))]
+        if missing:
+            raise UnresolvedVariable(missing, environment)
+        return {k: by_key[k].values[environment] for k in keys}
+
+    def _index(self, api_slug: str) -> dict[str, Variable]:
+        by_key = {v.key: v for v in self._variables.list(None)}
+        by_key.update({v.key: v for v in self._variables.list(api_slug)})
+        return by_key
+
     def execute(self, api_slug: str, environment: str, template: str) -> Resolved:
         wanted = placeholders(template)
         if not wanted:
             return Resolved(template)
-        by_key = {v.key: v for v in self._variables.list(None)}
-        by_key.update({v.key: v for v in self._variables.list(api_slug)})
+        by_key = self._index(api_slug)
         missing = [k for k in wanted if not (k in by_key and by_key[k].values.get(environment))]
         if missing:
             raise UnresolvedVariable(missing, environment)

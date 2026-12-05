@@ -131,3 +131,11 @@ class ContractFetchFailed(Exception):
 
 class ConsoleReadOnly(DestinationBlocked):
     """The environment's console rule is `readonly` and the method may change state."""
+
+
+class DraftNotFound(Exception):
+    pass
+
+
+class PromotionRefused(Exception):
+    """The environment's rules do not allow deploying that version."""

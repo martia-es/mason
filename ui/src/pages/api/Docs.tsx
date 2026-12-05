@@ -1,17 +1,18 @@
+import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { Card, Chip, Method, StatusChip } from '../../components/ui'
+import { Card, Chip, Icon, Method, StatusChip } from '../../components/ui'
 import { useAllVars, useBindings, useVars } from '../../data/queries'
 import { resolveUrl, varsFor } from '../../domain/envs'
 import { latestPub, shown } from '../../domain/rules'
-import { bodyOf, descOf, paramsOf, respOf } from '../../domain/samples'
 import type { Api } from '../../domain/types'
-import { highlightJson } from '../../lib/html'
-
-const Json = ({ json }: { json: unknown }) => <pre className="code" dangerouslySetInnerHTML={{ __html: highlightJson(json) }} />
-const Label = ({ children }: { children: React.ReactNode }) => <div className="faint small b" style={{ marginBottom: 7 }}>{children}</div>
+import InlineTry from '../../features/console/InlineTry'
+import { OperationDocs } from '../../features/console/OperationDocs'
+import { Markdown } from '../../lib/Markdown'
 
 export default function Docs() {
   const a = useOutletContext<Api>()
+  const [trying, setTrying] = useState<number | null>(null)
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set())
   const v = latestPub(a) ?? shown(a)
   const env = useBindings(a.slug)[0]
   const shared = useAllVars()['*'] ?? []
@@ -27,32 +28,22 @@ export default function Docs() {
             <Chip>OpenAPI 3.1</Chip><Chip>Version <span className="mono">{v.v}</span></Chip><StatusChip status={v.status} />
             <span className="sp" /><Link className="btn sec sm" to={`${root}/try`}>Try an endpoint</Link>
           </div>
-          <h2>{a.name}</h2><p className="muted">{a.desc}</p>
+          <h2>{a.name}</h2><div className="muted"><Markdown text={a.desc} /></div>
         </section>
         {a.ops.map((o, i) => {
-          const params = paramsOf(a, o), body = bodyOf(a, o), resp = respOf(a, o), d = descOf(a, o)
           return (
-            <Card key={i} title={<><Method m={o.method} /><span className="mono">{o.path}</span></>} action={o.stream ? <Chip>SSE</Chip> : undefined}>
-              <div className="b stack" style={{ gap: 14 }}>
-                {o.summary && <h3>{o.summary}</h3>}
-                {d && <p className="muted">{d.text}</p>}
-                {params.length > 0 && (
-                  <div><Label>Parameters</Label>
-                    <div className="card">
-                      <div className="tr th" style={{ gridTemplateColumns: '130px 90px 1fr' }}><span>Name</span><span>Location</span><span>Type</span></div>
-                      {params.map((p) => (
-                        <div key={p.name} className="tr" style={{ gridTemplateColumns: '130px 90px 1fr' }}>
-                          <span className="mono">{p.name}</span><span>{p.loc}{p.req ? ' · required' : ''}</span><span className="muted">{p.type}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {body && <div><Label>Request body</Label><Json json={body.json} /></div>}
-                <div><Label>Successful response · {resp.ok}</Label><Json json={resp.json} /></div>
-                <div className="row"><Link className="btn ghost sm" to={`${root}/try?sel=${a.slug}:${i}`}>Open in console →</Link></div>
-              </div>
-            </Card>
+            <div key={i}>
+              <Card className="docs-operation" title={<><button className="docs-op-toggle" aria-label={`${expanded.has(i) ? 'Collapse' : 'Expand'} ${o.method} ${o.path}`} aria-expanded={expanded.has(i)} onClick={() => setExpanded((current) => { const next = new Set(current); if (next.has(i)) next.delete(i); else next.add(i); return next })}><Icon.chevron /></button><Method m={o.method} /><span className="mono">{o.path}</span></>} action={o.stream ? <Chip>SSE</Chip> : undefined}>
+                {expanded.has(i) && <div className="b stack" style={{ gap: 14 }}>
+                  <OperationDocs a={a} o={o} />
+                <div className="row">
+                  <button className={trying === i ? 'btn dark sm' : 'btn pri sm'} aria-expanded={trying === i} onClick={() => setTrying(trying === i ? null : i)}>{trying === i ? 'Close' : 'Try it'}</button>
+                  <Link className="btn ghost sm" to={`${root}/try?sel=${a.slug}:${i}`}>Open in console →</Link>
+                </div>
+                {trying === i && <InlineTry h={{ a, o, i, v }} />}
+                </div>}
+              </Card>
+            </div>
           )
         })}
       </div>
