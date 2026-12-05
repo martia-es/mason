@@ -44,3 +44,7 @@ class ApiNotDeletable(DomainError):
 
 class InvalidDraft(DomainError):
     pass
+
+
+class InvalidExampleSet(DomainError):
+    pass

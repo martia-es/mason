@@ -71,6 +71,7 @@ def _global_out(e: GlobalEnvironment) -> GlobalEnvironmentResponse:
         console_rule=e.console_rule.value,
         requires_published=e.requires_published,
         requires_deployed_in=e.requires_deployed_in,
+        allows_example_sets=e.allows_example_sets,
     )
 
 
@@ -91,6 +92,7 @@ def put_global_environment(
             body.console_rule,
             body.requires_published,
             body.requires_deployed_in,
+            body.allows_example_sets,
         )
     except InvalidEnvironment as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e

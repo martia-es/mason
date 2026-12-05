@@ -97,6 +97,8 @@ export interface GlobalEnv {
   requiresPublished?: boolean
   /** Promotion rules: a version must have been deployed in this environment first. */
   requiresDeployedIn?: string
+  /** Owner teams may share example data sets for the Try API console here (never in production). */
+  allowsExampleSets?: boolean
 }
 
 /** How one API reaches one global environment. */

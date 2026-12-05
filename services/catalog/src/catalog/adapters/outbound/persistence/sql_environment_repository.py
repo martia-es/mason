@@ -87,6 +87,7 @@ class SqlGlobalEnvironmentRepository:
                 console_rule=env.console_rule.value,
                 requires_published=env.requires_published,
                 requires_deployed_in=env.requires_deployed_in,
+                allows_example_sets=env.allows_example_sets,
             )
             s.execute(
                 stmt.on_conflict_do_update(
@@ -96,6 +97,7 @@ class SqlGlobalEnvironmentRepository:
                         "console_rule": stmt.excluded.console_rule,
                         "requires_published": stmt.excluded.requires_published,
                         "requires_deployed_in": stmt.excluded.requires_deployed_in,
+                        "allows_example_sets": stmt.excluded.allows_example_sets,
                     },
                 )
             )
@@ -135,4 +137,5 @@ def _global(row: GlobalEnvironmentRow) -> GlobalEnvironment:
         row.console_rule,  # type: ignore[arg-type]
         row.requires_published,
         row.requires_deployed_in,
+        row.allows_example_sets,
     )

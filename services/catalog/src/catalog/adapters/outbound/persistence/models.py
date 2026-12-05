@@ -104,6 +104,7 @@ class GlobalEnvironmentRow(Base):
     console_rule: Mapped[str] = mapped_column(String(10), default="open")
     requires_published: Mapped[bool] = mapped_column(Boolean, default=False)
     requires_deployed_in: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    allows_example_sets: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class EnvironmentRow(Base):
@@ -185,6 +186,26 @@ class NotificationRow(Base):
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ExampleSetRow(Base):
+    """Example request data for one operation in one environment, shared by the owner team."""
+
+    __tablename__ = "example_set"
+    __table_args__ = (UniqueConstraint("api_id", "environment", "method", "path", "name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    api_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("api.id", ondelete="CASCADE"), index=True)
+    environment: Mapped[str] = mapped_column(
+        String(32), ForeignKey("global_environment.name", ondelete="CASCADE")
+    )
+    method: Mapped[str] = mapped_column(String(10))
+    path: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(Text, default="")
+    request: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    updated_by: Mapped[str] = mapped_column(String(255))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class VariableRow(Base):

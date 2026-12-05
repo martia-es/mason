@@ -29,6 +29,7 @@ from catalog.domain.entities.dependency import Dependency
 from catalog.domain.entities.deployment import Deployment
 from catalog.domain.entities.discussion import Audience, DiscussionMessage, DiscussionThread
 from catalog.domain.entities.environment import Environment
+from catalog.domain.entities.example_set import ExampleSet
 from catalog.domain.entities.global_environment import GlobalEnvironment
 from catalog.domain.entities.notification import Notification, NotificationKind
 from catalog.domain.entities.principal import Principal
@@ -286,6 +287,27 @@ class InMemoryEnvironmentRepository:
 
     def count_by_name(self, name: str) -> int:
         return sum(1 for (_, n) in self._items if n == name)
+
+
+class InMemoryExampleSetRepository:
+    def __init__(self) -> None:
+        self._items: dict[str, ExampleSet] = {}
+
+    def list_for_api(self, api_slug: str) -> list[ExampleSet]:
+        return sorted(
+            (copy.deepcopy(e) for e in self._items.values() if e.api_slug == api_slug),
+            key=lambda e: (e.method, e.path, e.environment, e.name),
+        )
+
+    def get(self, set_id: str) -> ExampleSet | None:
+        e = self._items.get(set_id)
+        return copy.deepcopy(e) if e else None
+
+    def put(self, example: ExampleSet) -> None:
+        self._items[example.id] = copy.deepcopy(example)
+
+    def delete(self, set_id: str) -> bool:
+        return self._items.pop(set_id, None) is not None
 
 
 class InMemoryGlobalEnvironmentRepository:

@@ -2,7 +2,7 @@ import { QueryClient, keepPreviousData, useMutation, useQuery, useQueryClient, u
 import { repo } from './repository'
 import { toast } from '../components/overlay'
 import type { Api, Binding, DiscussionAudience, GlobalEnv, Status, VarRow } from '../domain/types'
-import type { DeploymentsApi, DraftsApi } from './repository'
+import type { DeploymentsApi, DraftsApi, ExampleSetInput } from './repository'
 
 export const qk = {
   apis: ['apis'], envs: ['envs'], bindings: ['bindings'], vars: ['vars'],
@@ -97,7 +97,7 @@ export const useFetchContract = () => useMutation({ mutationFn: (url: string) =>
 
 export const useCreateEnv = () => useRepoMutation((e: GlobalEnv) => repo().createEnv(e), { invalidate: [qk.envs, qk.vars], success: 'Environment added' })
 export const useUpdateEnv = () =>
-  useRepoMutation((v: { name: string; patch: Partial<Pick<GlobalEnv, 'desc' | 'policy' | 'requiresPublished' | 'requiresDeployedIn'>> }) => repo().updateEnv(v.name, v.patch), {
+  useRepoMutation((v: { name: string; patch: Partial<Pick<GlobalEnv, 'desc' | 'policy' | 'requiresPublished' | 'requiresDeployedIn' | 'allowsExampleSets'>> }) => repo().updateEnv(v.name, v.patch), {
     optimistic: [{ key: qk.envs, apply: (l: GlobalEnv[], v) => l.map((e) => (e.name === v.name ? { ...e, ...v.patch } : e)) }],
   })
 export const useDeleteEnv = () => useRepoMutation((name: string) => repo().deleteEnv(name), { invalidate: [qk.envs, qk.vars], success: 'Environment deleted' })
@@ -163,6 +163,20 @@ export const useApproveConsumerTest = (slug: string) => useRepoMutation(
 export const useDeleteConsumerTest = (slug: string) => useRepoMutation(
   (id: string) => consumerTests().remove(slug, id), { invalidate: [qkConsumerTests(slug)], success: 'Consumer test removed' },
 )
+export const qkExampleSets = (slug: string) => ['example-sets', slug] as const
+/** Example data sets need the catalog service: the in-memory mock has none. */
+export const canUseExampleSets = () => Boolean(repo().exampleSets)
+const exampleSets = () => need(repo().exampleSets, 'Example data sets')
+export const useExampleSets = (slug: string) => useQuery({
+  queryKey: qkExampleSets(slug), queryFn: () => exampleSets().list(slug), enabled: canUseExampleSets() && !!slug,
+})
+export const useSaveExampleSet = (slug: string) => useRepoMutation(
+  (v: { id?: string; input: ExampleSetInput }) => (v.id ? exampleSets().update(slug, v.id, v.input) : exampleSets().create(slug, v.input)),
+  { invalidate: [qkExampleSets(slug)], success: 'Example data saved' },
+)
+export const useDeleteExampleSet = (slug: string) => useRepoMutation(
+  (id: string) => exampleSets().remove(slug, id), { invalidate: [qkExampleSets(slug)], success: 'Example data removed' },
+)
 export const useDiscussions = (slug: string, audience: DiscussionAudience) =>
   useQuery({ queryKey: qkDiscussions(slug, audience), queryFn: () => repo().listDiscussions(slug, audience) })
 export const useCreateDiscussion = (slug: string, audience: DiscussionAudience) =>
@@ -212,3 +226,7 @@ export const useGeneratedContract = (request: Record<string, unknown> | undefine
     placeholderData: keepPreviousData,
     staleTime: Infinity,
   })
+
+/** A version's contract as canonical JSON. Versions never change after import, so it is cached for good. */
+export const useVersionContract = (slug: string, v: string) =>
+  useQuery({ queryKey: ['contract', slug, v], queryFn: () => repo().versionContract!(slug, v), enabled: !!repo().versionContract })

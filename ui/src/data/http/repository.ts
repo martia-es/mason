@@ -1,13 +1,14 @@
 import { varsFor } from '../../domain/envs'
+import { canonicalJson } from '../../domain/textDiff'
 import type { Api, AuditEvent, Binding, Deployment, Dependency, DiscussionAudience, DiscussionThread, Draft, DraftAnalysis, DraftDetail, GlobalEnv, Member, NotificationInbox, Person, Policy, PolicyState, RulePolicy, Team, VarRow, VarScope } from '../../domain/types'
-import { createMemoryRepository, type ConsumerTestCase, type Repository, type TryInput, type Workflow } from '../repository'
+import { createMemoryRepository, type ConsumerTestCase, type ExampleSet, type Repository, type TryInput, type Workflow } from '../repository'
 import { createSeed, type SeedState } from '../seed'
 import type { Client } from './client'
 import { toApi, toAuditEvent, type ApiDto, type AuditDto, type ContractDto, type DocsDto, type VersionDto } from './mappers'
 
 interface Page<T> { items: T[]; total: number }
 interface EnvDto { name: string; base_url: string; credentials: Record<string, string> }
-interface GlobalEnvDto { name: string; description: string; console_rule: Policy; requires_published?: boolean; requires_deployed_in?: string | null }
+interface GlobalEnvDto { name: string; description: string; console_rule: Policy; requires_published?: boolean; requires_deployed_in?: string | null; allows_example_sets?: boolean }
 interface DraftDto { id: string; base_version: string; author: string; updated_at: string }
 interface DraftDetailDto extends DraftDto {
   contract: unknown
@@ -63,6 +64,7 @@ const toDiscussion = (d: DiscussionDto): DiscussionThread => ({
 const envBody = (e: GlobalEnv) => ({
   description: e.desc, console_rule: e.policy,
   requires_published: e.requiresPublished ?? false, requires_deployed_in: e.requiresDeployedIn ?? null,
+  allows_example_sets: e.allowsExampleSets ?? false,
 })
 
 const PLACEHOLDER = /\{\{([A-Z][A-Z0-9_]*)\}\}/g
@@ -187,6 +189,7 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       return list.map((e): GlobalEnv => ({
         name: e.name, desc: e.description, policy: e.console_rule,
         requiresPublished: e.requires_published ?? false, ...(e.requires_deployed_in ? { requiresDeployedIn: e.requires_deployed_in } : {}),
+        ...(e.allows_example_sets ? { allowsExampleSets: true } : {}),
       }))
     },
     async createEnv(env) { await client.put(`/environments/${env.name}`, envBody(env)) },
@@ -286,6 +289,9 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
         return JSON.stringify(r.contract, null, 2)
       },
     },
+    async versionContract(slug, v) {
+      return canonicalJson((await client.get<{ contract: unknown }>(`/apis/${slug}/versions/${encodeURIComponent(v)}`)).contract)
+    },
     drafts: {
       async list(slug) { return (await client.get<DraftDto[]>(`/apis/${slug}/drafts`)).map(toDraft) },
       async open(slug, base) { return toDraftDetail(await client.post<DraftDetailDto>(`/apis/${slug}/drafts`, { base_version: base })) },
@@ -293,6 +299,12 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       async save(slug, id, text) { return toDraftDetail(await client.put<DraftDetailDto>(`/apis/${slug}/drafts/${id}`, { contract_yaml: text })) },
       async discard(slug, id) { await client.del(`/apis/${slug}/drafts/${id}`) },
       async publish(slug, id, evidence) { await client.post(`/apis/${slug}/drafts/${id}/publish`, evidence ?? {}) },
+    },
+    exampleSets: {
+      async list(slug) { return client.get<ExampleSet[]>(`/apis/${slug}/example-sets`) },
+      async create(slug, input) { return client.post<ExampleSet>(`/apis/${slug}/example-sets`, input) },
+      async update(slug, id, input) { return client.put<ExampleSet>(`/apis/${slug}/example-sets/${id}`, input) },
+      async remove(slug, id) { await client.del(`/apis/${slug}/example-sets/${id}`) },
     },
     consumerTests: {
       async list(slug) { return client.get<ConsumerTestCase[]>(`/apis/${slug}/consumer-tests`) },

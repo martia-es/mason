@@ -14,6 +14,7 @@ import { bodyOf, curlOf, hasBody, paramsOf, respOf, type Param } from '../../dom
 import type { Binding } from '../../domain/types'
 import { highlightJson } from '../../lib/html'
 import { RowsEditor } from './BodyEditor'
+import { ExampleData } from './ExampleData'
 import { MAX_UPLOAD, bodyInput, bodySpec, buildUrl, cookieHeader, cookieParams, extraHeaders, formRows, jsonText, paramValue, partRows, rawType, type BodyKind, type Draft, type Hit, type Row } from './model'
 import { useSession, type SidePanel } from './session'
 
@@ -441,8 +442,8 @@ export default function Workbench({ h, single, side, onSide, draft, setDraft }: 
           <div className="row small muted">
             {!repo().tryOperation && <span>{session.left} of 30 requests left this minute</span>}
             {env && pol !== 'open' && <span className="chip c-sand">{env.name}: {ENV_POLICY[pol].label.toLowerCase()}</span>}
-            
           </div>
+          <ExampleData h={h} env={env} draft={draft} setDraft={setDraft} />
         </div>
         <RequestPane h={h} draft={draft} setDraft={setDraft} env={env} />
       </div>

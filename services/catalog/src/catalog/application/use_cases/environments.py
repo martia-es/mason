@@ -70,6 +70,7 @@ class PutGlobalEnvironment:
         console_rule: str,
         requires_published: bool = False,
         requires_deployed_in: str | None = None,
+        allows_example_sets: bool = False,
     ) -> GlobalEnvironment:
         env = GlobalEnvironment(
             name,
@@ -77,6 +78,7 @@ class PutGlobalEnvironment:
             console_rule,  # type: ignore[arg-type]
             requires_published,
             requires_deployed_in,
+            allows_example_sets,
         )
         self._globals.put(env)
         return env

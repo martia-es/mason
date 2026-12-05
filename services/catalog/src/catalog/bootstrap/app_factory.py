@@ -15,6 +15,7 @@ from catalog.adapters.inbound.http.routers import (
     docs,
     drafts,
     environments,
+    example_sets,
     lint_policies,
     notifications,
     operations,
@@ -63,6 +64,7 @@ def create_app(container: Container | None = None, http: HttpSettings | None = N
         dependencies.router,
         discussions.router,
         consumer_tests.router,
+        example_sets.router,
         notifications.router,
         workflows.router,
     ):

@@ -247,7 +247,7 @@ describe('http repository', () => {
     const { repo, svc } = make()
     await repo.createEnv({ name: 'prod', desc: 'Live', policy: 'readonly' })
     await repo.updateEnv('prod', { policy: 'confirm' })
-    expect(svc.globals).toEqual([{ name: 'prod', description: 'Live', console_rule: 'confirm', requires_published: false, requires_deployed_in: null }])
+    expect(svc.globals).toEqual([{ name: 'prod', description: 'Live', console_rule: 'confirm', requires_published: false, requires_deployed_in: null, allows_example_sets: false }])
     expect(await repo.listEnvs()).toEqual([{ name: 'prod', desc: 'Live', policy: 'confirm', requiresPublished: false }])
   })
 
@@ -259,6 +259,9 @@ describe('http repository', () => {
     expect(await repo.listEnvs()).toEqual([{ name: 'prod', desc: '', policy: 'readonly', requiresPublished: true, requiresDeployedIn: 'staging' }])
     await repo.updateEnv('prod', { requiresDeployedIn: undefined })
     expect(svc.globals[0]).toMatchObject({ requires_deployed_in: null })
+    await repo.updateEnv('prod', { allowsExampleSets: true })
+    expect(svc.globals[0]).toMatchObject({ allows_example_sets: true, requires_published: true })
+    expect((await repo.listEnvs())[0]).toMatchObject({ allowsExampleSets: true })
   })
 
   it('evolves a contract through drafts and records deployments', async () => {

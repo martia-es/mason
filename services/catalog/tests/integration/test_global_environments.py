@@ -39,6 +39,7 @@ def test_crud_and_validation(env: Env) -> None:
             "console_rule": "open",
             "requires_published": False,
             "requires_deployed_in": None,
+            "allows_example_sets": False,
         }
     ]
     r = c.put("/environments/prod", json={"description": "Producción", "console_rule": "readonly"})
@@ -51,6 +52,7 @@ def test_crud_and_validation(env: Env) -> None:
         "console_rule": "confirm",
         "requires_published": False,
         "requires_deployed_in": None,
+        "allows_example_sets": False,
     }
     assert c.put("/environments/prod", json={"console_rule": "nope"}).status_code == 422
     assert c.put("/environments/Bad_Name", json={}).status_code == 422

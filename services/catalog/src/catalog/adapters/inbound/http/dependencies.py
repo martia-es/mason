@@ -46,6 +46,7 @@ from catalog.application.use_cases.environments import (
     PutEnvironment,
     PutGlobalEnvironment,
 )
+from catalog.application.use_cases.example_sets import ExampleSets
 from catalog.application.use_cases.fetch_contract import FetchContract
 from catalog.application.use_cases.metadata import UpdateApi
 from catalog.application.use_cases.migrations import ListMigrations
@@ -139,6 +140,7 @@ class UseCases(Protocol):
     notifications: Notifications
     consumer_test_cases: ConsumerTestCaseRepository
     consumer_test_reviews: ConsumerTestReviews
+    example_sets: ExampleSets
 
 
 def use_cases(request: Request) -> UseCases:

@@ -140,6 +140,33 @@ class ConsumerTestCaseRequest(BaseModel):
     expected_body: Any = None
 
 
+class ExampleSetRequest(BaseModel):
+    environment: str = Field(min_length=1, max_length=32)
+    method: str = Field(pattern=r"(?i)^(get|put|post|delete|options|head|patch|trace)$")
+    path: str = Field(min_length=1, max_length=2048)
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+    path_params: dict[str, str] = Field(default={}, max_length=50)
+    query: dict[str, str] = Field(default={}, max_length=50)
+    headers: dict[str, str] = Field(default={}, max_length=50)
+    body: Any = None
+
+
+class ExampleSetResponse(BaseModel):
+    id: str
+    environment: str
+    method: str
+    path: str
+    name: str
+    description: str
+    path_params: dict[str, str]
+    query: dict[str, str]
+    headers: dict[str, str]
+    body: Any
+    updated_by: str
+    updated_at: datetime | None
+
+
 class ConsumerTestCaseResponse(BaseModel):
     id: str
     submitted_by: str
@@ -396,6 +423,7 @@ class GlobalEnvironmentRequest(BaseModel):
     console_rule: Literal["open", "confirm", "readonly"] = "open"
     requires_published: bool = False  # only published or deprecated versions can be deployed here
     requires_deployed_in: str | None = None  # a version must have been deployed in this one first
+    allows_example_sets: bool = False  # owner teams may share example data for the console here
 
 
 class GlobalEnvironmentResponse(BaseModel):
@@ -404,6 +432,7 @@ class GlobalEnvironmentResponse(BaseModel):
     console_rule: Literal["open", "confirm", "readonly"]
     requires_published: bool
     requires_deployed_in: str | None
+    allows_example_sets: bool
 
 
 class VariableRequest(BaseModel):

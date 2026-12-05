@@ -139,3 +139,15 @@ class DraftNotFound(Exception):
 
 class PromotionRefused(Exception):
     """The environment's rules do not allow deploying that version."""
+
+
+class ExampleSetNotFound(Exception):
+    pass
+
+
+class ExampleSetConflict(Exception):
+    """Another set already has this name for the same operation and environment."""
+
+
+class ExampleSetsNotAllowed(Exception):
+    """The environment does not allow example data (e.g. production)."""

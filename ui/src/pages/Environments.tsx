@@ -4,7 +4,7 @@ import { Card, Chip, Empty, Select, cx } from '../components/ui'
 import { ModalActions, closeModal, openModal } from '../components/overlay'
 import { useAllBindings, useAllVars, useApis, useCreateEnv, useDeleteEnv, useEnvs, useRemoveVar, useUpdateEnv } from '../data/queries'
 import { ENV_NAME, ENV_POLICY, bindingStatus } from '../domain/envs'
-import { canEvolve } from '../data/queries'
+import { canEvolve, canUseExampleSets } from '../data/queries'
 import type { Policy } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
 import { AddVarDialog, SecretChip, VarCell, VarMatrix } from '../features/environments/Vars'
@@ -159,6 +159,16 @@ export default function Environments() {
                     })}
                   </div>
                 </div>
+                {canUseExampleSets() && (
+                  <div className="stack" style={{ gap: 8 }}>
+                    <span className="faint small b">Example data</span>
+                    <p className="help">Lets each API’s owner team share known-good request values (ids, filters, bodies) that anyone can load in Try API for {sel.name}. Keep it off for production: example data there would hand out real records.</p>
+                    <label className="row" style={{ gap: 8 }}>
+                      <input type="checkbox" checked={sel.allowsExampleSets ?? false} onChange={(e) => update.mutate({ name: sel.name, patch: { allowsExampleSets: e.target.checked } })} />
+                      Allow example data in {sel.name}
+                    </label>
+                  </div>
+                )}
                 {canEvolve() && (
                   <div className="stack" style={{ gap: 8 }}>
                     <span className="faint small b">Promotion rules</span>

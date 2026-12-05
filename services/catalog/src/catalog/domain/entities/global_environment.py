@@ -28,6 +28,9 @@ class GlobalEnvironment:
     # Promotion rules: what a version needs before it can be deployed here.
     requires_published: bool = False  # only published or deprecated versions
     requires_deployed_in: str | None = None  # must have been deployed in this environment first
+    # Whether owner teams may share example data sets for the test console here. Off by default:
+    # production data must not be handed out as "examples".
+    allows_example_sets: bool = False
 
     def __post_init__(self) -> None:
         if not NAME_PATTERN.match(self.name):

@@ -16,6 +16,7 @@ from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryDeploymentRepository,
     InMemoryDiscussionRepository,
     InMemoryEnvironmentRepository,
+    InMemoryExampleSetRepository,
     InMemoryGlobalEnvironmentRepository,
     InMemoryNotificationRepository,
     InMemoryOperationSearch,
@@ -38,6 +39,9 @@ from catalog.adapters.outbound.persistence.sql_discussion_repository import SqlD
 from catalog.adapters.outbound.persistence.sql_environment_repository import (
     SqlEnvironmentRepository,
     SqlGlobalEnvironmentRepository,
+)
+from catalog.adapters.outbound.persistence.sql_example_set_repository import (
+    SqlExampleSetRepository,
 )
 from catalog.adapters.outbound.persistence.sql_notification_repository import (
     SqlNotificationRepository,
@@ -65,6 +69,7 @@ from catalog.application.ports.outbound.dependency_repository import DependencyR
 from catalog.application.ports.outbound.deployment_repository import DeploymentRepository
 from catalog.application.ports.outbound.discussion_repository import DiscussionRepository
 from catalog.application.ports.outbound.environment_repository import EnvironmentRepository
+from catalog.application.ports.outbound.example_set_repository import ExampleSetRepository
 from catalog.application.ports.outbound.global_environment_repository import (
     GlobalEnvironmentRepository,
 )
@@ -114,6 +119,7 @@ from catalog.application.use_cases.environments import (
     PutEnvironment,
     PutGlobalEnvironment,
 )
+from catalog.application.use_cases.example_sets import ExampleSets
 from catalog.application.use_cases.fetch_contract import FetchContract
 from catalog.application.use_cases.metadata import UpdateApi
 from catalog.application.use_cases.migrations import ListMigrations
@@ -277,6 +283,7 @@ class Container:
     notifications: Notifications
     consumer_test_cases: ConsumerTestCaseRepository
     consumer_test_reviews: ConsumerTestReviews
+    example_sets: ExampleSets
 
 
 def _assemble(
@@ -297,6 +304,7 @@ def _assemble(
     discussions: DiscussionRepository,
     notifications: NotificationRepository,
     consumer_cases: ConsumerTestCaseRepository,
+    example_sets: ExampleSetRepository,
 ) -> Container:
     access = AccessPolicy(auth.enabled, teams, apis, versions)
     lint_policies = load_lint_policies()
@@ -377,6 +385,7 @@ def _assemble(
         notifications=Notifications(notifications),
         consumer_test_cases=consumer_cases,
         consumer_test_reviews=ConsumerTestReviews(notifications, access),
+        example_sets=ExampleSets(example_sets, versions, global_envs, access),
     )
 
 
@@ -401,6 +410,7 @@ def build_sql_container(
         SqlDiscussionRepository(engine),
         SqlNotificationRepository(engine),
         SqlConsumerTestCaseRepository(engine),
+        SqlExampleSetRepository(engine),
     )
 
 
@@ -426,6 +436,7 @@ def build_memory_container(
         InMemoryDiscussionRepository(),
         InMemoryNotificationRepository(),
         InMemoryConsumerTestCaseRepository(),
+        InMemoryExampleSetRepository(),
     )
 
 

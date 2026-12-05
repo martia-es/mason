@@ -113,6 +113,31 @@ export interface ConsumerTestsApi {
   remove(slug: string, id: string): Promise<void>
 }
 
+/** Known-good request values for one operation in one environment, curated by the API's owner team. */
+export interface ExampleSet {
+  id: string
+  environment: string
+  method: string
+  /** Contract template, e.g. /orders/{id}. */
+  path: string
+  name: string
+  description: string
+  path_params: Record<string, string>
+  query: Record<string, string>
+  headers: Record<string, string>
+  body: unknown
+  updated_by: string
+  updated_at: string | null
+}
+export type ExampleSetInput = Omit<ExampleSet, 'id' | 'updated_by' | 'updated_at'>
+export interface ExampleSetsApi {
+  /** Only sets of environments that allow them: the service hides the rest. */
+  list(slug: string): Promise<ExampleSet[]>
+  create(slug: string, input: ExampleSetInput): Promise<ExampleSet>
+  update(slug: string, id: string, input: ExampleSetInput): Promise<ExampleSet>
+  remove(slug: string, id: string): Promise<void>
+}
+
 export interface WorkflowStep { id: string; api_slug: string; version?: string; operation_id: string; name: string; input_mapping: Record<string, unknown>; on_error: 'fail' | 'continue' | 'compensate' }
 export interface Workflow { id: string; name: string; description: string; steps: WorkflowStep[]; status: 'draft' | 'active' }
 
@@ -123,6 +148,7 @@ export interface Workflow { id: string; name: string; description: string; steps
  */
 export interface Repository {
   consumerTests?: ConsumerTestsApi
+  exampleSets?: ExampleSetsApi
   listApis(): Promise<Api[]>
   updateApi(slug: string, patch: ApiPatch): Promise<Api>
   advanceApi(slug: string, target: Status): Promise<Api>
@@ -135,10 +161,12 @@ export interface Repository {
   importVersion(input: ImportInput): Promise<Api>
   /** Downloads an OpenAPI document from a public URL (or its docs page) as text, without saving anything. */
   fetchContract(url: string): Promise<{ sourceUrl: string; text: string }>
+  /** A version's stored contract as canonical JSON text (sorted keys), for line diffs. Absent in the in-memory mock. */
+  versionContract?(slug: string, v: string): Promise<string>
 
   listEnvs(): Promise<GlobalEnv[]>
   createEnv(env: GlobalEnv): Promise<void>
-  updateEnv(name: string, patch: Partial<Pick<GlobalEnv, 'desc' | 'policy' | 'requiresPublished' | 'requiresDeployedIn'>>): Promise<void>
+  updateEnv(name: string, patch: Partial<Pick<GlobalEnv, 'desc' | 'policy' | 'requiresPublished' | 'requiresDeployedIn' | 'allowsExampleSets'>>): Promise<void>
   deleteEnv(name: string): Promise<void>
 
   listBindings(): Promise<Record<string, Binding[]>>
