@@ -139,7 +139,7 @@ export interface ExampleSetsApi {
 }
 
 export interface WorkflowStep { id: string; api_slug: string; version?: string; operation_id: string; name: string; input_mapping: Record<string, unknown>; on_error: 'fail' | 'continue' | 'compensate' }
-export interface Workflow { id: string; name: string; description: string; steps: WorkflowStep[]; status: 'draft' | 'active' }
+export interface Workflow { id: string; name: string; description: string; steps: WorkflowStep[]; status: 'draft' | 'active'; owner_team_id?: string; can_edit?: boolean }
 
 /**
  * Everything the UI needs from the backend. The in-memory implementation below

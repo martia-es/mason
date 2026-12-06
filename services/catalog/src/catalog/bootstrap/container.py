@@ -19,7 +19,6 @@ from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryDiscussionRepository,
     InMemoryEnvironmentRepository,
     InMemoryExampleSetRepository,
-    InMemoryWorkflowRepository,
     InMemoryGlobalEnvironmentRepository,
     InMemoryNotificationRepository,
     InMemoryOperationSearch,
@@ -27,6 +26,7 @@ from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryTeamRepository,
     InMemoryUnitOfWork,
     InMemoryVariableRepository,
+    InMemoryWorkflowRepository,
 )
 from catalog.adapters.outbound.persistence.sql_audit_log import SqlAuditLog
 from catalog.adapters.outbound.persistence.sql_consumer_test_case_repository import (
@@ -44,7 +44,6 @@ from catalog.adapters.outbound.persistence.sql_environment_repository import (
     SqlEnvironmentRepository,
     SqlGlobalEnvironmentRepository,
 )
-from catalog.adapters.outbound.persistence.sql_workflow_repository import SqlWorkflowRepository
 from catalog.adapters.outbound.persistence.sql_example_set_repository import (
     SqlExampleSetRepository,
 )
@@ -58,6 +57,7 @@ from catalog.adapters.outbound.persistence.sql_team_repository import SqlTeamRep
 from catalog.adapters.outbound.persistence.sql_unit_of_work import SqlUnitOfWork
 from catalog.adapters.outbound.persistence.sql_variable_repository import SqlVariableRepository
 from catalog.adapters.outbound.persistence.sql_version_repository import SqlApiVersionRepository
+from catalog.adapters.outbound.persistence.sql_workflow_repository import SqlWorkflowRepository
 from catalog.adapters.outbound.rate_limit.redis_limiter import RedisRateLimiter
 from catalog.adapters.outbound.rate_limit.sliding_window import SlidingWindowRateLimiter
 from catalog.adapters.outbound.secrets.composite import CompositeSecretResolver
@@ -76,7 +76,6 @@ from catalog.application.ports.outbound.deployment_repository import DeploymentR
 from catalog.application.ports.outbound.discussion_repository import DiscussionRepository
 from catalog.application.ports.outbound.environment_repository import EnvironmentRepository
 from catalog.application.ports.outbound.example_set_repository import ExampleSetRepository
-from catalog.application.ports.outbound.workflow_repository import WorkflowRepository
 from catalog.application.ports.outbound.global_environment_repository import (
     GlobalEnvironmentRepository,
 )
@@ -91,6 +90,7 @@ from catalog.application.ports.outbound.team_repository import TeamRepository
 from catalog.application.ports.outbound.token_verifier import TokenVerifier
 from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
 from catalog.application.ports.outbound.variable_repository import VariableRepository
+from catalog.application.ports.outbound.workflow_repository import WorkflowRepository
 from catalog.application.use_cases.access import AccessPolicy
 from catalog.application.use_cases.apis import (
     DeleteApi,

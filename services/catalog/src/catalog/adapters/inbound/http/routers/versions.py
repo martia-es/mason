@@ -30,6 +30,7 @@ from catalog.application.errors import (
     VersionAlreadyExists,
     VersionNotFound,
 )
+from catalog.application.use_cases.fetch_contract import FetchedContract
 from catalog.application.use_cases.versions import (
     ImportOpenApiCommand,
     ImportResult,
@@ -84,7 +85,7 @@ def import_response(result: ImportResult) -> ImportResponse:
     )
 
 
-def _fetch_contract(url: str, request: Request, who: Principal):
+def _fetch_contract(url: str, request: Request, who: Principal) -> FetchedContract:
     c = _c(request)
     decision = c.rate_limiter.hit(f"contract-fetch:{who.subject}", c.contract_fetch_rate_limit)
     if not decision.allowed:

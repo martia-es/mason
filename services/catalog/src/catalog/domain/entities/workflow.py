@@ -12,6 +12,7 @@ class Workflow:
     description: str = ""
     steps: list[dict[str, Any]] = field(default_factory=list)
     status: str = "draft"
+    owner_team_id: str = ""  # members of this team (and platform admins) may change it
     created_by: str = ""
     created_at: datetime | None = None
     updated_at: datetime | None = None

@@ -10,6 +10,7 @@ from catalog.application.ports.outbound.consumer_test_case_repository import (
 )
 from catalog.application.ports.outbound.rate_limiter import RateLimiter
 from catalog.application.ports.outbound.token_verifier import InvalidToken, TokenVerifier
+from catalog.application.ports.outbound.workflow_repository import WorkflowRepository
 from catalog.application.use_cases.access import AccessPolicy
 from catalog.application.use_cases.apis import (
     DeleteApi,
@@ -46,7 +47,6 @@ from catalog.application.use_cases.environments import (
     PutEnvironment,
     PutGlobalEnvironment,
 )
-from catalog.application.ports.outbound.workflow_repository import WorkflowRepository
 from catalog.application.use_cases.example_sets import ExampleSets
 from catalog.application.use_cases.fetch_contract import FetchContract
 from catalog.application.use_cases.metadata import UpdateApi
@@ -75,6 +75,7 @@ from catalog.application.use_cases.versions import (
     GetVersion,
     ImportOpenApi,
     ListVersions,
+    RecordTestEvidence,
     TransitionVersion,
 )
 from catalog.application.use_cases.web_sessions import WebSessions
@@ -92,6 +93,7 @@ class UseCases(Protocol):
     delete_api: DeleteApi
     restore_api: RestoreApi
     import_openapi: ImportOpenApi
+    record_test_evidence: RecordTestEvidence
     fetch_contract: FetchContract
     rate_limiter: RateLimiter
     contract_fetch_rate_limit: int

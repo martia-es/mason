@@ -15,6 +15,7 @@ def _domain(r: WorkflowRow) -> Workflow:
         description=r.description,
         steps=r.steps,
         status=r.status,
+        owner_team_id=r.owner_team_id,
         created_by=r.created_by,
         created_at=r.created_at,
         updated_at=r.updated_at,
@@ -47,6 +48,7 @@ class SqlWorkflowRepository:
         with self._factory.begin() as s:
             stmt = insert(WorkflowRow).values(
                 id=workflow.id,
+                owner_team_id=workflow.owner_team_id,
                 created_by=workflow.created_by,
                 created_at=workflow.created_at or now,
                 **values,

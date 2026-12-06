@@ -53,4 +53,4 @@ class SqlAuditLog:
         cutoff = (now or datetime.now(UTC)) - timedelta(days=self._retention_days)
         with self._factory.begin() as s:
             result = s.execute(delete(AuditEventRow).where(AuditEventRow.at < cutoff))
-            return int(result.rowcount or 0)
+            return int(result.rowcount or 0)  # type: ignore[attr-defined]

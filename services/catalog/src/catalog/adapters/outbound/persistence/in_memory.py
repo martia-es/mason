@@ -30,13 +30,13 @@ from catalog.domain.entities.deployment import Deployment
 from catalog.domain.entities.discussion import Audience, DiscussionMessage, DiscussionThread
 from catalog.domain.entities.environment import Environment
 from catalog.domain.entities.example_set import ExampleSet
-from catalog.domain.entities.workflow import Workflow
 from catalog.domain.entities.global_environment import GlobalEnvironment
 from catalog.domain.entities.notification import Notification, NotificationKind
 from catalog.domain.entities.principal import Principal
 from catalog.domain.entities.team import Member, Team, TeamRole, User
 from catalog.domain.entities.variable import Variable
 from catalog.domain.entities.web_session import LoginAttempt, WebSession
+from catalog.domain.entities.workflow import Workflow
 from catalog.domain.services.operations import extract_operations
 from catalog.domain.services.relevance import api_score, operation_score
 
@@ -337,6 +337,7 @@ class InMemoryWorkflowRepository:
         saved = copy.deepcopy(workflow)
         saved.created_at = old.created_at if old else workflow.created_at or now
         saved.created_by = old.created_by if old else workflow.created_by
+        saved.owner_team_id = old.owner_team_id if old else workflow.owner_team_id
         saved.updated_at = workflow.updated_at or now
         self._items[workflow.id] = saved
 

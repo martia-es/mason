@@ -329,7 +329,7 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
     workflows: {
       async list() { return client.get<Workflow[]>('/workflows') },
       async save(workflow) {
-        const body = { name: workflow.name, description: workflow.description, steps: workflow.steps }
+        const body = { name: workflow.name, description: workflow.description, steps: workflow.steps, ...(workflow.id ? {} : { owner_team_id: workflow.owner_team_id }) }
         return workflow.id ? client.put<Workflow>(`/workflows/${workflow.id}`, body) : client.post<Workflow>('/workflows', body)
       },
       async remove(id) { await client.del(`/workflows/${id}`) },
