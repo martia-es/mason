@@ -389,34 +389,19 @@ describe('http repository', () => {
 describe('sign-in aware client', () => {
   const resp = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status })
 
-  it('sends the bearer token', async () => {
-    let seen = ''
-    const c = createClient('/api', async (_u, init) => { seen = (init?.headers as Record<string, string>).Authorization; return resp(200, {}) }, () => 'tok')
-    await c.get('/x')
-    expect(seen).toBe('Bearer tok')
+  it('never sends a token, only the CSRF header (the session is an HttpOnly cookie)', async () => {
+    let seen: Record<string, string> = {}
+    const c = createClient('/api', async (_u, init) => { seen = init?.headers as Record<string, string>; return resp(200, {}) })
+    await c.post('/x', { a: 1 })
+    expect(seen.Authorization).toBeUndefined()
+    expect(seen['X-Mason-CSRF']).toBe('1')
   })
 
-  it('on a 401 refreshes once and retries with the new token', async () => {
-    let token = 'old'
-    const used: string[] = []
-    const c = createClient('/api', async (_u, init) => {
-      const t = (init?.headers as Record<string, string>).Authorization
-      used.push(t)
-      return t === 'Bearer new' ? resp(200, { ok: true }) : resp(401, { detail: 'expired' })
-    }, () => token, async () => { token = 'new'; return true })
-    await expect(c.get('/x')).resolves.toEqual({ ok: true })
-    expect(used).toEqual(['Bearer old', 'Bearer new'])
-  })
-
-  it('does not loop when the refresh fails or the retry is rejected again', async () => {
-    let calls = 0
-    const c = createClient('/api', async () => { calls++; return resp(401, { detail: 'nope' }) }, () => 't', async () => true)
+  it('on a 401 tells the app once and does not retry', async () => {
+    let calls = 0, told = 0
+    const c = createClient('/api', async () => { calls++; return resp(401, { detail: 'Session expired' }) }, () => { told++ })
     await expect(c.get('/x')).rejects.toMatchObject({ status: 401 })
-    expect(calls).toBe(2)
-    calls = 0
-    const d = createClient('/api', async () => { calls++; return resp(401, { detail: 'nope' }) }, () => 't', async () => false)
-    await expect(d.get('/x')).rejects.toMatchObject({ status: 401 })
-    expect(calls).toBe(1)
+    expect([calls, told]).toEqual([1, 1])
   })
 
   it('explains a 403 without detail', async () => {

@@ -22,13 +22,21 @@ export function describeDetail(detail: unknown): string {
 
 export type Fetcher = typeof fetch
 
-/** Small JSON client for services/catalog. `base` is where the API lives (the dev server proxies `/api`). */
+/**
+ * Sent on every request. With sign-in on, the browser's session cookie authenticates, and the service only
+ * accepts a write that also carries this header (a cross-site form or link can't add it).
+ */
+const CSRF = { 'X-Mason-CSRF': '1' }
+
+/**
+ * Small JSON client for services/catalog. `base` is where the API lives (the dev server proxies `/api`); it must
+ * be the same site as the app, since the session is an HttpOnly cookie. No token ever passes through here.
+ */
 export function createClient(
   base = '/api',
   fetcher: Fetcher = (...a) => fetch(...a),
-  token?: () => string | undefined,
-  /** Called on a 401; resolve true when a fresh token is available so the request is retried once. */
-  onUnauthorized?: () => Promise<boolean>,
+  /** Called on a 401 (the session ended): typically sends the browser to sign in again. */
+  onUnauthorized?: () => void,
 ) {
   const failure = (res: Response, json: unknown) => {
     const detail = json && typeof json === 'object' && 'detail' in json ? (json as { detail: unknown }).detail : json
@@ -36,11 +44,9 @@ export function createClient(
     return new ApiError(describeDetail(detail ?? fallback), res.status, detail)
   }
 
-  async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' }
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json', ...CSRF }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
-    const t = token?.()
-    if (t) headers.Authorization = `Bearer ${t}`
     let res: Response
     try {
       res = await fetcher(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -50,17 +56,15 @@ export function createClient(
     if (res.status === 204) return undefined as T
     const text = await res.text()
     const json = text ? safeJson(text) : undefined
-    if (res.status === 401 && retry && onUnauthorized && (await onUnauthorized())) return request<T>(method, path, body, false)
+    if (res.status === 401) onUnauthorized?.()
     if (!res.ok) throw failure(res, json)
     return json as T
   }
   const safeJson = (s: string) => { try { return JSON.parse(s) } catch { return undefined } }
 
   /** POST that answers with a text/event-stream (Mason's `/try/stream`): calls `on` per event. */
-  async function stream(path: string, body: unknown, on: (event: string, data: Record<string, unknown>) => void, signal?: AbortSignal, retry = true): Promise<void> {
-    const headers: Record<string, string> = { Accept: 'text/event-stream', 'Content-Type': 'application/json' }
-    const t = token?.()
-    if (t) headers.Authorization = `Bearer ${t}`
+  async function stream(path: string, body: unknown, on: (event: string, data: Record<string, unknown>) => void, signal?: AbortSignal): Promise<void> {
+    const headers: Record<string, string> = { Accept: 'text/event-stream', 'Content-Type': 'application/json', ...CSRF }
     let res: Response
     try {
       res = await fetcher(base + path, { method: 'POST', headers, body: JSON.stringify(body), signal })
@@ -68,7 +72,7 @@ export function createClient(
       if (signal?.aborted) return
       throw new ApiError('Can’t reach the catalog service. Is it running?', 0)
     }
-    if (res.status === 401 && retry && onUnauthorized && (await onUnauthorized())) return stream(path, body, on, signal, false)
+    if (res.status === 401) onUnauthorized?.()
     if (!res.ok) throw failure(res, safeJson(await res.text()))
     const reader = res.body?.getReader()
     if (!reader) return
