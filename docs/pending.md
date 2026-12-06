@@ -39,7 +39,7 @@ Last reviewed: December 1, 2026. Status of the `services/catalog` service, check
 - **Policy editing:** lint policies are served read-only from versioned code. Keep this as a product decision unless there is a clear requirement for database-backed policy editing.
 - **Environment-level variants:** credentials/configuration are stored per API environment, but there is no separate per-operation/per-environment override model.
 - **IdP group synchronization:** team membership is managed in Mason and is not synchronized from identity-provider groups.
-- **Workflow catalog:** definitions are persisted in PostgreSQL (`workflow` table, migrations 0022–0023) and survive restarts. Each workflow belongs to a team (`owner_team_id`, chosen at creation, immutable): everyone can read it, only team members and platform admins can edit or delete it (`can_edit` in the response). Workflows created before 0023 have no team, so only admins can change them. They are still not executed: it is a definition catalog, not an integration with a runtime.
+- **Workflows:** definitions are persisted (migrations 0022–0023), owned by a team (only members and admins edit them), and **executed** by Mason through the proxy (migration 0024, [`workflows.md`](workflows.md)): references between steps, `fail`/`continue`/`compensate`, asynchronous runs with per-step history. Open points: runs are not resumed after a crash (they become `interrupted`), no retries, conditions, loops or parallelism, no retention for runs, and the UI has no run history view.
 - **Roadmap status:** contract drafts, lint/diff analysis, guided design, deployment records, discussions and notifications are present in the current workspace. Treat these as early Phase 3/4 foundations; validate completeness, persistence, delivery channels and operational behavior before counting the corresponding roadmap outcomes as done.
 
 ## Recently closed
@@ -55,11 +55,13 @@ Last reviewed: December 1, 2026. Status of the `services/catalog` service, check
 2. Set audit retention/rotation and failure handling, then decide the authenticated-fetch model for private contract sources.
 3. Prioritize IdP synchronization, cloud secret managers, and large-file forwarding based on that team’s deployment needs.
 4. Decide whether external `$ref` bundling is in scope and specify its integrity and SSRF constraints.
-5. Validate the workflow catalog’s execution model and Phase 4 AI foundations against the producer/consumer workflow and deterministic governance checks.
+5. Validate workflow execution with the first team (retries, resumability, conditions) and Phase 4 AI foundations against the producer/consumer workflow and deterministic governance checks.
 
 This sequencing is a recommendation, not a committed schedule. See [`vision-and-phases.md`](vision-and-phases.md) for phase scope.
 
 ## Resolved
+
+- **Workflow execution** (December 6, 2026): `POST /workflows/{id}/runs` runs the steps for real through the proxy (see [`workflows.md`](workflows.md)).
 
 - **Reliable proxy audit** (December 6, 2026): audit event written before the request leaves (`started`) and completed afterwards; fails closed (503) if the intent cannot be recorded, and a failed completion leaves an identifiable `started` event.
 

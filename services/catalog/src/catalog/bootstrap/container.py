@@ -1,4 +1,6 @@
 import os
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -27,6 +29,7 @@ from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryUnitOfWork,
     InMemoryVariableRepository,
     InMemoryWorkflowRepository,
+    InMemoryWorkflowRunRepository,
 )
 from catalog.adapters.outbound.persistence.sql_audit_log import SqlAuditLog
 from catalog.adapters.outbound.persistence.sql_consumer_test_case_repository import (
@@ -58,6 +61,9 @@ from catalog.adapters.outbound.persistence.sql_unit_of_work import SqlUnitOfWork
 from catalog.adapters.outbound.persistence.sql_variable_repository import SqlVariableRepository
 from catalog.adapters.outbound.persistence.sql_version_repository import SqlApiVersionRepository
 from catalog.adapters.outbound.persistence.sql_workflow_repository import SqlWorkflowRepository
+from catalog.adapters.outbound.persistence.sql_workflow_run_repository import (
+    SqlWorkflowRunRepository,
+)
 from catalog.adapters.outbound.rate_limit.redis_limiter import RedisRateLimiter
 from catalog.adapters.outbound.rate_limit.sliding_window import SlidingWindowRateLimiter
 from catalog.adapters.outbound.secrets.composite import CompositeSecretResolver
@@ -91,6 +97,7 @@ from catalog.application.ports.outbound.token_verifier import TokenVerifier
 from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
 from catalog.application.ports.outbound.variable_repository import VariableRepository
 from catalog.application.ports.outbound.workflow_repository import WorkflowRepository
+from catalog.application.ports.outbound.workflow_run_repository import WorkflowRunRepository
 from catalog.application.use_cases.access import AccessPolicy
 from catalog.application.use_cases.apis import (
     DeleteApi,
@@ -160,6 +167,7 @@ from catalog.application.use_cases.versions import (
     TransitionVersion,
 )
 from catalog.application.use_cases.web_sessions import SessionPolicy, WebSessions
+from catalog.application.use_cases.workflow_runs import WorkflowRuns
 from catalog.bootstrap.lint_policies import load_lint_policies
 from catalog.bootstrap.migrations import upgrade_to_head
 from catalog.bootstrap.settings import (
@@ -320,6 +328,7 @@ class Container:
     consumer_test_reviews: ConsumerTestReviews
     example_sets: ExampleSets
     workflows: WorkflowRepository
+    workflow_runs: WorkflowRuns
     web_sessions: WebSessions | None = None  # browser sign-in (BFF), when configured
     secure_cookie: bool = True
 
@@ -344,9 +353,23 @@ def _assemble(
     consumer_cases: ConsumerTestCaseRepository,
     example_sets: ExampleSetRepository,
     workflows: WorkflowRepository,
+    workflow_runs: WorkflowRunRepository,
+    run_in_background: Callable[[Callable[[], None]], object],
     sessions: SessionStore,
 ) -> Container:
     access = AccessPolicy(auth.enabled, teams, apis, versions)
+    try_operation = TryOperation(
+        apis,
+        versions,
+        envs,
+        proxy.secrets,
+        proxy.forwarder,
+        proxy.limiter,
+        audit,
+        proxy.policy,
+        global_envs,
+        ResolveVariables(variables, proxy.secrets),
+    )
     record_sign_in = RecordSignIn(teams)
     web_sessions = (
         WebSessions(
@@ -401,18 +424,7 @@ def _assemble(
         list_variables=ListVariables(apis, variables),
         delete_variable=DeleteVariable(variables),
         resolve_variables=ResolveVariables(variables, proxy.secrets),
-        try_operation=TryOperation(
-            apis,
-            versions,
-            envs,
-            proxy.secrets,
-            proxy.forwarder,
-            proxy.limiter,
-            audit,
-            proxy.policy,
-            global_envs,
-            ResolveVariables(variables, proxy.secrets),
-        ),
+        try_operation=try_operation,
         list_audit_events=ListAuditEvents(audit),
         access=access,
         token_verifier=auth.verifier,
@@ -437,7 +449,21 @@ def _assemble(
         consumer_test_reviews=ConsumerTestReviews(notifications, access),
         example_sets=ExampleSets(example_sets, versions, global_envs, access),
         workflows=workflows,
+        workflow_runs=WorkflowRuns(
+            workflows,
+            workflow_runs,
+            versions,
+            global_envs,
+            try_operation,
+            access,
+            run_in_background,
+        ),
     )
+
+
+def _background_runner() -> Callable[[Callable[[], None]], object]:
+    """Where workflow runs execute: a small pool, so one slow run cannot starve the others."""
+    return ThreadPoolExecutor(max_workers=4, thread_name_prefix="workflow-run").submit
 
 
 def build_sql_container(
@@ -463,6 +489,8 @@ def build_sql_container(
         SqlConsumerTestCaseRepository(engine),
         SqlExampleSetRepository(engine),
         SqlWorkflowRepository(engine),
+        SqlWorkflowRunRepository(engine),
+        _background_runner(),
         SqlSessionStore(engine),
     )
 
@@ -491,6 +519,8 @@ def build_memory_container(
         InMemoryConsumerTestCaseRepository(),
         InMemoryExampleSetRepository(),
         InMemoryWorkflowRepository(),
+        InMemoryWorkflowRunRepository(),
+        _background_runner(),
         InMemorySessionStore(),
     )
 

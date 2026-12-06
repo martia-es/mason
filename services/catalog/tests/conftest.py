@@ -35,7 +35,7 @@ def clean_pg(pg_engine: Engine) -> Engine:
     with pg_engine.begin() as c:
         c.execute(
             text(
-                "TRUNCATE audit_event, contract_draft, environment, global_environment, api_operation, lint_report, api_version, api, team_member, team, app_user CASCADE"
+                "TRUNCATE audit_event, workflow_run, workflow, contract_draft, environment, global_environment, api_operation, lint_report, api_version, api, team_member, team, app_user CASCADE"
             )
         )
     return pg_engine

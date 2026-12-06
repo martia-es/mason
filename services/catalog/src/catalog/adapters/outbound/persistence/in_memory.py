@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import threading
 import uuid
 from collections.abc import Sequence
 from dataclasses import replace
@@ -38,6 +39,7 @@ from catalog.domain.entities.team import Member, Team, TeamRole, User
 from catalog.domain.entities.variable import Variable
 from catalog.domain.entities.web_session import LoginAttempt, WebSession
 from catalog.domain.entities.workflow import Workflow
+from catalog.domain.entities.workflow_run import RUNNING, WorkflowRun
 from catalog.domain.services.operations import extract_operations
 from catalog.domain.services.relevance import api_score, operation_score
 
@@ -344,6 +346,46 @@ class InMemoryWorkflowRepository:
 
     def delete(self, workflow_id: str) -> bool:
         return self._items.pop(workflow_id, None) is not None
+
+
+class InMemoryWorkflowRunRepository:
+    def __init__(self) -> None:
+        self._items: dict[str, WorkflowRun] = {}
+        self._lock = threading.Lock()
+
+    def add(self, run: WorkflowRun) -> None:
+        with self._lock:
+            self._items[run.id] = copy.deepcopy(run)
+
+    def save(self, run: WorkflowRun) -> None:
+        with self._lock:
+            if run.id in self._items:
+                self._items[run.id] = copy.deepcopy(run)
+
+    def get(self, run_id: str) -> WorkflowRun | None:
+        with self._lock:
+            r = self._items.get(run_id)
+            return copy.deepcopy(r) if r else None
+
+    def list_for_workflow(self, workflow_id: str, limit: int = 20) -> list[WorkflowRun]:
+        with self._lock:
+            rows = [r for r in self._items.values() if r.workflow_id == workflow_id]
+            rows.sort(key=lambda r: r.started_at, reverse=True)
+            return [copy.deepcopy(r) for r in rows[:limit]]
+
+    def count_running(self) -> int:
+        with self._lock:
+            return sum(1 for r in self._items.values() if r.status == RUNNING)
+
+    def mark_stale(self, heartbeat_before: datetime, now: datetime) -> int:
+        with self._lock:
+            stale = [
+                r for r in self._items.values()
+                if r.status == RUNNING and r.heartbeat_at < heartbeat_before
+            ]  # fmt: skip
+            for r in stale:
+                r.status, r.finished_at = "interrupted", now
+            return len(stale)
 
 
 class InMemoryGlobalEnvironmentRepository:

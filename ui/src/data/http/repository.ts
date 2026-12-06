@@ -1,7 +1,7 @@
 import { varsFor } from '../../domain/envs'
 import { canonicalJson } from '../../domain/textDiff'
 import type { Api, AuditEvent, ContractChange, Binding, Deployment, Dependency, DiscussionAudience, DiscussionThread, Draft, DraftAnalysis, DraftDetail, GlobalEnv, Member, NotificationInbox, Person, Policy, PolicyState, RulePolicy, Team, VarRow, VarScope } from '../../domain/types'
-import { createMemoryRepository, type ConsumerTestCase, type ExampleSet, type Repository, type TryInput, type Workflow } from '../repository'
+import { createMemoryRepository, type ConsumerTestCase, type ExampleSet, type Repository, type TryInput, type Workflow, type WorkflowRun } from '../repository'
 import { createSeed, type SeedState } from '../seed'
 import type { Client } from './client'
 import { toApi, toAuditEvent, type ApiDto, type AuditDto, type ContractDto, type DocsDto, type VersionDto } from './mappers'
@@ -333,6 +333,8 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
         return workflow.id ? client.put<Workflow>(`/workflows/${workflow.id}`, body) : client.post<Workflow>('/workflows', body)
       },
       async remove(id) { await client.del(`/workflows/${id}`) },
+      async run(id, environment, inputs) { return client.post<WorkflowRun>(`/workflows/${id}/runs`, { environment, inputs }) },
+      async getRun(id, runId) { return client.get<WorkflowRun>(`/workflows/${id}/runs/${runId}`) },
     },
 
     async tryOperation(i) {

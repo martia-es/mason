@@ -799,3 +799,8 @@ a.stat:hover .stat__value{color:var(--accent-deep)}
 .bld-method-row>.btn{flex:none}
 .bld-import-cta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
 .bld-basis{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)} .bld-basis b{font-weight:600;color:var(--ink2);margin-right:4px}
+
+/* Running a workflow: environment, inputs and the result of each step */
+.workflow-run { margin-top: 12px; padding: 12px 16px; border-top: 1px solid var(--line, #e5e7eb); display: grid; gap: 8px; }
+.workflow-run-results { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.workflow-run-results li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

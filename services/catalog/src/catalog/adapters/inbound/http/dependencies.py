@@ -79,6 +79,7 @@ from catalog.application.use_cases.versions import (
     TransitionVersion,
 )
 from catalog.application.use_cases.web_sessions import WebSessions
+from catalog.application.use_cases.workflow_runs import WorkflowRuns
 from catalog.domain.entities.principal import ANONYMOUS_DEV, Principal
 from catalog.domain.services.lint_policy import LintPolicies
 
@@ -146,6 +147,7 @@ class UseCases(Protocol):
     consumer_test_reviews: ConsumerTestReviews
     example_sets: ExampleSets
     workflows: WorkflowRepository
+    workflow_runs: WorkflowRuns
     web_sessions: WebSessions | None
     secure_cookie: bool
 

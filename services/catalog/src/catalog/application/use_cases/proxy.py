@@ -154,6 +154,10 @@ class TryOperation:
     """
 
     @property
+    def enabled(self) -> bool:
+        return self._policy.enabled
+
+    @property
     def max_request_bytes(self) -> int:
         return self._policy.max_request_bytes
 

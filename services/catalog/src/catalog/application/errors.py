@@ -155,3 +155,15 @@ class ExampleSetConflict(Exception):
 
 class ExampleSetsNotAllowed(Exception):
     """The environment does not allow example data (e.g. production)."""
+
+
+class WorkflowNotFound(Exception):
+    pass
+
+
+class InvalidWorkflowRun(Exception):
+    """The workflow cannot be started as it is (unknown operation, version or environment)."""
+
+
+class TooManyRuns(Exception):
+    pass

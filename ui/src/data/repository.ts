@@ -138,7 +138,12 @@ export interface ExampleSetsApi {
   remove(slug: string, id: string): Promise<void>
 }
 
-export interface WorkflowStep { id: string; api_slug: string; version?: string; operation_id: string; name: string; input_mapping: Record<string, unknown>; on_error: 'fail' | 'continue' | 'compensate' }
+/** What undoes a step when a later one fails and the failing step says `compensate`. */
+export interface StepCompensation { api_slug: string; version?: string | null; operation_id: string; input_mapping: Record<string, unknown> }
+export interface WorkflowStep { id: string; api_slug: string; version?: string; operation_id: string; name: string; input_mapping: Record<string, unknown>; on_error: 'fail' | 'continue' | 'compensate'; compensation?: StepCompensation | null }
+export interface WorkflowStepResult { step_id: string; name: string; kind: 'step' | 'compensation'; status: 'succeeded' | 'failed' | 'skipped'; api_slug: string; version: string; operation_id: string; http_status: number | null; duration_ms: number; error: string | null }
+export type WorkflowRunStatus = 'running' | 'succeeded' | 'failed' | 'partial' | 'compensated' | 'interrupted'
+export interface WorkflowRun { id: string; workflow_id: string; workflow_name: string; environment: string; status: WorkflowRunStatus; started_by: string; started_at: string; finished_at: string | null; input_keys: string[]; results: WorkflowStepResult[] }
 export interface Workflow { id: string; name: string; description: string; steps: WorkflowStep[]; status: 'draft' | 'active'; owner_team_id?: string; can_edit?: boolean }
 
 /**
@@ -211,7 +216,11 @@ export interface Repository {
   /** Expands a design pattern into an OpenAPI contract (JSON text). Absent in the in-memory mock. */
   designer?: { generate(request: Record<string, unknown>): Promise<string> }
   deployments?: DeploymentsApi
-  workflows?: { list(): Promise<Workflow[]>; save(workflow: Omit<Workflow, 'id'> & { id?: string }): Promise<Workflow>; remove(id: string): Promise<void> }
+  workflows?: { list(): Promise<Workflow[]>; save(workflow: Omit<Workflow, 'id'> & { id?: string }): Promise<Workflow>; remove(id: string): Promise<void>
+    /** Execution happens in the service; absent in the in-memory mock. */
+    run?(id: string, environment: string, inputs: Record<string, unknown>): Promise<WorkflowRun>
+    getRun?(id: string, runId: string): Promise<WorkflowRun>
+  }
 
   listPolicies(): Promise<Record<string, PolicyState>>
 }

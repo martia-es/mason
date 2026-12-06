@@ -224,6 +224,26 @@ class WorkflowRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class WorkflowRunRow(Base):
+    """One execution of a workflow: status per step, never request or response payloads."""
+
+    __tablename__ = "workflow_run"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    workflow_id: Mapped[str] = mapped_column(
+        ForeignKey("workflow.id", ondelete="CASCADE"), index=True
+    )
+    workflow_name: Mapped[str] = mapped_column(String(200))
+    environment: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    started_by: Mapped[str] = mapped_column(String(255))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    input_keys: Mapped[list[str]] = mapped_column(JSONB)
+    results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
 class VariableRow(Base):
     """Key and secrecy of a variable. `api_id` NULL = global."""
 
