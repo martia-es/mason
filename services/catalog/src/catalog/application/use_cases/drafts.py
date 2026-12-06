@@ -191,9 +191,7 @@ class PublishDraft:
         self._transition = transition
         self._record_test_evidence = record_test_evidence
 
-    def execute(
-        self, slug: str, draft_id: str, evidence: TestEvidenceCommand
-    ) -> ImportResult:
+    def execute(self, slug: str, draft_id: str, evidence: TestEvidenceCommand) -> ImportResult:
         draft = _get(self._drafts, slug, draft_id)
         api = self._apis.get_by_slug(slug)
         if api is None:

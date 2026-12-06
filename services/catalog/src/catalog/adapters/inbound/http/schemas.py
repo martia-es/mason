@@ -56,8 +56,13 @@ class DiscussionMessageResponse(BaseModel):
 
     @classmethod
     def from_domain(cls, message: DiscussionMessage) -> "DiscussionMessageResponse":
-        return cls(id=message.id, author=message.author, author_name=message.author_name,
-                   body=message.body, created_at=message.created_at)
+        return cls(
+            id=message.id,
+            author=message.author,
+            author_name=message.author_name,
+            body=message.body,
+            created_at=message.created_at,
+        )
 
 
 class DiscussionThreadResponse(BaseModel):
@@ -72,10 +77,16 @@ class DiscussionThreadResponse(BaseModel):
 
     @classmethod
     def from_domain(cls, thread: DiscussionThread) -> "DiscussionThreadResponse":
-        return cls(id=thread.id, api_slug=thread.api_slug, audience=thread.audience,
-                   title=thread.title, created_by=thread.created_by,
-                   created_by_name=thread.created_by_name, created_at=thread.created_at,
-                   messages=[DiscussionMessageResponse.from_domain(m) for m in thread.messages])
+        return cls(
+            id=thread.id,
+            api_slug=thread.api_slug,
+            audience=thread.audience,
+            title=thread.title,
+            created_by=thread.created_by,
+            created_by_name=thread.created_by_name,
+            created_at=thread.created_at,
+            messages=[DiscussionMessageResponse.from_domain(m) for m in thread.messages],
+        )
 
 
 class NotificationResponse(BaseModel):
@@ -92,10 +103,18 @@ class NotificationResponse(BaseModel):
 
     @classmethod
     def from_domain(cls, notification: Notification) -> "NotificationResponse":
-        return cls(id=notification.id, kind=notification.kind, api_slug=notification.api_slug,
-                   thread_id=notification.thread_id, audience=notification.audience,
-                   actor=notification.actor, title=notification.title, body=notification.body,
-                   created_at=notification.created_at, read_at=notification.read_at)
+        return cls(
+            id=notification.id,
+            kind=notification.kind,
+            api_slug=notification.api_slug,
+            thread_id=notification.thread_id,
+            audience=notification.audience,
+            actor=notification.actor,
+            title=notification.title,
+            body=notification.body,
+            created_at=notification.created_at,
+            read_at=notification.read_at,
+        )
 
 
 class NotificationListResponse(BaseModel):

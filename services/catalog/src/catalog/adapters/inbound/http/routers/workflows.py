@@ -1,4 +1,5 @@
 """Catalog-level workflow definitions (execution is delegated to a runtime)."""
+
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -46,19 +47,25 @@ def _validate_steps(request: Request, steps: list[WorkflowStep]) -> None:
         try:
             _c(request).get_api.execute(step.api_slug)
             versions = _c(request).list_versions.execute(step.api_slug)
-            selected = next((v for v in versions if step.version is None or v.version == step.version), None)
+            selected = next(
+                (v for v in versions if step.version is None or v.version == step.version), None
+            )
             if selected is None:
                 raise ValueError("version not found")
             paths = selected.contract.get("paths", {})
             found = any(
                 isinstance(operation, dict) and operation.get("operationId") == step.operation_id
-                for path_item in paths.values() if isinstance(path_item, dict)
-                for method, operation in path_item.items() if method.lower() in {"get", "post", "put", "patch", "delete", "options", "head"}
+                for path_item in paths.values()
+                if isinstance(path_item, dict)
+                for method, operation in path_item.items()
+                if method.lower() in {"get", "post", "put", "patch", "delete", "options", "head"}
             )
             if not found:
                 raise ValueError("operation not found")
         except Exception as exc:
-            raise HTTPException(422, f"Step {step.id} must reference an existing API version and operation") from exc
+            raise HTTPException(
+                422, f"Step {step.id} must reference an existing API version and operation"
+            ) from exc
 
 
 @router.get("", response_model=list[WorkflowResponse])
@@ -69,8 +76,9 @@ def list_workflows(request: Request, who: Who):
 @router.post("", response_model=WorkflowResponse, status_code=status.HTTP_201_CREATED)
 def create_workflow(body: WorkflowWrite, request: Request, who: Who):
     _validate_steps(request, body.steps)
-    row = WorkflowResponse(id=str(uuid4()), name=body.name, description=body.description,
-                           steps=body.steps)
+    row = WorkflowResponse(
+        id=str(uuid4()), name=body.name, description=body.description, steps=body.steps
+    )
     request.app.state.workflows[row.id] = row.model_dump()
     return row
 
@@ -80,8 +88,9 @@ def update_workflow(workflow_id: str, body: WorkflowWrite, request: Request, who
     _validate_steps(request, body.steps)
     if workflow_id not in request.app.state.workflows:
         raise HTTPException(404, "Workflow not found")
-    row = WorkflowResponse(id=workflow_id, name=body.name, description=body.description,
-                           steps=body.steps)
+    row = WorkflowResponse(
+        id=workflow_id, name=body.name, description=body.description, steps=body.steps
+    )
     request.app.state.workflows[workflow_id] = row.model_dump()
     return row
 

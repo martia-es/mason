@@ -67,7 +67,11 @@ class AccessPolicy:
             raise Forbidden(f"You are not a member of team '{team_slug}'")
 
     def is_team_member(self, who: Principal, team_slug: str) -> bool:
-        return not self.enabled or who.is_admin or self._teams.role_of(team_slug, who.subject) is not None
+        return (
+            not self.enabled
+            or who.is_admin
+            or self._teams.role_of(team_slug, who.subject) is not None
+        )
 
     def team_members(self, team_slug: str) -> list[Member]:
         return self._teams.members(team_slug)

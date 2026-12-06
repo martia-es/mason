@@ -294,7 +294,9 @@ class RecordTestEvidence:
         found = GetVersion(self._versions).execute(slug, version)
         if found.lifecycle is not Lifecycle.DRAFT:
             raise TestEvidenceRequired("CI evidence can only be recorded for a draft version")
-        approved_ids = {case.id for case in self._consumer_cases.list_for_api(slug, approved_only=True)}
+        approved_ids = {
+            case.id for case in self._consumer_cases.list_for_api(slug, approved_only=True)
+        }
         sampled_ids = set(cmd.consumer_test_ids_sampled or [])
         if approved_ids and not sampled_ids:
             raise TestEvidenceRequired(

@@ -52,15 +52,14 @@ def submit_consumer_test(
     try:
         api = _c(request).access.require_api_visible(who, slug)
         published = [
-            v for v in _c(request).list_versions.execute(slug)
+            v
+            for v in _c(request).list_versions.execute(slug)
             if v.lifecycle.value in {"published", "deprecated"}
         ]
         if not published:
             raise HTTPException(status.HTTP_409_CONFLICT, "API has no published version")
         operations = {
-            (op.method, op.path)
-            for v in published
-            for op in extract_operations(v.contract)
+            (op.method, op.path) for v in published for op in extract_operations(v.contract)
         }
         method = body.method.upper()
         if (method, body.path) not in operations:
@@ -100,7 +99,9 @@ def list_consumer_tests(slug: str, request: Request, who: Who) -> list[ConsumerT
     return [_response(c) for c in cases]
 
 
-@router.post("/apis/{slug}/consumer-tests/{case_id}/approve", response_model=ConsumerTestCaseResponse)
+@router.post(
+    "/apis/{slug}/consumer-tests/{case_id}/approve", response_model=ConsumerTestCaseResponse
+)
 def approve_consumer_test(
     slug: str, case_id: str, request: Request, who: Who
 ) -> ConsumerTestCaseResponse:

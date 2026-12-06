@@ -18,18 +18,25 @@ class ConsumerTestReviews:
     def submitted(self, who: Principal, api: Api, case: ConsumerTestCase) -> None:
         now = datetime.now(UTC)
         actor = who.name or who.email or who.subject
-        self._notifications.add_many([
-            Notification(
-                id=str(uuid.uuid4()), recipient=member.subject, kind="consumer_test",
-                api_slug=api.slug, thread_id=case.id, audience="team", actor=actor,
-                title=f"Consumer tests to review on {api.name}",
-                body=f"{case.method} {case.path} → {case.expected_status}. "
-                     "Approve it so CI replays it before each release.",
-                created_at=now,
-            )
-            for member in self._access.team_members(api.owner_team_id)
-            # The submitter needs no reminder, and one unread reminder per API is enough:
-            # a consumer saving twenty tests at once must not bury the bell.
-            if member.subject != who.subject
-            and not self._notifications.has_unread(member.subject, "consumer_test", api.slug)
-        ])
+        self._notifications.add_many(
+            [
+                Notification(
+                    id=str(uuid.uuid4()),
+                    recipient=member.subject,
+                    kind="consumer_test",
+                    api_slug=api.slug,
+                    thread_id=case.id,
+                    audience="team",
+                    actor=actor,
+                    title=f"Consumer tests to review on {api.name}",
+                    body=f"{case.method} {case.path} → {case.expected_status}. "
+                    "Approve it so CI replays it before each release.",
+                    created_at=now,
+                )
+                for member in self._access.team_members(api.owner_team_id)
+                # The submitter needs no reminder, and one unread reminder per API is enough:
+                # a consumer saving twenty tests at once must not bury the bell.
+                if member.subject != who.subject
+                and not self._notifications.has_unread(member.subject, "consumer_test", api.slug)
+            ]
+        )

@@ -18,12 +18,16 @@ Who = Annotated[Principal, Depends(current_principal)]
 
 @router.get("", response_model=list[DiscussionThreadResponse])
 def list_discussions(
-    slug: str, request: Request, who: Who,
+    slug: str,
+    request: Request,
+    who: Who,
     audience: Annotated[Literal["team", "open"], Query()] = "open",
 ) -> list[DiscussionThreadResponse]:
     try:
-        return [DiscussionThreadResponse.from_domain(t)
-                for t in _c(request).discussions.list(who, slug, audience)]
+        return [
+            DiscussionThreadResponse.from_domain(t)
+            for t in _c(request).discussions.list(who, slug, audience)
+        ]
     except ApiNotFound as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "API not found") from e
 
