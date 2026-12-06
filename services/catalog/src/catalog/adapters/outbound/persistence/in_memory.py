@@ -30,6 +30,7 @@ from catalog.domain.entities.deployment import Deployment
 from catalog.domain.entities.discussion import Audience, DiscussionMessage, DiscussionThread
 from catalog.domain.entities.environment import Environment
 from catalog.domain.entities.example_set import ExampleSet
+from catalog.domain.entities.workflow import Workflow
 from catalog.domain.entities.global_environment import GlobalEnvironment
 from catalog.domain.entities.notification import Notification, NotificationKind
 from catalog.domain.entities.principal import Principal
@@ -314,6 +315,33 @@ class InMemoryExampleSetRepository:
 
     def delete(self, set_id: str) -> bool:
         return self._items.pop(set_id, None) is not None
+
+
+class InMemoryWorkflowRepository:
+    def __init__(self) -> None:
+        self._items: dict[str, Workflow] = {}
+
+    def list(self) -> list[Workflow]:
+        return sorted(
+            (copy.deepcopy(w) for w in self._items.values()),
+            key=lambda w: (w.created_at or datetime.min.replace(tzinfo=UTC), w.id),
+        )
+
+    def get(self, workflow_id: str) -> Workflow | None:
+        w = self._items.get(workflow_id)
+        return copy.deepcopy(w) if w else None
+
+    def put(self, workflow: Workflow) -> None:
+        now = datetime.now(UTC)
+        old = self._items.get(workflow.id)
+        saved = copy.deepcopy(workflow)
+        saved.created_at = old.created_at if old else workflow.created_at or now
+        saved.created_by = old.created_by if old else workflow.created_by
+        saved.updated_at = workflow.updated_at or now
+        self._items[workflow.id] = saved
+
+    def delete(self, workflow_id: str) -> bool:
+        return self._items.pop(workflow_id, None) is not None
 
 
 class InMemoryGlobalEnvironmentRepository:

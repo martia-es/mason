@@ -39,7 +39,7 @@ Last reviewed: December 1, 2026. Status of the `services/catalog` service, check
 - **Policy editing:** lint policies are served read-only from versioned code. Keep this as a product decision unless there is a clear requirement for database-backed policy editing.
 - **Environment-level variants:** credentials/configuration are stored per API environment, but there is no separate per-operation/per-environment override model.
 - **IdP group synchronization:** team membership is managed in Mason and is not synchronized from identity-provider groups.
-- **Workflow catalog:** the current `/workflows` implementation stores definitions in process memory (`app.state.workflows`) and does not execute them. It is an initial UI/API scaffold, not durable workflow automation or an integration with an external runtime.
+- **Workflow catalog:** definitions are persisted in PostgreSQL (`workflow` table, migration 0022; in-memory adapter for tests) and survive restarts. They are still not executed: it is a definition catalog, not an integration with a runtime. Any authenticated user can list, edit and delete any workflow (`created_by` is recorded but not enforced): decide an ownership model before real use.
 - **Roadmap status:** contract drafts, lint/diff analysis, guided design, deployment records, discussions and notifications are present in the current workspace. Treat these as early Phase 3/4 foundations; validate completeness, persistence, delivery channels and operational behavior before counting the corresponding roadmap outcomes as done.
 
 ## Recently closed
@@ -55,11 +55,13 @@ Last reviewed: December 1, 2026. Status of the `services/catalog` service, check
 2. Set audit retention/rotation and failure handling, then decide the authenticated-fetch model for private contract sources.
 3. Prioritize IdP synchronization, cloud secret managers, and large-file forwarding based on that team’s deployment needs.
 4. Decide whether external `$ref` bundling is in scope and specify its integrity and SSRF constraints.
-5. Validate the workflow catalog’s persistence/execution model and Phase 4 AI foundations against the producer/consumer workflow and deterministic governance checks.
+5. Validate the workflow catalog’s ownership/execution model and Phase 4 AI foundations against the producer/consumer workflow and deterministic governance checks.
 
 This sequencing is a recommendation, not a committed schedule. See [`vision-and-phases.md`](vision-and-phases.md) for phase scope.
 
 ## Resolved
+
+- **Persistent workflow catalog** (December 6, 2026): `/workflows` definitions moved from process memory to PostgreSQL (migration 0022); steps are still validated against existing API versions and operations on every write.
 
 - **Example data in Try API** (December 5, 2026): the owner team saves named example sets per operation and environment (path params, query, headers, body; `{{KEY}}` allowed) with `GET/POST /apis/{slug}/example-sets` and `PUT/DELETE .../{id}`; anyone who can see the API loads them from the console with one click. Admins enable them per global environment (`allows_example_sets`, **off by default**: keep it off in production). Turning it off hides that environment's sets at once without deleting them. Credential headers (`Authorization`, `Cookie`, `X-Api-Key`…) are refused: credentials stay in the environment. Not available in the in-memory mock.
 - **Consumer regression tests** (December 4, 2026): consumers submit sanitized fixtures (`POST /apis/{slug}/consumer-tests`), the owner team approves them, and the candidate's CI replays a random sample of up to 20 approved cases (`GET .../versions/{v}/consumer-tests/sample`) before publishing; `PUT .../test-results` must report every sampled case as passed. The portal tab explains the flow, flags tests waiting for the owner's review, and adds a test on one screen: pick an endpoint, edit the request and the expected response (prefilled from the contract's examples, validated as you type), or fill the response from a real call through the proxy. See [`ci-api-tests.md`](ci-api-tests.md).

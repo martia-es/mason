@@ -43,7 +43,6 @@ def create_app(container: Container | None = None, http: HttpSettings | None = N
     http = http or load_http_settings()
     app = FastAPI(title="Mason Catalog", version="0.1.0")
     app.state.container = container or build_container()
-    app.state.workflows = {}
     app.state.trusted_proxy_hops = http.trusted_proxy_hops
     try_limit = 2 * app.state.container.try_operation.max_request_bytes + 65_536
     app.add_middleware(BodyLimitMiddleware, limit_for=_limit_for(http, try_limit))

@@ -46,6 +46,7 @@ from catalog.application.use_cases.environments import (
     PutEnvironment,
     PutGlobalEnvironment,
 )
+from catalog.application.ports.outbound.workflow_repository import WorkflowRepository
 from catalog.application.use_cases.example_sets import ExampleSets
 from catalog.application.use_cases.fetch_contract import FetchContract
 from catalog.application.use_cases.metadata import UpdateApi
@@ -142,6 +143,7 @@ class UseCases(Protocol):
     consumer_test_cases: ConsumerTestCaseRepository
     consumer_test_reviews: ConsumerTestReviews
     example_sets: ExampleSets
+    workflows: WorkflowRepository
     web_sessions: WebSessions | None
     secure_cookie: bool
 

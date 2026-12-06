@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from catalog.adapters.inbound.http.dependencies import current_principal
 from catalog.adapters.inbound.http.dependencies import use_cases as _c
 from catalog.domain.entities.principal import Principal
+from catalog.domain.entities.workflow import Workflow
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 Who = Annotated[Principal, Depends(current_principal)]
@@ -68,34 +69,51 @@ def _validate_steps(request: Request, steps: list[WorkflowStep]) -> None:
             ) from exc
 
 
+def _response(w: Workflow) -> WorkflowResponse:
+    return WorkflowResponse(
+        id=w.id,
+        name=w.name,
+        description=w.description,
+        status=w.status,
+        steps=[WorkflowStep(**step) for step in w.steps],
+    )
+
+
 @router.get("", response_model=list[WorkflowResponse])
-def list_workflows(request: Request, who: Who):
-    return [WorkflowResponse(**row) for row in request.app.state.workflows.values()]
+def list_workflows(request: Request, who: Who) -> list[WorkflowResponse]:
+    return [_response(w) for w in _c(request).workflows.list()]
 
 
 @router.post("", response_model=WorkflowResponse, status_code=status.HTTP_201_CREATED)
-def create_workflow(body: WorkflowWrite, request: Request, who: Who):
+def create_workflow(body: WorkflowWrite, request: Request, who: Who) -> WorkflowResponse:
     _validate_steps(request, body.steps)
-    row = WorkflowResponse(
-        id=str(uuid4()), name=body.name, description=body.description, steps=body.steps
+    workflow = Workflow(
+        id=str(uuid4()),
+        name=body.name,
+        description=body.description,
+        steps=[step.model_dump() for step in body.steps],
+        created_by=who.subject,
     )
-    request.app.state.workflows[row.id] = row.model_dump()
-    return row
+    _c(request).workflows.put(workflow)
+    return _response(workflow)
 
 
 @router.put("/{workflow_id}", response_model=WorkflowResponse)
-def update_workflow(workflow_id: str, body: WorkflowWrite, request: Request, who: Who):
+def update_workflow(
+    workflow_id: str, body: WorkflowWrite, request: Request, who: Who
+) -> WorkflowResponse:
     _validate_steps(request, body.steps)
-    if workflow_id not in request.app.state.workflows:
+    current = _c(request).workflows.get(workflow_id)
+    if current is None:
         raise HTTPException(404, "Workflow not found")
-    row = WorkflowResponse(
-        id=workflow_id, name=body.name, description=body.description, steps=body.steps
-    )
-    request.app.state.workflows[workflow_id] = row.model_dump()
-    return row
+    current.name, current.description = body.name, body.description
+    current.steps = [step.model_dump() for step in body.steps]
+    current.updated_at = None
+    _c(request).workflows.put(current)
+    return _response(current)
 
 
 @router.delete("/{workflow_id}", status_code=204)
-def delete_workflow(workflow_id: str, request: Request, who: Who):
-    if request.app.state.workflows.pop(workflow_id, None) is None:
+def delete_workflow(workflow_id: str, request: Request, who: Who) -> None:
+    if not _c(request).workflows.delete(workflow_id):
         raise HTTPException(404, "Workflow not found")
