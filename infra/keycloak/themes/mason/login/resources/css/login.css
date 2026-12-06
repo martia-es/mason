@@ -1,12 +1,12 @@
-/* Mason login theme: same tokens as ui/src/styles/mason.css (ink on white, 3px corners, orange only as a detail). */
-@import url("https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&display=swap");
+/* Mason login theme: same tokens as ui/src/styles/mason.css (MemTrace palette: teal accent, soft mint ground, 8–12px corners). */
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..700&display=swap");
 
 :root {
-  --ink: #262626; --ink2: #575757; --muted: #7a7a7a; --faint: #9a9a9a;
-  --line: #ececec; --line2: #e0e0e0; --sunken: #fafafa;
-  --accent: #f86c10;
-  --danger: #d92d20; --danger-deep: #b42318; --danger-wash: #fef3f2; --danger-line: #fecdca;
-  --font: "Host Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ink: #0a2321; --ink2: #34504d; --muted: #4f6764; --faint: #5c7774;
+  --line: #e1eceb; --line2: #d3e3e1; --sunken: #f2faf9;
+  --accent: #00857f; --accent-hover: #007570; --accent-deep: #00605c; --accent-soft: #e6f5f4;
+  --danger: #be123c; --danger-deep: #9f1239; --danger-wash: #fdecef; --danger-line: #f9c5d0;
+  --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 /* page */
@@ -21,22 +21,21 @@ body { font: 14px/1.6 var(--font); color: var(--ink); -webkit-font-smoothing: an
 .login-pf-page-header { position: static; margin: 0; padding: 0; text-align: center; background: none; }
 #kc-header-wrapper {
   display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0;
-  font: 600 26px/1 var(--font); letter-spacing: -.03em; text-transform: none; color: var(--ink);
+  font: 700 24px/1 var(--font); letter-spacing: -.02em; text-transform: none; color: var(--ink);
 }
 #kc-header-wrapper::before {
-  content: ""; width: 72px; height: 72px; border-radius: 8px;
+  content: ""; width: 64px; height: 64px; border-radius: 14px;
   background: url("../img/logo.png") center / cover no-repeat;
 }
 
 /* card */
 .login-pf-page .card-pf {
   position: relative; box-sizing: border-box; width: 100%; max-width: 400px; margin: 0; padding: 36px 32px 32px;
-  background: #fff; border: 1px solid var(--line); border-radius: 4px; box-shadow: none; overflow: hidden;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(10, 35, 33, .07); overflow: hidden;
 }
-.card-pf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent); }
 .login-pf-page .login-pf-header { margin: 0 0 24px; padding: 0; border: 0; text-align: left; }
 #kc-page-title, .login-pf-header h1 {
-  margin: 0; font: 500 24px/1.25 var(--font); letter-spacing: -.04em; color: var(--ink); text-align: left;
+  margin: 0; font: 700 22px/1.25 var(--font); letter-spacing: -.02em; color: var(--ink); text-align: left;
 }
 #kc-page-title::after {
   content: "Use your Mason account to continue."; display: block; margin-top: 6px;
@@ -51,43 +50,43 @@ label, .pf-c-form__label, .pf-c-form__label-text {
 }
 .pf-c-form-control, input[type="text"], input[type="password"], input[type="email"] {
   box-sizing: border-box; width: 100%; height: 38px; padding: 0 12px; font: 400 14px var(--font); color: var(--ink);
-  background: #fff; border: 1px solid var(--line2); border-radius: 3px; box-shadow: none; outline: 0;
-  transition: border-color .15s;
+  background: #fff; border: 1px solid var(--line2); border-radius: 8px; box-shadow: none; outline: 0;
+  transition: border-color .15s, box-shadow .15s;
 }
-.pf-c-form-control:hover { border-color: #c9c9c9; }
-.pf-c-form-control:focus, .pf-c-form-control:focus-within { border-color: var(--ink); box-shadow: none; outline: 0; }
+.pf-c-form-control:hover { border-color: #b9d8d5; }
+.pf-c-form-control:focus, .pf-c-form-control:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: 0; }
 .pf-c-form-control[aria-invalid="true"] { border-color: var(--danger); }
 .pf-c-form-control::before, .pf-c-form-control::after { border: 0 !important; }
 
 .pf-c-input-group { display: flex; align-items: stretch; }
-.pf-c-input-group .pf-c-form-control { border-radius: 3px 0 0 3px; border-right: 0; }
+.pf-c-input-group .pf-c-form-control { border-radius: 8px 0 0 8px; border-right: 0; }
 .pf-c-input-group .pf-c-form-control:focus { position: relative; z-index: 1; }
 .pf-c-button.pf-m-control {
   display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 38px; padding: 0;
-  color: var(--muted); background: #fff; border: 1px solid var(--line2); border-radius: 0 3px 3px 0; cursor: pointer;
+  color: var(--muted); background: #fff; border: 1px solid var(--line2); border-radius: 0 8px 8px 0; cursor: pointer;
 }
-.pf-c-button.pf-m-control:hover { color: var(--ink); border-color: #c9c9c9; }
+.pf-c-button.pf-m-control:hover { color: var(--accent-deep); border-color: #b9d8d5; }
 .pf-c-button.pf-m-control::after { display: none; }
 
 #kc-form-buttons { margin: 6px 0 0; }
 .pf-c-button.pf-m-primary, #kc-login {
-  box-sizing: border-box; width: 100%; height: 38px; padding: 0 16px; font: 500 13.5px var(--font);
-  color: #fff; background: var(--ink); border: 1px solid transparent; border-radius: 3px; cursor: pointer;
+  box-sizing: border-box; width: 100%; height: 42px; padding: 0 16px; font: 600 14px var(--font);
+  color: #fff; background: var(--accent); border: 1px solid transparent; border-radius: 8px; cursor: pointer;
   transition: background .15s;
 }
-.pf-c-button.pf-m-primary:hover, #kc-login:hover { background: #3d3d3d; }
-.pf-c-button.pf-m-primary:focus-visible, #kc-login:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.pf-c-button.pf-m-primary:hover, #kc-login:hover { background: var(--accent-hover); }
+.pf-c-button.pf-m-primary:focus-visible, #kc-login:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .login-pf-settings { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: 13px; }
 #kc-form-options .checkbox label { display: inline-flex; gap: 8px; margin: 0; font-weight: 400; color: var(--ink2); }
-a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
-a:hover { text-decoration-color: var(--ink); }
+a { color: var(--accent-deep); font-weight: 600; text-decoration: none; }
+a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
 /* messages */
-.pf-c-alert, .alert { margin: 0 0 18px; padding: 10px 12px; font-size: 13px; border-radius: 3px; box-shadow: none; }
+.pf-c-alert, .alert { margin: 0 0 18px; padding: 10px 12px; font-size: 13px; border-radius: 8px; box-shadow: none; }
 .pf-c-alert.pf-m-danger, .alert-error { color: var(--danger-deep); background: var(--danger-wash); border: 1px solid var(--danger-line); }
 .pf-c-alert.pf-m-info, .alert-info, .pf-c-alert.pf-m-warning, .alert-warning, .pf-c-alert.pf-m-success, .alert-success {
-  color: var(--ink2); background: var(--sunken); border: 1px solid var(--line);
+  color: var(--accent-deep); background: var(--accent-soft); border: 1px solid #bfe3e0;
 }
 .pf-c-alert__icon, .pficon { display: none; }
 .pf-c-alert__title, .kc-feedback-text { margin: 0; font-weight: 500; color: inherit; }

@@ -35,6 +35,7 @@ from catalog.domain.entities.notification import Notification, NotificationKind
 from catalog.domain.entities.principal import Principal
 from catalog.domain.entities.team import Member, Team, TeamRole, User
 from catalog.domain.entities.variable import Variable
+from catalog.domain.entities.web_session import LoginAttempt, WebSession
 from catalog.domain.services.operations import extract_operations
 from catalog.domain.services.relevance import api_score, operation_score
 
@@ -156,7 +157,12 @@ class InMemoryConsumerTestCaseRepository:
         self, api_slug: str, version: str, contract_sha256: str, case_ids: list[str]
     ) -> ConsumerTestSample:
         sample = ConsumerTestSample(
-            str(uuid.uuid4()), api_slug, version, contract_sha256, sorted(case_ids), datetime.now(UTC)
+            str(uuid.uuid4()),
+            api_slug,
+            version,
+            contract_sha256,
+            sorted(case_ids),
+            datetime.now(UTC),
         )
         self._samples[sample.id] = sample
         return sample
@@ -590,7 +596,9 @@ class InMemoryNotificationRepository:
 
     def has_unread(self, subject: str, kind: NotificationKind, api_slug: str) -> bool:
         return any(
-            item.recipient == subject and item.kind == kind and item.api_slug == api_slug
+            item.recipient == subject
+            and item.kind == kind
+            and item.api_slug == api_slug
             and item.read_at is None
             for item in self._items.values()
         )
@@ -601,3 +609,36 @@ class InMemoryNotificationRepository:
             return False
         self._items[notification_id] = replace(item, read_at=datetime.now(UTC))
         return True
+
+
+class InMemorySessionStore:
+    def __init__(self) -> None:
+        self._sessions: dict[str, WebSession] = {}
+        self._logins: dict[str, LoginAttempt] = {}
+
+    def add(self, session: WebSession) -> None:
+        self._sessions[session.id_hash] = session
+
+    def get(self, id_hash: str) -> WebSession | None:
+        return self._sessions.get(id_hash)
+
+    def touch(self, id_hash: str, at: datetime) -> None:
+        if id_hash in self._sessions:
+            self._sessions[id_hash] = replace(self._sessions[id_hash], last_seen_at=at)
+
+    def remove(self, id_hash: str) -> None:
+        self._sessions.pop(id_hash, None)
+
+    def add_login(self, attempt: LoginAttempt) -> None:
+        self._logins[attempt.state_hash] = attempt
+
+    def take_login(self, state_hash: str) -> LoginAttempt | None:
+        return self._logins.pop(state_hash, None)
+
+    def purge(self, sessions_idle_before: datetime, logins_before: datetime, now: datetime) -> None:
+        self._sessions = {
+            k: v
+            for k, v in self._sessions.items()
+            if v.expires_at > now and v.last_seen_at > sessions_idle_before
+        }
+        self._logins = {k: v for k, v in self._logins.items() if v.created_at > logins_before}

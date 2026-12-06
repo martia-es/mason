@@ -7,6 +7,7 @@ from catalog.adapters.inbound.http.dependencies import current_principal
 from catalog.adapters.inbound.http.limits import BodyLimitMiddleware
 from catalog.adapters.inbound.http.routers import (
     apis,
+    auth,
     consumer_tests,
     dependencies,
     deployments,
@@ -69,6 +70,8 @@ def create_app(container: Container | None = None, http: HttpSettings | None = N
         workflows.router,
     ):
         app.include_router(r, dependencies=secured)
+
+    app.include_router(auth.router)  # sign-in itself cannot require a session
 
     @app.exception_handler(NotAuthenticated)
     def _unauthenticated(_: Request, e: NotAuthenticated) -> JSONResponse:

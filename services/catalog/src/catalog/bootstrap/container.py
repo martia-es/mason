@@ -1,10 +1,12 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import timedelta
 
 import redis
 from sqlalchemy import Engine, create_engine
 
 from catalog.adapters.outbound.auth.oidc import OidcJwtVerifier, jwks_key_resolver
+from catalog.adapters.outbound.auth.oidc_client import HttpOidcClient
 from catalog.adapters.outbound.http.forwarder import HttpxForwarder
 from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryApiRepository,
@@ -20,6 +22,7 @@ from catalog.adapters.outbound.persistence.in_memory import (
     InMemoryGlobalEnvironmentRepository,
     InMemoryNotificationRepository,
     InMemoryOperationSearch,
+    InMemorySessionStore,
     InMemoryTeamRepository,
     InMemoryUnitOfWork,
     InMemoryVariableRepository,
@@ -48,6 +51,7 @@ from catalog.adapters.outbound.persistence.sql_notification_repository import (
 )
 from catalog.adapters.outbound.persistence.sql_operation_search import SqlOperationSearch
 from catalog.adapters.outbound.persistence.sql_repository import SqlApiRepository
+from catalog.adapters.outbound.persistence.sql_session_store import SqlSessionStore
 from catalog.adapters.outbound.persistence.sql_team_repository import SqlTeamRepository
 from catalog.adapters.outbound.persistence.sql_unit_of_work import SqlUnitOfWork
 from catalog.adapters.outbound.persistence.sql_variable_repository import SqlVariableRepository
@@ -75,9 +79,11 @@ from catalog.application.ports.outbound.global_environment_repository import (
 )
 from catalog.application.ports.outbound.http_forwarder import HttpForwarder
 from catalog.application.ports.outbound.notification_repository import NotificationRepository
+from catalog.application.ports.outbound.oidc_client import OidcClient
 from catalog.application.ports.outbound.operation_search import OperationSearch
 from catalog.application.ports.outbound.rate_limiter import RateLimiter
 from catalog.application.ports.outbound.secret_resolver import SecretResolver
+from catalog.application.ports.outbound.session_store import SessionStore
 from catalog.application.ports.outbound.team_repository import TeamRepository
 from catalog.application.ports.outbound.token_verifier import TokenVerifier
 from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
@@ -150,6 +156,7 @@ from catalog.application.use_cases.versions import (
     RecordTestEvidence,
     TransitionVersion,
 )
+from catalog.application.use_cases.web_sessions import SessionPolicy, WebSessions
 from catalog.bootstrap.lint_policies import load_lint_policies
 from catalog.bootstrap.migrations import upgrade_to_head
 from catalog.bootstrap.settings import (
@@ -200,20 +207,45 @@ def default_proxy_wiring() -> ProxyWiring:
 class AuthWiring:
     enabled: bool
     verifier: TokenVerifier | None = None
+    oidc_client: OidcClient | None = None  # browser sign-in (BFF); None: bearer tokens only
+    session_policy: SessionPolicy = field(default_factory=SessionPolicy)
+    secure_cookie: bool = True
 
 
 def default_auth_wiring() -> AuthWiring:
     settings = load_auth_settings()
     if not settings.enabled:
         return AuthWiring(enabled=False)
+    issuer = (
+        [settings.issuer, *settings.issuer_aliases] if settings.issuer_aliases else settings.issuer
+    )
+    keys = jwks_key_resolver(settings.jwks_url)
+    browser = settings.browser
     return AuthWiring(
         enabled=True,
+        oidc_client=HttpOidcClient(
+            issuer,
+            browser.client_id,
+            browser.client_secret,
+            browser.redirect_uri,
+            browser.scope,
+            keys,
+            post_logout_redirect_uri=browser.app_origin + "/",
+        )
+        if browser
+        else None,
+        session_policy=SessionPolicy(
+            idle=timedelta(minutes=browser.session_idle_minutes),
+            absolute=timedelta(hours=browser.session_max_hours),
+            principal_token=browser.principal_token,
+        )
+        if browser
+        else SessionPolicy(),
+        secure_cookie=browser.secure_cookie if browser else True,
         verifier=OidcJwtVerifier(
-            [settings.issuer, *settings.issuer_aliases]
-            if settings.issuer_aliases
-            else settings.issuer,
+            issuer,
             settings.audience,
-            jwks_key_resolver(settings.jwks_url),
+            keys,
             settings.admin_role,
             settings.roles_claim,
             admin_emails=settings.admin_emails,
@@ -284,6 +316,8 @@ class Container:
     consumer_test_cases: ConsumerTestCaseRepository
     consumer_test_reviews: ConsumerTestReviews
     example_sets: ExampleSets
+    web_sessions: WebSessions | None = None  # browser sign-in (BFF), when configured
+    secure_cookie: bool = True
 
 
 def _assemble(
@@ -305,8 +339,17 @@ def _assemble(
     notifications: NotificationRepository,
     consumer_cases: ConsumerTestCaseRepository,
     example_sets: ExampleSetRepository,
+    sessions: SessionStore,
 ) -> Container:
     access = AccessPolicy(auth.enabled, teams, apis, versions)
+    record_sign_in = RecordSignIn(teams)
+    web_sessions = (
+        WebSessions(
+            auth.oidc_client, auth.verifier, sessions, record_sign_in.execute, auth.session_policy
+        )
+        if auth.enabled and auth.oidc_client and auth.verifier
+        else None
+    )
     lint_policies = load_lint_policies()
     validator = OpenApi31Validator()
     import_openapi = ImportOpenApi(uow_factory, validator, lint_policies)
@@ -375,7 +418,9 @@ def _assemble(
         list_users=ListUsers(teams),
         set_member=SetMember(teams, access),
         remove_member=RemoveMember(teams, access),
-        record_sign_in=RecordSignIn(teams),
+        record_sign_in=record_sign_in,
+        web_sessions=web_sessions,
+        secure_cookie=auth.secure_cookie,
         update_api=UpdateApi(apis, access),
         put_dependency=PutDependency(apis, deps, access),
         delete_dependency=DeleteDependency(deps, access),
@@ -411,6 +456,7 @@ def build_sql_container(
         SqlNotificationRepository(engine),
         SqlConsumerTestCaseRepository(engine),
         SqlExampleSetRepository(engine),
+        SqlSessionStore(engine),
     )
 
 
@@ -437,6 +483,7 @@ def build_memory_container(
         InMemoryNotificationRepository(),
         InMemoryConsumerTestCaseRepository(),
         InMemoryExampleSetRepository(),
+        InMemorySessionStore(),
     )
 
 
