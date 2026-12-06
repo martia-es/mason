@@ -245,3 +245,41 @@ def test_only_the_team_runs_it() -> None:
         c.post(f"/workflows/{wid}/runs", json={"environment": "dev"}, headers=eve).status_code
         == 403
     )
+
+
+def _second_api(c: TestClient, up: Upstream) -> None:
+    r = c.post("/apis/import", json={"slug": "billing", "owner_team_id": "t", "contract": CONTRACT})
+    assert r.status_code == 201, r.text
+    report_ci_success(c, "billing", "1.0.0")
+    c.post("/apis/billing/versions/1.0.0/lifecycle", json={"target": "published"})
+    c.put(
+        "/apis/billing/environments/dev",
+        json={"base_url": up.base_url, "credentials": CREDENTIALS},
+    )
+
+
+def test_a_cross_api_data_flow_is_inferred_as_a_dependency(
+    client: TestClient, upstream: Upstream
+) -> None:
+    _second_api(client, upstream)
+    use = step("s2", "postEcho", api_slug="billing")
+    use["input_mapping"] = {"path_params": {"id": "{{steps.s1.body.method}}"}}
+    wid = workflow(client, [step("s1", "getPublic"), use])
+    assert run(client, wid)["status"] == "succeeded"
+    got = client.get("/apis/billing/dependencies").json()
+    assert [(d["depends_on_slug"], d["source"]) for d in got] == [("orders", "observed")]
+    assert got[0]["last_seen"] is not None
+    assert client.get("/apis/orders/dependencies").json() == []  # same-API flows add nothing
+
+
+def test_an_observed_edge_never_overwrites_a_declared_one(
+    client: TestClient, upstream: Upstream
+) -> None:
+    _second_api(client, upstream)
+    client.put("/apis/billing/dependencies/orders", json={"note": "hand written"})
+    use = step("s2", "postEcho", api_slug="billing")
+    use["input_mapping"] = {"path_params": {"id": "{{steps.s1.body.method}}"}}
+    run(client, workflow(client, [step("s1", "getPublic"), use]))
+    (d,) = client.get("/apis/billing/dependencies").json()
+    assert (d["source"], d["note"]) == ("declared", "hand written")
+    assert d["last_seen"] is not None

@@ -324,6 +324,8 @@ class ApiDependencyRow(Base):
         ForeignKey("api.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     note: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(Text, default="declared", server_default="declared")
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class WebSessionRow(Base):

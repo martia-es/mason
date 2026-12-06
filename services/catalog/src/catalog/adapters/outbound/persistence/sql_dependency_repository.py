@@ -16,10 +16,33 @@ class SqlDependencyRepository:
             dst = s.execute(
                 select(ApiRow.id).where(ApiRow.slug == dep.depends_on_slug)
             ).scalar_one()
-            stmt = insert(ApiDependencyRow).values(api_id=src, depends_on_id=dst, note=dep.note)
+            stmt = insert(ApiDependencyRow).values(
+                api_id=src, depends_on_id=dst, note=dep.note, source="declared"
+            )
             s.execute(
                 stmt.on_conflict_do_update(
-                    index_elements=["api_id", "depends_on_id"], set_={"note": stmt.excluded.note}
+                    index_elements=["api_id", "depends_on_id"],
+                    set_={"note": stmt.excluded.note, "source": "declared"},
+                )
+            )
+
+    def observe(self, dep: Dependency) -> None:
+        with self._factory.begin() as s:
+            src = s.execute(select(ApiRow.id).where(ApiRow.slug == dep.api_slug)).scalar_one()
+            dst = s.execute(
+                select(ApiRow.id).where(ApiRow.slug == dep.depends_on_slug)
+            ).scalar_one()
+            stmt = insert(ApiDependencyRow).values(
+                api_id=src,
+                depends_on_id=dst,
+                note=dep.note,
+                source="observed",
+                last_seen=dep.last_seen,
+            )
+            s.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=["api_id", "depends_on_id"],
+                    set_={"last_seen": stmt.excluded.last_seen},  # declared edges keep their note
                 )
             )
 
@@ -43,13 +66,19 @@ class SqlDependencyRepository:
         anchor, order = (src, dst.slug) if anchor_is_source else (dst, src.slug)
         with self._factory() as s:
             rows = s.execute(
-                select(src.slug, dst.slug, ApiDependencyRow.note)
+                select(
+                    src.slug,
+                    dst.slug,
+                    ApiDependencyRow.note,
+                    ApiDependencyRow.source,
+                    ApiDependencyRow.last_seen,
+                )
                 .join(ApiDependencyRow, ApiDependencyRow.api_id == src.id)
                 .join(dst, dst.id == ApiDependencyRow.depends_on_id)
                 .where(anchor.slug == slug)
                 .order_by(order)
             ).all()
-        return [Dependency(a, b, note) for a, b, note in rows]
+        return [Dependency(a, b, note, source, seen) for a, b, note, source, seen in rows]
 
     def dependencies_of(self, api_slug: str) -> list[Dependency]:
         return self._query(True, api_slug)

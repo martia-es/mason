@@ -35,6 +35,8 @@ class DependencyResponse(BaseModel):
     api_slug: str
     depends_on_slug: str
     note: str
+    source: Literal["declared", "observed"] = "declared"
+    last_seen: datetime | None = None
 
 
 class DiscussionCreateRequest(BaseModel):

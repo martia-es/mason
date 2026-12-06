@@ -554,6 +554,14 @@ class InMemoryDependencyRepository:
     def put(self, dep: Dependency) -> None:
         self._items[(dep.api_slug, dep.depends_on_slug)] = dep
 
+    def observe(self, dep: Dependency) -> None:
+        key = (dep.api_slug, dep.depends_on_slug)
+        old = self._items.get(key)
+        if old is None:
+            self._items[key] = dep
+        else:
+            self._items[key] = replace(old, last_seen=dep.last_seen)
+
     def delete(self, api_slug: str, depends_on_slug: str) -> bool:
         return self._items.pop((api_slug, depends_on_slug), None) is not None
 

@@ -13,7 +13,7 @@
 | `api_version` | `id`, `api_id`, `version` (semver), `contract` (JSONB), `contract_sha256`, `lifecycle`, `created_by`, `created_at` | Immutable once `published`. Unique `(api_id, version)`. |
 | `environment` | `id`, `api_id`, `name` (`dev`/`staging`/`prod`/…), `base_url`, `credentials` (JSONB: contract scheme → secret reference) | Implemented. Replaces `auth_scheme`. |
 | ~~`auth_scheme`~~ | — | Dropped: schemes are already in the contract; the environment stores only the reference for each scheme. |
-| `api_dependency` | `api_id`, `depends_on_api_id` | For impact analysis. |
+| `api_dependency` | `api_id`, `depends_on_api_id`, `source`, `last_seen` | For impact analysis. `source` is `declared` (by hand) or `observed` (inferred when a workflow step consumes another API's output; never overwrites a declared edge). |
 | `lint_report` | `api_version_id`, `findings` (JSONB), `score` | Linter results on import. |
 | `audit_event` | `id`, `at`, `action`, `outcome`, `actor` (IP until authentication is enabled), `api_slug`, `version`, `environment`, `method`, `path` (template), `status`, `duration_ms`, `detail` | Implemented for the proxy. Never stores bodies or secrets. |
 

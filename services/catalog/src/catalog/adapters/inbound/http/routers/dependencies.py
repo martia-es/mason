@@ -15,7 +15,13 @@ Who = Annotated[Principal, Depends(current_principal)]
 
 
 def _out(d: Dependency) -> DependencyResponse:
-    return DependencyResponse(api_slug=d.api_slug, depends_on_slug=d.depends_on_slug, note=d.note)
+    return DependencyResponse(
+        api_slug=d.api_slug,
+        depends_on_slug=d.depends_on_slug,
+        note=d.note,
+        source=d.source,  # type: ignore[arg-type]
+        last_seen=d.last_seen,
+    )
 
 
 @router.put("/dependencies/{target}", response_model=DependencyResponse)

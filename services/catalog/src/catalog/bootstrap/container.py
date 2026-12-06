@@ -457,6 +457,7 @@ def _assemble(
             try_operation,
             access,
             run_in_background,
+            dependencies=deps,
         ),
     )
 

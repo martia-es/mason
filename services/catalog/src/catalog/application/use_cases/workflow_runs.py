@@ -17,6 +17,7 @@ from catalog.application.errors import (
     WorkflowNotFound,
 )
 from catalog.application.ports.outbound.api_version_repository import ApiVersionRepository
+from catalog.application.ports.outbound.dependency_repository import DependencyRepository
 from catalog.application.ports.outbound.global_environment_repository import (
     GlobalEnvironmentRepository,
 )
@@ -25,11 +26,17 @@ from catalog.application.ports.outbound.workflow_run_repository import WorkflowR
 from catalog.application.use_cases.access import AccessPolicy
 from catalog.application.use_cases.proxy import TryCommand, TryOperation, TryResult
 from catalog.domain.entities.api import Lifecycle
+from catalog.domain.entities.dependency import Dependency
 from catalog.domain.entities.principal import Principal
 from catalog.domain.entities.workflow import Workflow
 from catalog.domain.entities.workflow_run import WorkflowRun
 from catalog.domain.services.operations import extract_operations
-from catalog.domain.services.workflow_templates import UnresolvedReference, render
+from catalog.domain.services.workflow_templates import (
+    UnresolvedReference,
+    references,
+    render,
+    step_of,
+)
 
 log = logging.getLogger(__name__)
 _ERROR_CLIP = 300
@@ -49,6 +56,7 @@ class _Call:
     path: str
     mapping: dict[str, Any]
     on_error: str = "fail"
+    needs: tuple[str, ...] = ()  # step ids whose output this call consumes
 
 
 def _error_text(e: Exception) -> str:
@@ -117,7 +125,9 @@ class WorkflowRuns:
         stale_after: timedelta = timedelta(seconds=120),
         max_running: int = 20,
         max_seconds: float = 300.0,
+        dependencies: DependencyRepository | None = None,
     ) -> None:
+        self._deps = dependencies
         self._workflows = workflows
         self._runs = runs
         self._versions = versions
@@ -226,6 +236,7 @@ class WorkflowRuns:
         return _Call(
             step_id, name, kind, slug, version, op_id, op.method, op.path,
             spec.get("input_mapping") or {}, on_error,
+            tuple(sorted({s for r in references(spec.get("input_mapping")) if (s := step_of(r))})),
         )  # fmt: skip
 
     def _latest(self, slug: str) -> str:
@@ -328,9 +339,33 @@ class WorkflowRuns:
                 "body": _parsed(result),
             }
         ok = result.status < 400
+        if ok and call.kind == "step":
+            self._observe(run, call)
         self._push(run, call, "succeeded" if ok else "failed", result.status, _ms(t0),
                    None if ok else f"HTTP {result.status}")  # fmt: skip
         return ok
+
+    def _observe(self, run: WorkflowRun, call: _Call) -> None:
+        """A step fed by another API's output is evidence that its API depends on that one."""
+        if self._deps is None:
+            return
+        apis = {r["step_id"]: r["api_slug"] for r in run.results if r["kind"] == "step"}
+        for need in call.needs:
+            upstream = apis.get(need)
+            if upstream is None or upstream == call.api_slug:
+                continue
+            try:
+                self._deps.observe(
+                    Dependency(
+                        call.api_slug,
+                        upstream,
+                        f"observed in workflow '{run.workflow_name}'",
+                        "observed",
+                        datetime.now(UTC),
+                    )
+                )
+            except Exception:  # inference must never break a run
+                log.exception("could not record observed dependency %s", call.api_slug)
 
     def _push(
         self,

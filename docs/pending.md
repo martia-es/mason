@@ -87,6 +87,7 @@ This sequencing is a recommendation, not a committed schedule. See [`vision-and-
 - **Lint policies as code** (November 28, 2026): versioned rules per team, with configurable severity, enable/disable settings, and an optional threshold to block imports. See `docs/lint-policies.md`.
 
 - **Metadata, repositories, and dependencies** (November 28, 2026): `PATCH /apis/{slug}` (name, description, tags, validated `repo_url`, visible in docs), `api_dependency` with `PUT/DELETE /apis/{slug}/dependencies/{target}`, `GET .../dependencies` and `.../dependents` (without filtering other teams' drafts).
+- **Dependency graph inferred from traffic** (December 6, 2026): a successful workflow step that consumes `{{steps.<id>…}}` of another API records an `observed` `api_dependency` (`source`, `last_seen`); declared edges are never overwritten. Only workflow runs feed it: direct `/try` calls have no caller identity.
 
 - **Breaking-change checks and semver** (November 28, 2026): `info.version` must be semver; imports compare with the immediately preceding published/deprecated version and return 409 with change details when a breaking change lacks a major bump (minor bump for 0.x). `GET /apis/{slug}/diff?from=&to=`. See `docs/compatibility.md`.
 - **Draft visibility** (November 28, 2026): APIs and versions in `draft` are visible only to their team and admins (others receive 404); this applies to search, docs, proxy, and audit too (audit is queried by API, or in full only by an admin).
