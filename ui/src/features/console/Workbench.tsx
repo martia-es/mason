@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Banner, Chip, Icon, InfoTip, Method, Select, cx } from '../../components/ui'
-import { FieldTable } from '../../components/FieldTable'
 import { Picker } from '../../components/Picker'
 import { ModalActions, closeModal, openModal, toast } from '../../components/overlay'
 import { qk, queryClient, useAddAudit, useAllVars, useAudit, useBindings, useEnvs, useVars } from '../../data/queries'
@@ -13,9 +12,10 @@ import { STATUS, latestPub } from '../../domain/rules'
 import { bodyOf, curlOf, hasBody, paramsOf, respOf, type Param } from '../../domain/samples'
 import type { Binding } from '../../domain/types'
 import { highlightJson } from '../../lib/html'
-import { RowsEditor } from './BodyEditor'
+import { FieldsEditor, RowsEditor } from './BodyEditor'
+import { ENCODING, accepts, encodeFields, encodingFor, fieldRows, fieldsFrom, fieldsToJson, fitsFields, preview } from './fields'
 import { ExampleData } from './ExampleData'
-import { MAX_UPLOAD, bodyInput, bodySpec, buildUrl, cookieHeader, cookieParams, extraHeaders, formRows, jsonText, paramValue, partRows, rawType, type BodyKind, type Draft, type Hit, type Row } from './model'
+import { MAX_UPLOAD, bodyInput, bodySpec, buildUrl, cookieHeader, cookieParams, extraHeaders, formRows, jsonText, paramValue, partRows, rawType, type Draft, type Hit, type Row } from './model'
 import { useSession, type SidePanel } from './session'
 
 interface Res { status: number; ms: number; size: number; body: unknown; method: string; url: string; hdr: string; curl: string; headers?: Record<string, string> }
@@ -216,7 +216,6 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
       </div>
     )
   if (tab === 'body') {
-    const kinds: [BodyKind, string][] = [['json', 'JSON'], ['form', 'Form'], ['multipart', 'Multipart'], ['raw', 'Raw']]
     const bodyFields = o.doc?.body?.fields ?? []
     const requiredNames = bodyFields.filter((f) => f.required && !/[.\[\]]/.test(f.path)).map((f) => f.path)
     const descriptions = Object.fromEntries(bodyFields.map((f) => [f.path, f.description]))
@@ -237,15 +236,55 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
       }
       setVal('body', text)
     }
+    const fits = fitsFields(a, o)
+    const fields = fieldRows(a, o, draft.fields)
+    const encoded = draft.kind === 'fields' ? encodeFields(o, fields) : null
+    const plan = draft.kind === 'fields' ? encodingFor(o, fields) : null
+    const codeError = draft.codeError
+    const toCode = () => {
+      if (draft.kind !== 'fields') return
+      if (!accepts(o).includes('json')) return setDraft({ ...draft, kind: accepts(o)[0] === 'form' ? 'form' : 'multipart', codeError: undefined })
+      const json = fieldsToJson(fields)
+      if (typeof json === 'string') return setDraft({ ...draft, codeError: json })
+      setDraft({ ...draft, kind: 'json', codeError: undefined, vals: { ...draft.vals, body: JSON.stringify(json, null, 2) } })
+    }
+    const toFields = () => {
+      if (draft.kind === 'fields') return
+      if (draft.kind === 'json') {
+        try {
+          const parsed = JSON.parse(jsonText(a, o, draft))
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return setDraft({ ...draft, codeError: 'Only an object body can be edited as fields.' })
+          return setDraft({ ...draft, kind: 'fields', codeError: undefined, fields: fieldsFrom(o, parsed) })
+        } catch { return setDraft({ ...draft, codeError: 'Fix the JSON before going back to fields.' }) }
+      }
+      setDraft({ ...draft, kind: 'fields', codeError: undefined })
+    }
     pane = (
-      <div className="stack" style={{ gap: 12, maxWidth: 760 }}>
+      <div className="stack" style={{ gap: 12, maxWidth: 860 }}>
         <div className="row">
-          <div className="seg" role="group" aria-label="Body type">
-            {kinds.map(([k, l]) => <button key={k} className={cx(draft.kind === k && 'on')} onClick={() => setDraft({ ...draft, kind: k })}>{l}</button>)}
-          </div>
-          <span className="sp" /><span className="faint small">{o.doc?.body && o.doc.body.mediaTypes.length ? `Contract: ${o.doc.body.mediaTypes.join(', ')}` : body ? (body.from === 'contract' ? 'Example from the contract' : 'Example generated from the schema') : ''}</span>
+          {fits ? (
+            <div className="seg" role="group" aria-label="Body editor">
+              <button className={cx(draft.kind === 'fields' && 'on')} aria-pressed={draft.kind === 'fields'} onClick={toFields}>Fields</button>
+              <button className={cx(draft.kind !== 'fields' && 'on')} aria-pressed={draft.kind !== 'fields'} onClick={toCode}>Code</button>
+            </div>
+          ) : <span className="muted small">This operation takes {o.doc?.body?.mediaType ?? 'a raw body'}.</span>}
+          <span className="sp" />
+          {draft.kind === 'fields' && encoded && (typeof encoded === 'string'
+            ? <span className="small bad-text">{encoded}</span>
+            : <span className="small muted">Sent as <b>{ENCODING[encoded.enc].label}</b>{plan && 'note' in plan && plan.note ? ` · ${plan.note}` : ''}</span>)}
         </div>
-        {o.doc?.body && <FieldTable rows={o.doc.body.fields} />}
+        {draft.kind === 'fields' && (
+          <>
+            <FieldsEditor fields={fields} requiredNames={requiredNames} descriptions={descriptions} onChange={(f) => setDraft({ ...draft, fields: f })} />
+            {encoded && typeof encoded !== 'string' && (
+              <details className="fields__preview">
+                <summary>Preview what is sent <span className="mono faint">{ENCODING[encoded.enc].mediaType}</span></summary>
+                <pre className="code" style={{ maxHeight: 260 }}>{preview(encoded.enc, encoded.sent)}</pre>
+              </details>
+            )}
+          </>
+        )}
+        {draft.kind !== 'fields' && fits && codeError && <span className="small bad-text">{codeError}</span>}
         {draft.kind === 'json' && <textarea className="input mono" rows={9} value={jsonText(a, o, draft)} onChange={(e) => setJsonBody(e.target.value)} />}
         {draft.kind === 'form' && (
           <RowsEditor rows={formRows(a, o, draft)} requiredNames={requiredNames} descriptions={descriptions} onChange={(r) => setDraft({ ...draft, form: r as Row[] })}

@@ -62,7 +62,7 @@ export default function Environments() {
   if (!sel)
     return (
       <>
-        <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Environments' }]} />
+        <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Environments' }]} />
         {head}
         <Card><div className="empty"><h3>No environments yet.</h3><p className="muted">Create the first one, such as dev or prod.</p><button className="btn pri" onClick={() => openModal(<AddEnvDialog />)}>Add environment</button></div></Card>
       </>
@@ -83,7 +83,7 @@ export default function Environments() {
 
   return (
     <>
-      <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Environments' }]} />
+      <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Environments' }]} />
       {head}
       <div className="env-toolbar">
         <div className="env-switcher" role="group" aria-label="Choose environment">

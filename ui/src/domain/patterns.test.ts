@@ -25,6 +25,14 @@ describe('guided designer', () => {
     expect(toResourceRequest({ ...newGuidedResource(), pattern: 'async_job', resource: 'Label Export', cancellable: false }, emptyGuided())).toMatchObject({ pattern: 'async_job', cancellable: false })
   })
 
+  it('a custom resource is checked with its own requests and never goes to the generator', () => {
+    const custom = newGuidedResource('r', 'custom')
+    expect(toResourceRequest(custom, emptyGuided())).toBeUndefined()
+    expect(guidedProblems({ ...emptyGuided(), resources: [custom] })).toEqual(['Add at least one endpoint.'])
+    const endpoint = { method: 'GET' as const, path: '/labels', summary: '', tag: '', params: [], responses: [{ status: '200', desc: 'OK' }] }
+    expect(guidedProblems({ ...emptyGuided(), resources: [{ ...custom, endpoints: [endpoint] }] })).toEqual([])
+  })
+
   it('merges resource paths, schemas and tags into one API contract', () => {
     const contract = mergeContracts([
       { paths: { '/products': { get: {} } }, tags: [{ name: 'Products' }], components: { schemas: { Product: {}, ProductPage: {}, Error: {} } } },

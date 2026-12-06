@@ -96,7 +96,7 @@ function ConsoleView({ slug }: { slug?: string }) {
     <>
       {!slug && (
         <>
-          <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Endpoints' }]} />
+          <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Endpoints' }]} />
           <div className="apihead plain"><div className="ah-top"><h1>Endpoints</h1><span className="muted">Search and try every operation in the catalog.</span></div></div>
         </>
       )}
@@ -110,7 +110,7 @@ function ConsoleView({ slug }: { slug?: string }) {
               </Select>
             )}
             <label className="bigsearch">{Icon.search()}<input placeholder="Search endpoints" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></label>
-            <div className="row" style={{ gap: 3, flexWrap: 'nowrap' }}>
+            <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
               {METHODS.map((m) => (
                 <button key={m} className={cx('dom', method === m && 'on')} style={{ height: 24, padding: '0 6px', fontSize: 11, textTransform: 'none' }} onClick={() => setMethod(m)}>{m || 'All'}</button>
               ))}
@@ -191,7 +191,7 @@ function ConsoleView({ slug }: { slug?: string }) {
             )}
           </>
         ) : (
-          <section className="ep-main"><div className="empty" style={{ margin: 'auto' }}><h3>No endpoint selected.</h3><p className="muted">Pick an endpoint on the left, or clear the search.</p><Link className="btn sec" to="/">Back to the catalog</Link></div></section>
+          <section className="ep-main"><div className="empty" style={{ margin: 'auto' }}><h3>No endpoint selected.</h3><p className="muted">Pick an endpoint on the left, or clear the search.</p><Link className="btn sec" to="/catalog">Back to the catalog</Link></div></section>
         )}
       </div>
     </>

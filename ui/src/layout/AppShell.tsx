@@ -1,6 +1,6 @@
 import { Suspense, createContext, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, NavLink, Outlet, useMatch, useMatches, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useMatch, useMatches, useNavigate } from 'react-router-dom'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { OverlayHost } from '../components/overlay'
 import { Icon, cx } from '../components/ui'
@@ -26,22 +26,37 @@ export function Crumb({ items }: { items: { to?: string; label: ReactNode }[] })
   )
 }
 
-const NAV = [
-  { to: '/', label: 'Catalog', match: ['/', '/apis/*'], icon: <><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="11" y="3" width="6" height="6" rx="1.5" /><rect x="3" y="11" width="6" height="6" rx="1.5" /><rect x="11" y="11" width="6" height="6" rx="1.5" /></> },
-  { to: '/endpoints', label: 'Endpoints', icon: <path d="M3 7h12M12 4l3 3-3 3M17 13H5M8 10l-3 3 3 3" /> },
-  { to: '/inbox', label: 'Private messages', icon: <><path d="M3 5h14v11H8l-5 3z" /><path d="M7 9h6M7 12h4" /></> },
-  { to: '/environments', label: 'Environments', icon: <path d="M10 3 3 6.5 10 10l7-3.5zM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5" /> },
-  { to: '/teams', label: 'Teams', icon: <><circle cx="7" cy="7" r="3" /><path d="M2.5 17c.4-2.6 2-4 4.5-4s4.1 1.4 4.5 4M13 5.5a2.5 2.5 0 010 5M14 13c2.1.2 3.3 1.5 3.5 4" /></> },
-  { to: '/migrations', label: 'Migrations', icon: <path d="M4 4h12v12H4zM7 8h6M7 12h4M10 1.5v3M7 1.5v3" /> },
-  { to: '/audit', label: 'Audit', icon: <path d="M4 5h12M4 10h12M4 15h7" /> },
+type NavEntry = { to: string; label: string; end?: boolean; match?: string[]; icon: ReactNode }
+type NavGroup = { title?: string; items: NavEntry[] }
+
+/** Navigation by task: find and try APIs, build them, talk about them, run the platform. */
+const NAV: NavGroup[] = [
+  { items: [
+    { to: '/', label: 'Home', end: true, icon: <path d="M3 9.5 10 4l7 5.5V16a1 1 0 01-1 1h-4v-5H8v5H4a1 1 0 01-1-1z" /> },
+  ] },
+  { title: 'Discover', items: [
+    { to: '/catalog', label: 'Catalog', match: ['/catalog', '/apis/*', '/workflows'], icon: <><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="11" y="3" width="6" height="6" rx="1.5" /><rect x="3" y="11" width="6" height="6" rx="1.5" /><rect x="11" y="11" width="6" height="6" rx="1.5" /></> },
+  ] },
+  { title: 'Build', items: [
+    { to: '/new', label: 'New API', icon: <path d="M10 4v12M4 10h12" /> },
+    { to: '/migrations', label: 'Migrations', icon: <path d="M4 4h12v12H4zM7 8h6M7 12h4M10 1.5v3M7 1.5v3" /> },
+  ] },
+  { title: 'Communication', items: [
+    { to: '/inbox', label: 'Inbox', icon: <><path d="M3 5h14v11H8l-5 3z" /><path d="M7 9h6M7 12h4" /></> },
+  ] },
+  { title: 'Administration', items: [
+    { to: '/teams', label: 'Teams', icon: <><circle cx="7" cy="7" r="3" /><path d="M2.5 17c.4-2.6 2-4 4.5-4s4.1 1.4 4.5 4M13 5.5a2.5 2.5 0 010 5M14 13c2.1.2 3.3 1.5 3.5 4" /></> },
+    { to: '/environments', label: 'Environments', icon: <path d="M10 3 3 6.5 10 10l7-3.5zM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5" /> },
+    { to: '/audit', label: 'Audit', icon: <path d="M4 5h12M4 10h12M4 15h7" /> },
+  ] },
 ]
 
-function NavItem({ item }: { item: (typeof NAV)[number] }) {
-  // Catalog also owns every page inside an API, so the menu never jumps between tabs.
-  const inApi = useMatch('/apis/*')
-  const on = item.to === '/' && !!inApi
+function NavItem({ item }: { item: NavEntry }) {
+  // Catalog also owns every page inside an API and the workflows, so the menu never jumps.
+  const { pathname } = useLocation()
+  const extra = (item.match ?? []).some((m) => m.endsWith('/*') ? pathname.startsWith(m.slice(0, -1)) : pathname === m)
   return (
-    <NavLink to={item.to} end={item.to === '/'} className={({ isActive }) => cx('nav', (isActive || on) && 'on')}>
+    <NavLink to={item.to} end={item.end} className={({ isActive }) => cx('nav', (isActive || extra) && 'on')}>
       {Icon.nav(item.icon)}
       <span className="lbl">{item.label}</span>
     </NavLink>
@@ -89,7 +104,7 @@ function NotificationBell() {
               setOpen(false)
               navigate(item.kind === 'consumer_test'
                 ? `/apis/${item.apiSlug}/consumer-tests?filter=pending`
-                : `/apis/${item.apiSlug}/discussions?audience=${item.audience}&thread_id=${item.threadId}`)
+                : item.audience === 'team' ? `/inbox?thread_id=${item.threadId}` : `/apis/${item.apiSlug}/discussions?thread_id=${item.threadId}`)
             }}>
             <span className="notification-item__dot" />
             <span className="notification-item__copy"><b>{item.title}</b><small>{item.actor} · {item.body}</small><time>{new Date(item.createdAt).toLocaleString()}</time></span>
@@ -116,7 +131,12 @@ export default function AppShell() {
       <div className="app">
         <aside className={cx('side', collapsed && 'collapsed')}>
           <Link className="brand" to="/"><img src="/logo.png" alt="" /><span>Mason</span></Link>
-          {NAV.map((n) => <NavItem key={n.to} item={n} />)}
+          {NAV.map((g, i) => (
+            <div key={i} className="nav-group">
+              {g.title && <span className="nav-title lbl">{g.title}</span>}
+              {g.items.map((n) => <NavItem key={n.to} item={n} />)}
+            </div>
+          ))}
           <Foot collapsed={collapsed} onToggle={toggle} />
         </aside>
         <div className="main">

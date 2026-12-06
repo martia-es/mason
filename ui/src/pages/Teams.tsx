@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, Chip, Empty, Select, StatusChip } from '../components/ui'
 import { ModalActions, closeModal, openModal } from '../components/overlay'
+import { useCurrentUser } from '../auth/useCurrentUser'
 import { useAddMember, useApis, useCreateTeam, useRemoveMember, useTeams, useUsers } from '../data/queries'
 import { initials } from '../domain/format'
 import { slugify } from '../domain/openapi'
@@ -70,6 +71,7 @@ export default function Teams() {
   const teams = useTeams()
   const apis = useApis()
   const remove = useRemoveMember()
+  const me = useCurrentUser()
   const team = teams.find((t) => t.slug === slug)
 
   if (slug && !team) return <NotFound what="team" />
@@ -77,12 +79,15 @@ export default function Teams() {
   if (team) {
     const owned = apis.filter((a) => a.owner === team.slug)
     const owners = team.members.filter((m) => m.role === 'owner').length
+    const isMe = (m: { subject?: string; name: string }) => !!me.subject && (m.subject ?? m.name) === me.subject
+    // Mirrors the backend policy: with auth off there is no policy; otherwise admins and team owners manage members.
+    const canManage = !me.signedIn || me.admin || team.members.some((m) => isMe(m) && m.role === 'owner')
     return (
       <>
         <Crumb items={[{ to: '/teams', label: 'Teams' }, { label: team.name }]} />
         <div className="ph wide">
           <div className="t"><div className="row wrap"><h1>{team.name}</h1><Chip mono>{team.slug}</Chip></div><div className="muted">Team workspace and API ownership.</div></div>
-          <span className="sp" /><button className="btn pri" onClick={() => openModal(<AddMember team={team.slug} existing={team.members.map((m) => m.subject ?? m.name)} />)}>Add member</button>
+          <span className="sp" />{canManage && <button className="btn pri" onClick={() => openModal(<AddMember team={team.slug} existing={team.members.map((m) => m.subject ?? m.name)} />)}>Add member</button>}
         </div>
         <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
           <Card title="Members" count={team.members.length}>
@@ -90,7 +95,7 @@ export default function Teams() {
             {team.members.map((m, i) => (
               <div key={m.name} className="tr" style={{ gridTemplateColumns: 'minmax(0,1fr) 100px 80px' }}>
                 <div className="row"><span className="av">{initials(m.name)}</span><b>{m.name}</b></div><Chip>{m.role}</Chip>
-                <button className="btn ghost sm" disabled={m.role === 'owner' && owners === 1} onClick={() => remove.mutate({ team: team.slug, index: i })}>Remove</button>
+                {(canManage || isMe(m)) ? <button className="btn ghost sm" disabled={m.role === 'owner' && owners === 1} onClick={() => remove.mutate({ team: team.slug, index: i })}>{isMe(m) ? 'Leave' : 'Remove'}</button> : <span />}
               </div>
             ))}
           </Card>
@@ -106,7 +111,7 @@ export default function Teams() {
 
   return (
     <>
-      <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Teams' }]} />
+      <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Teams' }]} />
       <div className="ph wide"><div className="t"><h1>Teams</h1><div className="muted">Manage team membership and API ownership.</div></div><span className="sp" /><Chip>{teams.length} teams</Chip><button className="btn pri" style={{ marginLeft: 8 }} onClick={() => openModal(<NewTeam />)}>New team</button></div>
       <div className="card">
         <div className="tr th" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px' }}><span>Team</span><span>Members</span><span>APIs</span></div>

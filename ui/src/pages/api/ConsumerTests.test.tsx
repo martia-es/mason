@@ -34,6 +34,11 @@ function withConsumerTests(initial: ConsumerTestCase[] = []) {
 
 beforeEach(() => queryClient.clear())
 
+async function newTest(user: ReturnType<typeof userEvent.setup>) {
+  await user.click((await screen.findAllByRole('button', { name: /New test/ }))[0])
+  await screen.findByText('New consumer test')
+}
+
 describe('consumer tests', () => {
   it('explains that the mock cannot store tests', async () => {
     setRepository(createMemoryRepository())
@@ -41,24 +46,47 @@ describe('consumer tests', () => {
     expect(await screen.findByText(/need the catalog service/)).toBeInTheDocument()
   })
 
-  it('saves a test from the single-screen editor', async () => {
+  it('starts empty with a single way to add tests', async () => {
+    withConsumerTests()
+    await open('/apis/payments/consumer-tests')
+    expect(await screen.findByText(/No consumer tests yet/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /New test/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Generate from contract' })).not.toBeInTheDocument()
+  })
+
+  it('saves a new test and goes back to the list', async () => {
     const submitted = withConsumerTests()
     const user = userEvent.setup()
     await open('/apis/payments/consumer-tests')
-    expect(await screen.findByText(/No tests yet/)).toBeInTheDocument()
+    await newTest(user)
+    await user.click(screen.getByRole('button', { name: 'Endpoint' }))
     const ops = screen.getAllByRole('option')
     await user.click(ops[ops.length - 1])
     for (const input of screen.queryAllByRole('textbox')) if (input.tagName === 'INPUT' && !(input as HTMLInputElement).value && !input.getAttribute('aria-label')) await user.type(input, 'fixture-1')
     await user.click(screen.getByRole('button', { name: 'Save for review' }))
     expect(await screen.findByText('To review', { selector: '.chip' })).toBeInTheDocument()
+    expect(screen.queryByText('New consumer test')).not.toBeInTheDocument()
     expect(submitted).toHaveLength(1)
+  })
+
+  it('filters the endpoint picker', async () => {
+    withConsumerTests()
+    const user = userEvent.setup()
+    await open('/apis/payments/consumer-tests')
+    await newTest(user)
+    await user.click(screen.getByRole('button', { name: 'Endpoint' }))
+    const all = screen.getAllByRole('option').length
+    await user.type(screen.getByLabelText('Filter endpoints'), 'zzz-nothing')
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    expect(all).toBeGreaterThan(0)
   })
 
   it('flags invalid JSON as you type and keeps Save disabled', async () => {
     const submitted = withConsumerTests()
     const user = userEvent.setup()
     await open('/apis/payments/consumer-tests')
-    await user.click((await screen.findAllByRole('tab', { name: 'JSON' })).at(-1)!)
+    await newTest(user)
+    await user.click(screen.getAllByRole('tab', { name: 'JSON' }).at(-1)!)
     const expected = screen.getByLabelText('Response body')
     await user.clear(expected)
     await user.type(expected, 'not json')
@@ -71,9 +99,10 @@ describe('consumer tests', () => {
     const submitted = withConsumerTests()
     const user = userEvent.setup()
     await open('/apis/payments/consumer-tests')
-    const withBody = (await screen.findAllByRole('option')).find((o) => /POST|PUT|PATCH/.test(o.textContent ?? ''))!
-    await user.click(withBody)
-    const request = screen.getByText('When my app sends').closest('section')!
+    await newTest(user)
+    await user.click(screen.getByRole('button', { name: 'Endpoint' }))
+    await user.click(screen.getAllByRole('option').find((o) => /POST|PUT|PATCH/.test(o.textContent ?? ''))!)
+    const request = screen.getByText('Request', { selector: 'h4' }).closest('section')!
     await user.click(within(request).getByRole('tab', { name: 'JSON' }))
     const raw = within(request).getByLabelText('Request body')
     await user.clear(raw)
@@ -93,28 +122,40 @@ describe('consumer tests', () => {
     withConsumerTests()
     const user = userEvent.setup()
     await open('/apis/payments/consumer-tests')
-    await user.click((await screen.findAllByRole('tab', { name: 'JSON' })).at(-1)!)
+    await newTest(user)
+    await user.click(screen.getAllByRole('tab', { name: 'JSON' }).at(-1)!)
     const expected = screen.getByLabelText('Response body')
     await user.clear(expected)
     await user.type(expected, '"kept"')
-    const ops = screen.getAllByRole('option')
-    await user.click(ops[1])
-    await user.click(ops[0])
+    await user.click(screen.getByRole('button', { name: 'Endpoint' }))
+    await user.click(screen.getAllByRole('option')[1])
+    await user.click(screen.getByRole('button', { name: 'Endpoint' }))
+    await user.click(screen.getAllByRole('option')[0])
     expect(screen.getByLabelText('Response body')).toHaveValue('"kept"')
   })
 
-  it('generates many tests from the contract and saves them together', async () => {
+  it('saves several cases of the same endpoint with Save & add another', async () => {
     const submitted = withConsumerTests()
     const user = userEvent.setup()
     await open('/apis/payments/consumer-tests')
-    await user.click(await screen.findByRole('tab', { name: 'All at once' }))
-    for (const input of screen.queryAllByRole('textbox').filter((i) => (i.getAttribute('aria-label') ?? '').includes('{') === false && i.classList.contains('bad'))) await user.type(input, 'v1')
-    const save = screen.getByRole('button', { name: /^Save \d+ tests? for review$/ })
-    const n = Number(/Save (\d+)/.exec(save.textContent ?? '')![1])
-    expect(n).toBeGreaterThan(1)
-    await user.click(save)
-    expect(await screen.findAllByText('To review', { selector: '.chip' })).toHaveLength(n)
-    expect(submitted).toHaveLength(n)
+    await newTest(user)
+    await user.click(screen.getByRole('button', { name: 'Save & add another' }))
+    expect(await screen.findByText(/Saved\. Change what differs/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save for review' }))
+    expect(await screen.findAllByText('To review', { selector: '.chip' })).toHaveLength(2)
+    expect(submitted.map((s) => s.path)).toEqual([submitted[0].path, submitted[0].path])
+  })
+
+  it('duplicates a saved test into the editor', async () => {
+    const saved: ConsumerTestCase = { id: 'a', submitted_by: 'x', method: 'GET', path: '/payments', request: { path_params: {}, query: {}, body: null }, expected_status: 200, expected_body: { marker: 'dup' }, approved: true, created_at: null }
+    const submitted = withConsumerTests([saved])
+    const user = userEvent.setup()
+    await open('/apis/payments/consumer-tests')
+    await user.click(await screen.findByRole('button', { name: 'Duplicate' }))
+    expect(screen.getByRole('button', { name: 'Endpoint' })).toHaveTextContent('/payments')
+    await user.click(screen.getByRole('button', { name: 'Save for review' }))
+    await screen.findByText('To review', { selector: '.chip' })
+    expect(JSON.stringify(submitted[0].expected_body)).toContain('dup')
   })
 
   it('lets the owner approve several tests at once', async () => {
@@ -125,35 +166,6 @@ describe('consumer tests', () => {
     await user.click(await screen.findByLabelText('Select all shown tests'))
     await user.click(screen.getByRole('button', { name: 'Approve 3' }))
     expect(await screen.findAllByText('Approved', { selector: '.chip' })).toHaveLength(3)
-  })
-
-  it('writes several cases for the same endpoint', async () => {
-    const submitted = withConsumerTests()
-    const user = userEvent.setup()
-    await open('/apis/payments/consumer-tests')
-    await screen.findByText(/No tests yet/)
-    await user.click(screen.getByRole('button', { name: 'Duplicate' }))
-    expect(screen.getAllByRole('tab', { name: /^#\d/ })).toHaveLength(2)
-    await user.click(screen.getByRole('button', { name: 'Save for review' }))
-    await screen.findByText('To review', { selector: '.chip' })
-    expect(screen.getAllByRole('tab', { name: /^#\d/ })).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Save for review' }))
-    expect(await screen.findAllByText('To review', { selector: '.chip' })).toHaveLength(2)
-    expect(submitted.map((s) => s.path)).toEqual([submitted[0].path, submitted[0].path])
-  })
-
-  it('adds another case of an endpoint in the bulk table', async () => {
-    const submitted = withConsumerTests()
-    const user = userEvent.setup()
-    await open('/apis/payments/consumer-tests')
-    await user.click(await screen.findByRole('tab', { name: 'All at once' }))
-    const before = Number(/Save (\d+)/.exec(screen.getByRole('button', { name: /^Save \d+/ }).textContent ?? '')![1])
-    await user.click(screen.getAllByRole('button', { name: '+ case' })[0])
-    const save = screen.getByRole('button', { name: /^Save \d+/ })
-    expect(save).toHaveTextContent(`Save ${before + 1}`)
-    await user.click(save)
-    expect(await screen.findAllByText('To review', { selector: '.chip' })).toHaveLength(before + 1)
-    expect(submitted).toHaveLength(before + 1)
   })
 
   it('opens on the review queue when coming from the notification', async () => {

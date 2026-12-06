@@ -58,7 +58,7 @@ export function DeploymentsCard({ api }: { api: Api }) {
               {e.requiresPublished && <Chip cls="c-grey" title="Only published or deprecated versions">published only</Chip>}
               {e.requiresDeployedIn && <Chip cls="c-grey" title={`A version must be deployed in ${e.requiresDeployedIn} first`}>after {e.requiresDeployedIn}</Chip>}
             </span>
-            <span className="row" style={{ gap: 8 }}>
+            <span className="deploy-pick">
               <Select className="input mono" value={pick} aria-label={`Version for ${e.name}`} onChange={(ev) => setChoice({ ...choice, [e.name]: ev.target.value })}>
                 {versions.map((v) => <option key={v}>{v}</option>)}
               </Select>

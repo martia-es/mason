@@ -227,6 +227,10 @@ export const useGeneratedContract = (request: Record<string, unknown> | undefine
     staleTime: Infinity,
   })
 
+/** Semantic diff between two versions. Both are immutable once imported, so the result never goes stale. */
+export const useVersionDiff = (slug: string, from: string, to: string) =>
+  useQuery({ queryKey: ['diff', slug, from, to], queryFn: () => repo().versionDiff!(slug, from, to), enabled: !!repo().versionDiff && from !== to, staleTime: Infinity })
+
 /** A version's contract as canonical JSON. Versions never change after import, so it is cached for good. */
 export const useVersionContract = (slug: string, v: string) =>
   useQuery({ queryKey: ['contract', slug, v], queryFn: () => repo().versionContract!(slug, v), enabled: !!repo().versionContract })

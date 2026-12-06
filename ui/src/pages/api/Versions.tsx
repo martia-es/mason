@@ -5,9 +5,8 @@ import { StatusDialog } from '../../components/StatusDialog'
 import { sha } from '../../domain/format'
 import { NEXT, NEXT_VERB, STATUS, STATUS_ORDER, findings, score } from '../../domain/rules'
 import type { Api } from '../../domain/types'
+import { ContractDiff } from '../../features/evolution/ContractDiff'
 import { DeploymentsCard, DraftsCard, EditContractButton } from '../../features/evolution/EvolutionPanels'
-
-const cols = '70px 110px 56px minmax(0,1fr)'
 
 export default function Versions() {
   const a = useOutletContext<Api>()
@@ -22,23 +21,26 @@ export default function Versions() {
   const fp = sha(a.slug, sel.v)
 
   return (
-    <>
-      <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: '420px minmax(0,1fr)' }}>
-        <section className="card">
-          <div className="tr th" style={{ gridTemplateColumns: cols }}><span>Version</span><span>Status</span><span>Score</span><span>Imported</span></div>
-          {a.versions.map((x) => (
-            <button
-              key={x.v}
-              className="tr"
-              onClick={() => setParams({ v: x.v }, { replace: true })}
-              style={{ gridTemplateColumns: cols, width: '100%', border: 0, borderTop: '1px solid var(--line)', background: x.v === sel.v ? 'var(--accent-soft)' : 'none', cursor: 'pointer', textAlign: 'left' }}
-            >
-              <b className="mono">{x.v}</b>{first ? <span className="faint">—</span> : <StatusChip status={x.status} />}<Score n={score(x)} /><span className="muted">{x.age}</span>
-            </button>
-          ))}
-          <div className="pad faint small" style={{ borderTop: '1px solid var(--line)' }}>
-            Importing a contract with an existing version number is refused. Change <span className="mono">info.version</span> to add a new one.
-          </div>
+    <div className="vers">
+      <DraftsCard api={a} />
+      <DeploymentsCard api={a} />
+      <div className="vers__grid">
+        <section className="vers__list" aria-label="Version history">
+          <div className="vers__lh"><h3>History</h3><span className="small faint">{a.versions.length} {a.versions.length === 1 ? 'version' : 'versions'}</span></div>
+          {a.versions.map((x) => {
+            const ev = x.testEvidence
+            return (
+              <button key={x.v} className={cx('vcard', x.v === sel.v && 'on')} aria-pressed={x.v === sel.v} onClick={() => setParams({ v: x.v }, { replace: true })}>
+                <span className="vcard__top"><b className="mono">{x.v}</b>{first ? <span className="faint small">Unpublished</span> : <StatusChip status={x.status} />}<span className="sp" /><span className="small faint">{x.age}</span></span>
+                <span className="vcard__meta">
+                  <span>Design <Score n={score(x)} /></span>
+                  <span>{ev ? `Tests ${ev.owner_tests_passed}/${ev.owner_tests_total} · ${ev.consumer_tests_passed}/${ev.consumer_tests_total}` : 'No CI evidence'}</span>
+                  {x.sunset && <span className="warn-text">Sunset {x.sunset}</span>}
+                </span>
+              </button>
+            )
+          })}
+          <p className="help" style={{ padding: '4px 2px' }}>Importing a contract with an existing version number is refused. Change <span className="mono">info.version</span> to add a new one.</p>
         </section>
         <section className="stack" style={{ gap: 14, minWidth: 0 }}>
           <div className="card pad stack" style={{ gap: 14 }}>
@@ -76,18 +78,16 @@ export default function Versions() {
           {(sel.status === 'draft' || sel.testEvidence) && (
             <Card title="Publication tests" count={sel.testEvidence ? 'CI passed' : 'Blocked'}>
               {sel.testEvidence ? (
-                <div className="stack" style={{ gap: 6 }}>
+                <div className="stack b" style={{ gap: 6, padding: '0 22px 20px' }}>
                   <span>{sel.testEvidence.owner_tests_passed}/{sel.testEvidence.owner_tests_total} owner tests passed · {sel.testEvidence.covered_operations.length} operations covered</span>
                   <span>{sel.testEvidence.consumer_tests_passed}/{sel.testEvidence.consumer_tests_total} consumer cases passed</span>
                   {sel.testEvidence.run_url && <a className="link" href={sel.testEvidence.run_url} target="_blank" rel="noreferrer">Open CI run</a>}
                 </div>
-              ) : <p className="help">Publishing is blocked until CI reports passing tests for every operation and every consumer case in its sample.</p>}
+              ) : <p className="help" style={{ padding: '0 22px 20px' }}>Publishing is blocked until CI reports passing tests for every operation and every consumer case in its sample.</p>}
             </Card>
           )}
         </section>
       </div>
-      <DraftsCard api={a} />
-      <DeploymentsCard api={a} />
       <Card title="Compare contracts" action={a.versions.length > 1
         ? <Link className="btn sec sm" to={`${root}/compare?from=${compareFrom}&to=${sel.v}`}>Compare versions</Link>
         : <span className="help">Import another version to compare contracts.</span>}>
@@ -95,6 +95,7 @@ export default function Versions() {
           <div className="b row wrap"><span className="mono">{compareFrom}</span><span className="faint">→</span><span className="mono">{sel.v}</span><span className="muted">Review breaking and compatible changes before publishing.</span></div>
         )}
       </Card>
-    </>
+      {a.versions.length > 1 && <ContractDiff key={sel.v} api={a} from={compareFrom} to={sel.v} />}
+    </div>
   )
 }

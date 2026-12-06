@@ -2,7 +2,9 @@
  * Guided API designer. Each resource is expanded by the catalog service and the resulting
  * OpenAPI documents are merged here so one guided design can describe a whole API.
  */
-export type PatternKind = 'crud' | 'async_job' | 'action'
+import { problems, type Endpoint, type Model } from './builder'
+
+export type PatternKind = 'crud' | 'async_job' | 'action' | 'custom'
 export type CrudOp = 'list' | 'get' | 'create' | 'update' | 'delete'
 export type FieldType = 'string' | 'integer' | 'number' | 'boolean' | 'date' | 'datetime' | 'uuid' | 'enum'
 
@@ -10,10 +12,15 @@ export const FIELD_TYPES: FieldType[] = ['string', 'integer', 'number', 'boolean
 export const CRUD_OPS: { op: CrudOp; label: string }[] = [
   { op: 'list', label: 'List' }, { op: 'get', label: 'Get one' }, { op: 'create', label: 'Create' }, { op: 'update', label: 'Update' }, { op: 'delete', label: 'Delete' },
 ]
-export const PATTERNS: { kind: PatternKind; title: string; blurb: string }[] = [
-  { kind: 'crud', title: 'Resource (CRUD)', blurb: 'Create, read, update, delete and list a resource.' },
-  { kind: 'async_job', title: 'Async job', blurb: 'Start work, get a 202 and poll its status. Optionally cancel it.' },
-  { kind: 'action', title: 'Action', blurb: 'One operation that is not plain CRUD, like cancel or mark as shipped.' },
+export const PATTERNS: { kind: PatternKind; title: string; blurb: string; basis: string }[] = [
+  { kind: 'crud', title: 'Resource (CRUD)', blurb: 'Create, read, update, delete and list a resource.',
+    basis: 'Classic REST over HTTP semantics (RFC 9110): collection and item paths, 201 on create, 204 on delete. Pagination uses the common limit/offset convention.' },
+  { kind: 'async_job', title: 'Async job', blurb: 'Start work, get a 202 and poll its status. Optionally cancel it.',
+    basis: 'Long-running operation from RFC 9110 and the Microsoft REST API Guidelines: 202 Accepted with a Location header, poll with GET, cancel with DELETE (409 once finished).' },
+  { kind: 'action', title: 'Action', blurb: 'One operation that is not plain CRUD, like cancel or mark as shipped.',
+    basis: 'Custom method from Google AIP-136: POST /{resource}/{id}:{verb}.' },
+  { kind: 'custom', title: 'Custom', blurb: 'Write each request yourself and paste JSON examples to infer models.',
+    basis: 'No template: plain OpenAPI 3.1 built from the requests and models you define.' },
 ]
 
 export interface PField { name: string; type: FieldType; required: boolean; /** comma-separated, only for enum */ values: string }
@@ -29,6 +36,9 @@ export interface GuidedResource {
   inputFields: PField[]
   resultFields: PField[]
   cancellable: boolean
+  /** Hand-written requests and models, only for the custom pattern. */
+  models: Model[]
+  endpoints: Endpoint[]
 }
 
 export interface GuidedForm {
@@ -38,13 +48,13 @@ export interface GuidedForm {
   resources: GuidedResource[]
 }
 
-export const newGuidedResource = (id = 'resource-1'): GuidedResource => ({
-  id, pattern: 'crud', resource: '', verb: '', ops: CRUD_OPS.map((o) => o.op),
+export const newGuidedResource = (id = 'resource-1', pattern: PatternKind = 'crud'): GuidedResource => ({
+  id, pattern, models: [], endpoints: [], resource: '', verb: '', ops: CRUD_OPS.map((o) => o.op),
   fields: [], inputFields: [], resultFields: [], cancellable: true,
 })
 
-export const emptyGuided = (): GuidedForm => ({
-  title: '', version: '1.0.0', desc: '', resources: [newGuidedResource()],
+export const emptyGuided = (pattern: PatternKind = 'crud'): GuidedForm => ({
+  title: '', version: '1.0.0', desc: '', resources: [newGuidedResource('resource-1', pattern)],
 })
 
 const wireField = (f: PField) => ({
@@ -55,7 +65,7 @@ const named = (fs: PField[]) => fs.filter((f) => f.name.trim()).map(wireField)
 
 /** Request for POST /designer/generate for one resource. */
 export function toResourceRequest(f: GuidedResource, common: Pick<GuidedForm, 'title' | 'version' | 'desc'>): Record<string, unknown> | undefined {
-  if (!f.resource.trim()) return undefined
+  if (f.pattern === 'custom' || !f.resource.trim()) return undefined
   const shared = { resource: f.resource.trim(), title: common.title.trim(), version: common.version.trim() || '1.0.0', description: common.desc.trim() }
   if (f.pattern === 'crud') return f.ops.length ? { pattern: 'crud', ...shared, operations: f.ops, fields: named(f.fields) } : undefined
   if (f.pattern === 'async_job') return { pattern: 'async_job', ...shared, cancellable: f.cancellable, input_fields: named(f.inputFields), result_fields: named(f.resultFields) }
@@ -68,6 +78,11 @@ export function guidedProblems(f: GuidedForm): string[] {
   if (!f.resources.length) out.push('Add at least one resource to the API.')
   f.resources.forEach((resource, index) => {
     const label = f.resources.length > 1 ? `Resource ${index + 1}: ` : ''
+    if (resource.pattern === 'custom') {
+      // Title and version are checked once for the whole API below.
+      out.push(...problems({ title: 'api', version: '1.0.0', desc: '', models: resource.models, endpoints: resource.endpoints }).map((p) => label + p))
+      return
+    }
     if (!resource.resource.trim()) out.push(`${label}name the resource, for example “Products”.`)
     if (resource.pattern === 'action' && !resource.verb.trim()) out.push(`${label}say what the action does, for example “cancel”.`)
     if (resource.pattern === 'crud' && !resource.ops.length) out.push(`${label}select at least one operation.`)

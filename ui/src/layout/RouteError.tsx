@@ -1,5 +1,5 @@
 import { Link, useRouteError } from 'react-router-dom'
-import { authEnabled, renewSession } from '../auth/auth'
+import { authEnabled, login } from '../auth/auth'
 import { ApiError } from '../data/http/client'
 
 /** The service refused the credentials (expired, revoked, or none): offer to sign in again instead of a dead end. */
@@ -24,8 +24,8 @@ export default function RouteError() {
         )}
         <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
           {auth && authEnabled()
-            ? <button className="btn pri" onClick={() => void renewSession()}>Sign in again</button>
-            : <Link className="btn pri" to="/">Back to the catalog</Link>}
+            ? <button className="btn pri" onClick={() => login()}>Sign in again</button>
+            : <Link className="btn pri" to="/catalog">Back to the catalog</Link>}
         </div>
       </div></div>
     </div>

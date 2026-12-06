@@ -171,7 +171,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
 
   return (
     <>
-      {!embedded && <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Import' }]} />}
+      {!embedded && <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Import' }]} />}
       {!embedded && <div className="ph"><div className="t"><h1>Import an API</h1><div className="muted">Add an OpenAPI 3.1 contract. You see what Mason found before anything is saved.</div></div></div>}
       <div className="imp">
         <section className="card imp-form"><div className="b stack" style={{ gap: 26 }}>

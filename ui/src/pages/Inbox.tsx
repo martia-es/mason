@@ -29,11 +29,14 @@ export default function Inbox() {
   const loading = queries.some((query) => query.isPending)
   const failed = queries.some((query) => query.isError)
   const selectedId = params.get('thread_id')
-  const selected = threads.find((thread) => thread.id === selectedId) ?? visible[0]
+  const apiFilter = params.get('api')
+  const selected = threads.find((thread) => thread.id === selectedId)
+    ?? (apiFilter ? visible.find((thread) => thread.apiSlug === apiFilter) : undefined)
+    ?? visible[0]
   const sendReply = useReplyDiscussion(selected?.apiSlug ?? '', 'team')
 
   return <section className="inbox-page">
-    <header className="inbox-heading"><span className="inbox-heading__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H8l-5 3z"/><path d="M7 10h10M7 14h7"/></svg></span><div><span className="eyebrow">PRIVATE MESSAGES</span><h1>Inbox</h1><p>Conversations with API owning teams, across your APIs.</p></div></header>
+    <header className="inbox-heading ph"><div className="t"><h1>Inbox</h1><div className="muted">Private conversations with API owning teams, across your APIs.</div></div></header>
     <nav className="inbox-filters" aria-label="Message filters">
       <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All messages <span>{threads.length}</span></button>
       <button className={filter === 'pending' ? 'on' : ''} onClick={() => setFilter('pending')}>Needs my reply <span>{threads.filter(pending).length}</span></button>

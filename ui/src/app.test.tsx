@@ -23,7 +23,7 @@ beforeEach(() => {
 })
 
 describe('one layout for every tab of an API', () => {
-  const tabs = ['/apis/payments', '/apis/payments/docs', '/apis/payments/versions', '/apis/payments/dependencies', '/apis/payments/environments', '/apis/payments/settings']
+  const tabs = ['/apis/payments', '/apis/payments/versions', '/apis/payments/dependencies', '/apis/payments/environments', '/apis/payments/settings']
 
   for (const path of tabs) {
     it(`${path}: same header, Catalog highlighted, same tabs`, async () => {
@@ -31,7 +31,7 @@ describe('one layout for every tab of an API', () => {
       const heading = await screen.findByRole('heading', { level: 1, name: 'Payments' })
       expect(heading).toBeInTheDocument()
       const nav = screen.getByRole('navigation', { name: 'API sections' })
-      expect(within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/[\d/]+$/, ''))).toEqual(['Overview', 'Docs', 'Try API', 'Versions', 'Consumer tests', 'Dependencies', 'Environments', 'Workflows'])
+      expect(within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/[\d/]+$/, ''))).toEqual(['Overview', 'Endpoints', 'Versions', 'Community', 'Settings'])
       expect(document.querySelector('.nav.on .lbl')?.textContent).toBe('Catalog')
       expect(document.querySelector('.crumb')?.textContent).toMatch(/^Catalog\/Payments\//)
     })
@@ -125,11 +125,12 @@ describe('import from a URL', () => {
 })
 
 describe('new API: one design mode', () => {
-  it('offers Design and Import only, and keeps requests and models in the same editor', async () => {
+  it('designs without mode tabs, and keeps requests and models in the same editor', async () => {
     const user = userEvent.setup()
     await open('/new')
-    const modes = within(await screen.findByRole('group', { name: 'How to create it' }))
-    expect(modes.getAllByRole('button').map((b) => b.textContent)).toEqual(['Design it here', 'Import a contract'])
+    // No mode tabs: the designer is the page, and importing is one button away.
+    expect(screen.queryByRole('group', { name: 'How to create it' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Import a contract' })).toBeInTheDocument()
 
     await user.type(screen.getByPlaceholderText('Shipping Labels'), 'Labels')
     await user.click(screen.getAllByRole('button', { name: '+ New request' })[0])

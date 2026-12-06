@@ -1,5 +1,6 @@
 import { MAX_UPLOAD, isFile, type FilePart, type Row } from './model'
-import { InfoTip } from '../../components/ui'
+import { Icon, InfoTip, Select, cx } from '../../components/ui'
+import { FIELD_TYPES, type Field, type FieldType } from './fields'
 
 /** Reads a chosen file as base64 (what the proxy takes inside JSON). */
 function readFile(f: File): Promise<FilePart['b64']> {
@@ -46,6 +47,50 @@ export function RowsEditor({ rows, onChange, files, hint, noun = 'field', nameHi
         {files && <button className="btn sec sm" onClick={() => onChange([...rows, { name: '', filename: '', type: '', b64: '', size: 0 }])}>Add file</button>}
       </div>
       <span className="help">{hint}</span>
+    </div>
+  )
+}
+
+/** The body as a list of fields: name, what it holds and its value. Mason picks the wire format from the contract. */
+export function FieldsEditor({ fields, onChange, requiredNames = [], descriptions = {} }: { fields: Field[]; onChange: (f: Field[]) => void; requiredNames?: string[]; descriptions?: Record<string, string> }) {
+  const required = new Set(requiredNames)
+  const set = (i: number, f: Field) => onChange(fields.map((x, j) => (j === i ? f : x)))
+  const retype = (f: Field, type: FieldType): Field =>
+    type === 'file' ? { name: f.name, type, value: '', file: { filename: '', type: '', b64: '', size: 0 } }
+      : { name: f.name, type, value: type === 'boolean' ? (f.value === 'true' ? 'true' : 'false') : f.type === 'file' ? '' : f.value }
+  return (
+    <div className="fields">
+      {fields.map((f, i) => (
+        <div className="fields__row" key={i}>
+          <div className="fields__name">
+            <input className="input mono" value={f.name} placeholder="name" aria-label="Name" autoComplete="off" readOnly={required.has(f.name)} onChange={(e) => set(i, { ...f, name: e.target.value })} />
+            <InfoTip text={descriptions[f.name] || (f.name ? `No description is provided for ${f.name}.` : 'Enter a field name to see its description.')} />
+          </div>
+          <Select className="input" aria-label={`Type of ${f.name || 'field'}`} value={f.type} onChange={(e) => set(i, retype(f, e.target.value as FieldType))}>
+            {FIELD_TYPES.map(([t, l]) => <option key={t} value={t}>{l}</option>)}
+          </Select>
+          {f.type === 'file' ? (
+            <label className={cx('input fields__file', f.file?.b64 && 'has')}>
+              <input type="file" aria-label={`File for ${f.name || 'field'}`}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return set(i, { ...f, file: { filename: '', type: '', b64: '', size: 0 } })
+                  if (file.size > MAX_UPLOAD) { e.target.value = ''; return set(i, { ...f, file: { filename: `${file.name} is ${Math.ceil(file.size / 1024)} KB, over the ${MAX_UPLOAD / 1024} KB limit`, type: '', b64: '', size: 0 } }) }
+                  set(i, { ...f, file: { filename: file.name, type: file.type, b64: await readFile(file), size: file.size } })
+                }} />
+              <span className="ell">{f.file?.filename || 'Choose a file…'}</span>
+            </label>
+          ) : f.type === 'boolean' ? (
+            <Select className="input" aria-label="Value" value={f.value === 'true' ? 'true' : 'false'} onChange={(e) => set(i, { ...f, value: e.target.value })}>
+              <option value="true">true</option><option value="false">false</option>
+            </Select>
+          ) : (
+            <input className="input mono" value={f.value} inputMode={f.type === 'number' ? 'decimal' : undefined} placeholder={f.type === 'json' ? '{"key": "value"} or [1, 2]' : 'value'} aria-label="Value" autoComplete="off" onChange={(e) => set(i, { ...f, value: e.target.value })} />
+          )}
+          <button className="btn ghost sm" aria-label={`Remove ${f.name || 'field'}`} title={required.has(f.name) ? 'Required field' : undefined} disabled={required.has(f.name)} onClick={() => onChange(fields.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <div><button className="btn sec sm" onClick={() => onChange([...fields, { name: '', type: 'text', value: '' }])}>{Icon.plus()} Add field</button></div>
     </div>
   )
 }

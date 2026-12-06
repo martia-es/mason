@@ -89,7 +89,11 @@ export default function Designer({ draft, setDraft }: { draft: Draft; setDraft: 
   const model = view.k === 'model' ? draft.models[view.i] : undefined
 
   const patch = (p: Partial<Endpoint>) => setDraft({ ...draft, endpoints: draft.endpoints.map((x, i) => (i === sel ? { ...x, ...p } : x)) })
-  const addRequest = () => { setDraft({ ...draft, endpoints: [...draft.endpoints, newEndpoint()] }); setView({ k: 'req', i: draft.endpoints.length }); setTab('params'); setResp(0) }
+  const addRequest = () => {
+    // A fresh request gets a free path, so adding several never reports "GET / is defined twice".
+    let path = '/', n = 1
+    while (draft.endpoints.some((x) => x.method === 'GET' && x.path === path)) path = `/new-${n++}`
+    setDraft({ ...draft, endpoints: [...draft.endpoints, { ...newEndpoint(), path }] }); setView({ k: 'req', i: draft.endpoints.length }); setTab('params'); setResp(0) }
   const removeRequest = (i: number) => { setDraft({ ...draft, endpoints: draft.endpoints.filter((_, j) => j !== i) }); setView({ k: 'req', i: Math.max(0, i - 1) }) }
   const addModel = () => {
     let n = 1
@@ -129,7 +133,10 @@ export default function Designer({ draft, setDraft }: { draft: Draft; setDraft: 
       <aside className="card bld-list">
         <div className="h">Requests</div>
         {draft.endpoints.map((x, i) => (
-          <button key={i} className={cx('bld-item', view.k === 'req' && i === sel && 'on')} onClick={() => setView({ k: 'req', i })}><MethodTag m={x.method} /><span className="mono ell">{x.path}</span></button>
+          <div key={i} className={cx('bld-item-row', view.k === 'req' && i === sel && 'on')}>
+            <button className="bld-item" onClick={() => setView({ k: 'req', i })}><MethodTag m={x.method} /><span className="mono ell">{x.path}</span></button>
+            <button className="bld-item-x" aria-label={`Delete request ${i + 1}`} title="Delete request" onClick={() => removeRequest(i)}>✕</button>
+          </div>
         ))}
         <div className="pad"><button className="btn sec sm" onClick={addRequest}>+ New request</button></div>
         <div className="h" style={{ borderTop: '1px solid var(--line)' }}>Models</div>
@@ -145,10 +152,10 @@ export default function Designer({ draft, setDraft }: { draft: Draft; setDraft: 
         <div className="card"><div className="b stack" style={{ gap: 10, padding: 22 }}><b>Describe your first request</b><span className="muted">Pick a method, type the URL, paste an example response. Mason builds the contract for you.</span><div><button className="btn pri" onClick={addRequest}>+ New request</button></div></div></div>
       ) : (
         <div className="card"><div className="b stack" style={{ gap: 18, paddingTop: 22 }}>
-          <div className="row">
+          <div className="row bld-method-row">
             <Select className="input mono" style={{ width: 110, fontWeight: 600 }} aria-label="Method" value={e.method} onChange={(ev) => patch({ method: ev.target.value as Method })}>{METHODS.map((m) => <option key={m}>{m}</option>)}</Select>
-            <input className="input mono" aria-label="Path" placeholder="/labels/{id}" value={e.path} onChange={(ev) => patch({ path: ev.target.value })} />
-            <button className="btn ghost sm" onClick={() => removeRequest(sel)}>Delete</button>
+            <input className="input mono" style={{ flex: 1 }} aria-label="Path" placeholder="/labels/{id}" value={e.path} onChange={(ev) => patch({ path: ev.target.value })} />
+            <button className="btn ghost sm" style={{ flex: 'none' }} onClick={() => removeRequest(sel)}>Delete</button>
           </div>
           <div className="row">
             <input className="input" aria-label="Summary" placeholder="What does it do? e.g. Create a label" value={e.summary} onChange={(ev) => patch({ summary: ev.target.value })} />

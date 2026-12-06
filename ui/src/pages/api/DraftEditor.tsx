@@ -31,13 +31,29 @@ function ConfirmPublish({ version, base, breaking, onConfirm }: { version: strin
   )
 }
 
+function ConfirmDiscard({ base, onConfirm }: { base: string; onConfirm: () => void }) {
+  return (
+    <>
+      <h3 style={{ fontSize: 16 }}>Discard this draft?</h3>
+      <p className="muted" style={{ margin: '8px 0 16px' }}>Every edit made to it since it was opened from {base} is lost. Version {base} itself doesn’t change.</p>
+      <ModalActions>
+        <button className="btn sec" onClick={closeModal}>Keep editing</button>
+        <button className="btn danger solid" onClick={() => { closeModal(); onConfirm() }}>Discard draft</button>
+      </ModalActions>
+    </>
+  )
+}
+
 /** One line of the publish checklist: a tick when it holds, a dot while it is pending, an empty ring when it blocks. */
 function Step({ ok, wait, children }: { ok: boolean; wait?: boolean; children: React.ReactNode }) {
-  const color = ok ? 'var(--ok, #2f9e6b)' : wait ? 'var(--faint)' : 'var(--danger, #c8503c)'
+  const state = ok ? 'ok' : wait ? 'wait' : 'bad'
   return (
-    <div className="row" style={{ gap: 10, alignItems: 'center' }}>
-      <span aria-hidden style={{ width: 16, height: 16, borderRadius: '50%', flex: 'none', display: 'inline-grid', placeItems: 'center', fontSize: 11, color: ok ? '#fff' : color, background: ok ? color : 'none', border: `1.5px solid ${color}` }}>{ok ? '✓' : ''}</span>
-      <span className="b" style={{ fontWeight: 600 }}>{children}</span>
+    <div className={`step ${state}`}>
+      <span className="step__icon" aria-hidden>
+        {ok && <svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>}
+        {state === 'bad' && <svg viewBox="0 0 12 12"><path d="M6 3v3.6M6 9h0" /></svg>}
+      </span>
+      <span>{children}</span>
     </div>
   )
 }
@@ -112,8 +128,8 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
         <div className="t"><h2>Editing a contract</h2><div className="muted">A draft of <span className="mono">{base}</span>. Pick an endpoint and change it. Versions never change: when you’re done, publish it as a new one.</div></div>
         <span className="sp" />
         <span className="faint small" role="status">{LABEL[state]}</span>
-        <button className="btn ghost" disabled={discard.isPending}
-          onClick={() => discard.mutate({ slug: a.slug, id }, { onSuccess: () => done(`/apis/${a.slug}/versions`) })}>Discard draft</button>
+        <button className="btn danger" disabled={discard.isPending}
+          onClick={() => openModal(<ConfirmDiscard base={base} onConfirm={() => discard.mutate({ slug: a.slug, id }, { onSuccess: () => done(`/apis/${a.slug}/versions`) })} />)}>Discard draft</button>
       </div>
       <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: 'minmax(0,1.7fr) minmax(300px,1fr)' }}>
         <div className="stack" style={{ gap: 10, minWidth: 0 }}>
@@ -148,7 +164,7 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
                 <div className="row wrap" style={{ gap: 8, paddingLeft: 26 }}>
                   <span className="mono muted">{base}</span><span className="faint">→</span>
                   {doc ? <Txt className="input mono" aria-label="New version number" value={declared ?? ''} placeholder="1.2.0" style={{ width: 120 }} onCommit={setVersion} /> : <span className="mono">{declared ?? '—'}</span>}
-                  {adopt && !invalid && declared !== suggested && <button className="btn sec sm" onClick={() => edit(adopt)}>Use {suggested}</button>}
+                  {adopt && !invalid && declared !== suggested && <button className="btn soft sm" onClick={() => edit(adopt)}>Use {suggested}</button>}
                 </div>
                 <p className="help" style={{ paddingLeft: 26 }}>
                   {invalid ? 'Available once the contract is valid.'

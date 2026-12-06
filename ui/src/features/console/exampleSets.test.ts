@@ -27,7 +27,8 @@ describe('example data sets', () => {
     const d = applyExampleSet(h, { ...freshDraft(o), headers: [{ name: 'X-Debug', value: 'old' }, { name: 'X-Keep', value: 'k' }] }, set())
     expect(d.vals).toMatchObject({ 'path:id': '42', 'query:expand': 'items', 'header:X-Tenant': 'acme' })
     expect(d.headers).toEqual([{ name: 'X-Keep', value: 'k' }, { name: 'X-Debug', value: '1' }])
-    expect(JSON.parse(d.vals.body!)).toEqual({ note: 'hi' })
+    expect(d.fields).toEqual([{ name: 'note', type: 'text', value: 'hi' }])
+    expect(JSON.parse(applyExampleSet(h, { ...freshDraft(o), kind: 'json' }, set()).vals.body!)).toEqual({ note: 'hi' })
   })
   it('a text body switches to raw, and a form keeps its kind', () => {
     expect(applyExampleSet(h, freshDraft(o), set({ body: 'a,b' }))).toMatchObject({ kind: 'raw', raw: 'a,b' })
@@ -42,6 +43,6 @@ describe('example data sets', () => {
     })
   })
   it('refuses drafts that cannot be sent', () => {
-    expect(exampleFromDraft(h, { ...freshDraft(o), vals: { body: '{' } }, 'dev')).toMatch(/isn’t valid/)
+    expect(exampleFromDraft(h, { ...freshDraft(o), kind: 'json', vals: { body: '{' } }, 'dev')).toMatch(/isn’t valid/)
   })
 })

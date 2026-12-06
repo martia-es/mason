@@ -1,5 +1,5 @@
 import type {
-  Api, AuditEvent, Binding, Deployment, Dependency, DiscussionAudience, DiscussionThread, Draft, DraftDetail, GlobalEnv, NotificationInbox, Person, Policy, PolicyState, Status, Team, VarRow, VarScope,
+  Api, AuditEvent, Binding, ContractChange, Deployment, Dependency, DiscussionAudience, DiscussionThread, Draft, DraftDetail, GlobalEnv, NotificationInbox, Person, Policy, PolicyState, Status, Team, VarRow, VarScope,
 } from '../domain/types'
 import { NEXT } from '../domain/rules'
 import { createSeed, type SeedState } from './seed'
@@ -146,6 +146,8 @@ export interface Workflow { id: string; name: string; description: string; steps
  * mirrors the mock; an HTTP implementation against `services/catalog` can replace
  * it without touching a single component.
  */
+export interface VersionDiff { breaking: number; warnings: number; changes: ContractChange[] }
+
 export interface Repository {
   consumerTests?: ConsumerTestsApi
   exampleSets?: ExampleSetsApi
@@ -163,6 +165,8 @@ export interface Repository {
   fetchContract(url: string): Promise<{ sourceUrl: string; text: string }>
   /** A version's stored contract as canonical JSON text (sorted keys), for line diffs. Absent in the in-memory mock. */
   versionContract?(slug: string, v: string): Promise<string>
+  /** Semantic changes from one version to another, as the service classifies them. Absent in the in-memory mock. */
+  versionDiff?(slug: string, from: string, to: string): Promise<VersionDiff>
 
   listEnvs(): Promise<GlobalEnv[]>
   createEnv(env: GlobalEnv): Promise<void>

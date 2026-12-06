@@ -19,13 +19,13 @@ export default function Migrations() {
 
   const teamName = teams.find((t) => t.slug === team)?.name ?? team
   const teamDeps = deps
-    .map((d) => ({ ...d, consumer: find(d.api), target: find(d.target) }))
+    .map((d) => ({ ...d, targetSlug: d.target, consumer: find(d.api), target: find(d.target) }))
     .filter((d) => d.consumer?.owner === team)
   const rows = teamDeps.filter((d) => d.target && ['deprecated', 'retired'].includes(d.target.status))
 
   return (
     <>
-      <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Migrations' }]} />
+      <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Migrations' }]} />
       <div className="ph wide">
         <div className="t"><h1>Migration plan</h1><div className="muted">Warns you when an API your team depends on is being retired, so you can move to its replacement before the sunset date.</div></div>
         <span className="sp" />
@@ -57,12 +57,12 @@ export default function Migrations() {
           ? `No API that ${teamName} uses is deprecated. Nothing to do.`
           : `${teamName} has not declared any dependencies yet, so there is nothing to watch.`}</Banner>
       )}
-      <Card title={`What ${teamName} depends on`} count={teamDeps.length} action={<Link to="/" className="btn ghost sm">Open catalog</Link>}>
+      <Card title={`What ${teamName} depends on`} count={teamDeps.length} action={<Link to="/catalog" className="btn ghost sm">Open catalog</Link>}>
         <p className="muted" style={{ margin: 0, padding: '0 22px 14px' }}>APIs owned by {teamName} and the external APIs they call. If any of those gets deprecated, it shows up above. To add one, open your API and go to its <b>Dependencies</b> tab.</p>
         {teamDeps.length > 0 && <div className="tr th" style={{ gridTemplateColumns: '1fr 1fr auto' }}><span>Your API</span><span>Uses</span><span>Status</span></div>}
         {teamDeps.map((d) => (
-          <Link key={d.api + d.target} className="tr hov" to={`/apis/${d.api}/dependencies`} style={{ gridTemplateColumns: '1fr 1fr auto' }}>
-            <span>{d.consumer?.name ?? d.api}</span><span>{d.target?.name ?? d.target}</span>
+          <Link key={d.api + d.targetSlug} className="tr hov" to={`/apis/${d.api}/dependencies`} style={{ gridTemplateColumns: '1fr 1fr auto' }}>
+            <span>{d.consumer?.name ?? d.api}</span><span>{d.target?.name ?? d.targetSlug}</span>
             {d.target ? <StatusChip status={d.target.status} /> : <span />}
           </Link>
         ))}

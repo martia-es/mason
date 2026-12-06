@@ -27,7 +27,7 @@ export function SchemaFields({ doc, find, onChange }: { doc: Doc; find: (d: Doc)
           {rows.map((r) => <FieldLine key={r.name} r={r} open={open === r.name} toggle={() => setOpen(open === r.name ? undefined : r.name)} set={(p) => set(r.name, p)} remove={() => mutate((s) => removeField(s, r.name))} />)}
         </div>
       )}
-      <div><button className="btn sec sm" onClick={() => mutate(addField)}>+ Add field</button></div>
+      <div><button className="btn soft sm" onClick={() => mutate(addField)}>+ Add field</button></div>
     </div>
   )
 }
@@ -46,7 +46,7 @@ function FieldLine({ r, open, toggle, set, remove }: { r: FieldRow; open: boolea
         <label className="pr-check"><input type="checkbox" aria-label={`${r.name} is required`} checked={r.required} onChange={(e) => set({ required: e.target.checked })} /></label>
         <Txt className="input" aria-label={`Description of ${r.name}`} value={r.description} placeholder="What it is" onCommit={(v) => set({ description: v })} />
         <button className="btn ghost sm" aria-expanded={open} onClick={toggle} title="Format, allowed values, limits">{open ? 'Less' : 'More'}</button>
-        <button className="btn ghost sm" aria-label={`Remove ${r.name}`} onClick={remove}>×</button>
+        <button className="btn ghost danger sm" aria-label={`Remove ${r.name}`} onClick={remove}>×</button>
       </div>
       {open && !r.readonly && (
         <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: '4px 0 8px 12px', borderLeft: '2px solid var(--line)' }}>

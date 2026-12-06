@@ -10,7 +10,7 @@ export default function Me() {
   const memberships = useTeams().filter((t) => t.members.some(mine))
   return (
     <>
-      <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'My account' }]} />
+      <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'My account' }]} />
       <div className="ph"><div className="t"><h1>My account</h1><div className="muted">Your identity and team access in the catalog.</div></div></div>
       <Card title="Profile"><div className="b row"><span className="av" style={{ width: 42, height: 42, fontSize: 14 }}>{me.initials}</span><div className="stack"><b>{me.name}</b><span className="muted">{me.handle} · {me.admin ? 'Platform admin' : 'Platform user'}</span></div>{me.signOut && <><span className="sp" /><button className="btn sec sm" onClick={me.signOut}>Sign out</button></>}</div></Card>
       <Card title="Team memberships" count={memberships.length}>

@@ -5,11 +5,12 @@ import { ModalActions, closeModal, openModal, toast } from '../../components/ove
 import { useDeleteApi, useUpdateApi } from '../../data/queries'
 import type { Api } from '../../domain/types'
 import { urlOk } from '../../lib/html'
+import { MarkdownEditor } from '../../components/MarkdownEditor'
 
 function DeleteDialog({ a }: { a: Api }) {
   const del = useDeleteApi()
   const navigate = useNavigate()
-  const go = () => del.mutate(a.slug, { onSuccess: () => { closeModal(); navigate('/') }, onError: (e) => { closeModal(); toast(e.message) } })
+  const go = () => del.mutate(a.slug, { onSuccess: () => { closeModal(); navigate('/catalog') }, onError: (e) => { closeModal(); toast(e.message) } })
   return (
     <>
       <p>“{a.name}” and its {a.versions.length} {a.versions.length === 1 ? 'version' : 'versions'} will disappear from the catalog, search and the test console.</p>
@@ -40,7 +41,7 @@ export default function Settings() {
     <Card title="API details">
       <div className="b stack" style={{ gap: 16, maxWidth: 720 }}>
         <label className="f">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="f">Description<textarea className="input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
+        <div className="f"><span>Description</span><MarkdownEditor value={desc} onChange={setDesc} label="Description" rows={12} placeholder="What this API does, who it is for, useful links…" hint="Markdown supported: headings, **bold**, *italic*, `code`, lists and [links](https://…)" /></div>
         <label className="f">Tags<input className="input" value={tags} onChange={(e) => setTags(e.target.value)} /><span className="help">Separate tags with commas.</span></label>
         <label className="f">Repository URL<input className="input mono" value={repo} onChange={(e) => setRepo(e.target.value)} /><span className="help">Optional source repository for this API.</span></label>
         <div className="row"><button className="btn pri" onClick={save}>Save details</button><Link className="btn sec" to={`/apis/${a.slug}`}>Cancel</Link></div>

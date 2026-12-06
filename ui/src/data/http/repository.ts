@@ -1,6 +1,6 @@
 import { varsFor } from '../../domain/envs'
 import { canonicalJson } from '../../domain/textDiff'
-import type { Api, AuditEvent, Binding, Deployment, Dependency, DiscussionAudience, DiscussionThread, Draft, DraftAnalysis, DraftDetail, GlobalEnv, Member, NotificationInbox, Person, Policy, PolicyState, RulePolicy, Team, VarRow, VarScope } from '../../domain/types'
+import type { Api, AuditEvent, ContractChange, Binding, Deployment, Dependency, DiscussionAudience, DiscussionThread, Draft, DraftAnalysis, DraftDetail, GlobalEnv, Member, NotificationInbox, Person, Policy, PolicyState, RulePolicy, Team, VarRow, VarScope } from '../../domain/types'
 import { createMemoryRepository, type ConsumerTestCase, type ExampleSet, type Repository, type TryInput, type Workflow } from '../repository'
 import { createSeed, type SeedState } from '../seed'
 import type { Client } from './client'
@@ -291,6 +291,11 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
     },
     async versionContract(slug, v) {
       return canonicalJson((await client.get<{ contract: unknown }>(`/apis/${slug}/versions/${encodeURIComponent(v)}`)).contract)
+    },
+    async versionDiff(slug, from, to) {
+      const q = new URLSearchParams({ from, to })
+      const r = await client.get<{ breaking: number; warnings: number; changes: ContractChange[] }>(`/apis/${slug}/diff?${q}`)
+      return { breaking: r.breaking, warnings: r.warnings, changes: r.changes }
     },
     drafts: {
       async list(slug) { return (await client.get<DraftDto[]>(`/apis/${slug}/drafts`)).map(toDraft) },

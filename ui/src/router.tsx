@@ -4,7 +4,6 @@ import AppShell from './layout/AppShell'
 import ApiLayout from './layout/ApiLayout'
 import Catalog from './pages/Catalog'
 import Overview from './pages/api/Overview'
-import Docs from './pages/api/Docs'
 import Versions from './pages/api/Versions'
 import Compare from './pages/api/Compare'
 import DraftEditor from './pages/api/DraftEditor'
@@ -24,7 +23,8 @@ export const routes = [
     element: <AppShell />,
     errorElement: <RouteError />,
     children: [
-      { path: '/', element: <Catalog /> },
+      { path: '/', ...lazyPage(() => import('./pages/Home')), handle: { label: 'Home' } },
+      { path: '/catalog', element: <Catalog /> },
       { path: '/inbox', ...lazyPage(() => import('./pages/Inbox')), handle: { label: 'Private messages' } },
       {
         path: '/apis/:slug',
@@ -32,9 +32,9 @@ export const routes = [
         handle: { bleed: true },
         children: [
           { index: true, element: <Overview />, handle: { label: 'Overview' } },
-          { path: 'docs', element: <Docs />, handle: { label: 'Docs' } },
+          { path: 'docs', element: <Navigate to="../try" replace /> },
           { path: 'discussions', ...lazyPage(() => import('./pages/api/Discussions')) , handle: { label: 'Discussions' } },
-          { path: 'try', element: <Console />, handle: { label: 'Try API', raw: true } },
+          { path: 'try', element: <Console />, handle: { label: 'Endpoints', raw: true } },
           { path: 'versions', element: <Versions />, handle: { label: 'Versions' } },
           { path: 'consumer-tests', ...lazyPage(() => import('./pages/api/ConsumerTests')), handle: { label: 'Consumer tests' } },
           { path: 'compare', element: <Compare />, handle: { label: 'Compare' } },
@@ -54,7 +54,7 @@ export const routes = [
       { path: '/migrations', ...lazyPage(() => import('./pages/Migrations')) },
       { path: '/audit', ...lazyPage(() => import('./pages/Audit')) },
       { path: '/me', ...lazyPage(() => import('./pages/Me')) },
-      { path: '*', element: <div className="card"><div className="empty"><h3>Page not found.</h3><Link className="btn pri" to="/">Back to the catalog</Link></div></div> },
+      { path: '*', element: <div className="card"><div className="empty"><h3>Page not found.</h3><Link className="btn pri" to="/catalog">Back to the catalog</Link></div></div> },
     ],
   },
 ]

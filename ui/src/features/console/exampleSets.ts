@@ -1,6 +1,7 @@
 import type { ExampleSet, ExampleSetInput } from '../../data/repository'
 import { paramsOf } from '../../domain/samples'
 import { bodyInput, extraHeaders, paramValue, type Draft, type Hit, type Row } from './model'
+import { fieldsFrom } from './fields'
 
 /** The draft with an example set's values filled in. Fields the set doesn't mention keep what the user typed. */
 export function applyExampleSet(h: Hit, draft: Draft, set: ExampleSet): Draft {
@@ -20,7 +21,8 @@ export function applyExampleSet(h: Hit, draft: Draft, set: ExampleSet): Draft {
   if (b === null || b === undefined) return next
   const plain = typeof b === 'object' && !Array.isArray(b)
   const asText = (x: unknown) => (x == null ? '' : typeof x === 'object' ? JSON.stringify(x) : String(x))
-  if (draft.kind === 'form' && plain) next = { ...next, form: Object.entries(b as object).map(([name, x]) => ({ name, value: asText(x) })) }
+  if (draft.kind === 'fields' && plain) next = { ...next, fields: fieldsFrom(h.o, b) }
+  else if (draft.kind === 'form' && plain) next = { ...next, form: Object.entries(b as object).map(([name, x]) => ({ name, value: asText(x) })) }
   else if (draft.kind === 'multipart' && plain) next = { ...next, parts: Object.entries(b as object).map(([name, x]) => ({ name, value: asText(x) })) }
   else if (typeof b === 'string') next = { ...next, kind: 'raw', raw: b }
   else next = { ...next, kind: 'json', vals: { ...next.vals, body: JSON.stringify(b, null, 2) } }

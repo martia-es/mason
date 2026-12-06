@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Select } from '../../components/ui'
+import { Icon, Select } from '../../components/ui'
 import { ModalActions, closeModal, openModal, toast } from '../../components/overlay'
 import { canUseExampleSets, useDeleteExampleSet, useEnvs, useExampleSets, useSaveExampleSet, useTeams } from '../../data/queries'
 import type { ExampleSet } from '../../data/repository'
@@ -69,7 +69,7 @@ export function ExampleData({ h, env, draft, setDraft }: { h: Hit; env: Binding 
       {current?.description && <span className="faint ell" style={{ maxWidth: 320 }} title={current.description}>{current.description}</span>}
       {isOwner && (
         <>
-          <button className="btn ghost sm" onClick={() => openModal(<SaveForm h={h} draft={draft} env={env.name} />)}>Save current as example</button>
+          <button className="btn soft sm" onClick={() => openModal(<SaveForm h={h} draft={draft} env={env.name} />)}>{Icon.plus()}Save current as example</button>
           {current && <button className="btn ghost sm" onClick={() => openModal(<SaveForm h={h} draft={draft} env={env.name} existing={current} />)}>Update “{current.name}”</button>}
           {current && <button className="btn ghost sm" onClick={() => del.mutate(current.id, { onSuccess: () => setPicked('') })}>Delete</button>}
         </>

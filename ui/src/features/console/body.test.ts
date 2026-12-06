@@ -3,6 +3,7 @@ import { codeSample, curlOf, kindOf, paramsOf } from '../../domain/samples'
 import type { Api, OpDoc, Operation } from '../../domain/types'
 import { withDocs, type DocsDto } from '../../data/http/mappers'
 import { bodyInput, bodySpec, buildUrl, cookieHeader, cookieParams, freshDraft, rowsFromExample, type Draft, type FilePart } from './model'
+import { encodeFields, fieldsFrom, preview, type Field } from './fields'
 
 const doc = (over: Partial<OpDoc> = {}): OpDoc => ({ description: '', params: [], responses: [], ...over })
 const op = (d?: OpDoc, method: Operation['method'] = 'POST', path = '/items/{id}'): Operation => ({ method, path, summary: 's', stream: false, ...(d && { doc: d }) })
@@ -16,8 +17,10 @@ describe('body types follow the contract', () => {
       .toEqual(['json', 'json', 'json', 'form', 'multipart', 'raw'])
   })
   it('starts a draft in the kind the contract declares', () => {
-    expect(freshDraft(op(doc({ body: body('application/x-www-form-urlencoded', {}) }))).kind).toBe('form')
-    expect(freshDraft(op()).kind).toBe('json')
+    expect(freshDraft(op(doc({ body: body('application/x-www-form-urlencoded', {}) }))).kind).toBe('fields')
+    expect(freshDraft(op()).kind).toBe('fields')
+    expect(freshDraft(op(doc({ body: body('application/json', [1, 2]) }))).kind).toBe('json')
+    expect(freshDraft(op(doc({ body: body('text/csv', 'a,b') }))).kind).toBe('raw')
   })
   it('an operation without a requestBody has no body even when the method usually has one', () => {
     const o = op(doc())
@@ -110,5 +113,40 @@ describe('docs from the service land on their operation', () => {
     expect(a.doc?.responses[0].status).toBe('201')
     expect(b.doc).toBeUndefined()
     expect(withDocs([b], undefined)).toEqual([b])
+  })
+})
+
+describe('one fields form, encoded as the contract asks', () => {
+  const both = (example: unknown, fields: OpDoc['body'] extends infer B ? (B extends { fields: infer F } ? F : never) : never = [], types = ['application/json', 'application/x-www-form-urlencoded']) =>
+    op(doc({ body: { ...body(types[0], example, fields), mediaTypes: types } }))
+  const pet = both({ id: 10, name: 'doggie', tags: [{ id: 0 }], ok: true })
+
+  it('types fields from the example and the schema', () => {
+    const o = both({ title: 'x' }, [{ path: 'file', type: 'string (binary)', required: false, description: '', constraints: [] }, { path: 'n', type: 'integer', required: true, description: '', constraints: [] }])
+    expect(fieldsFrom(o, { title: 'x' })).toEqual([{ name: 'title', type: 'text', value: 'x' }, { name: 'file', type: 'file', value: '', file: { filename: '', type: '', b64: '', size: 0 } }, { name: 'n', type: 'number', value: '' }])
+    expect(fieldsFrom(pet, { id: 10, tags: [], ok: true }).map((f) => f.type)).toEqual(['number', 'json', 'boolean'])
+  })
+  it('prefers JSON and keeps types and nesting', () => {
+    expect(encodeFields(pet, fieldsFrom(pet, { id: 10, name: 'doggie', tags: [{ id: 0 }], ok: true }))).toEqual({ enc: 'json', sent: { body: { id: 10, name: 'doggie', tags: [{ id: 0 }], ok: true } } })
+    expect(encodeFields(pet, [{ name: 'id', type: 'number', value: 'ten' }])).toBe('id should be a number.')
+    expect(encodeFields(pet, [{ name: 'id', type: 'number', value: '{{ID}}' }])).toEqual({ enc: 'json', sent: { body: { id: '{{ID}}' } } })
+  })
+  it('a file turns the body into multipart when the contract takes it, and is refused when it does not', () => {
+    const file: Field = { name: 'photo', type: 'file', value: '', file: { filename: 'a.png', type: 'image/png', b64: 'aGk=', size: 2 } }
+    const mp = both({}, [], ['application/json', 'multipart/form-data'])
+    expect(encodeFields(mp, [{ name: 'title', type: 'text', value: 'R' }, file])).toEqual({ enc: 'multipart', sent: { multipart: [{ name: 'title', value: 'R' }, { name: 'photo', content_base64: 'aGk=', filename: 'a.png', content_type: 'image/png' }] } })
+    expect(encodeFields(pet, [file])).toMatch(/doesn’t take files/)
+  })
+  it('falls back to form fields when the API takes nothing else', () => {
+    const o = both({}, [], ['application/x-www-form-urlencoded'])
+    const out = encodeFields(o, [{ name: 'q', type: 'text', value: 'a b' }, { name: 'q', type: 'text', value: 'c' }])
+    expect(out).toEqual({ enc: 'form', sent: { form: { q: ['a b', 'c'] } } })
+    expect(typeof out !== 'string' && preview(out.enc, out.sent)).toBe('q=a+b&q=c')
+  })
+  it('the draft sends and samples what the fields encode to', () => {
+    const d: Draft = { vals: {}, kind: 'fields', tab: '', fields: [{ name: 'q', type: 'text', value: 'x' }] }
+    const o = both({}, [], ['application/x-www-form-urlencoded'])
+    expect(bodyInput(api(o), o, d)).toEqual({ form: { q: 'x' } })
+    expect(bodySpec(api(o), o, d)).toEqual({ kind: 'form', rows: [{ name: 'q', value: 'x' }] })
   })
 })

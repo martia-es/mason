@@ -2,6 +2,7 @@ import { latestPub, shown } from '../../domain/rules'
 import { bodyOf, hasBody, kindOf, paramDefault, paramsOf, type BodyKind, type BodySpec, type Param } from '../../domain/samples'
 import type { TryInput } from '../../data/repository'
 import type { Api, Operation, Version } from '../../domain/types'
+import { encodeFields, fieldRows, type Field } from './fields'
 
 export interface Hit { a: Api; o: Operation; i: number; v: Version }
 export const hitKey = (h: Pick<Hit, 'a' | 'i'>) => `${h.a.slug}:${h.i}`
@@ -22,14 +23,20 @@ export function endpointHits(apis: Api[], slug: string | undefined, version: str
 }
 
 export type { BodyKind }
+/** `fields` is the default: one key/type/value form that Mason encodes as the contract asks. The others are the advanced editors. */
+export type DraftKind = BodyKind | 'fields'
 /** A form field or multipart text part. */
 export interface Row { name: string; value: string }
 /** A file chosen for a multipart part, already read as base64. */
 export interface FilePart { name: string; filename: string; type: string; b64: string; size: number }
 export interface Draft {
   vals: Record<string, string>
-  kind: BodyKind
+  kind: DraftKind
   tab: string
+  /** Body fields. `undefined` until edited: then they come from the contract's example. */
+  fields?: Field[]
+  /** Why switching between the fields form and the code editor was refused. */
+  codeError?: string
   /** Form fields. `undefined` until edited: then they come from the contract's example. */
   form?: Row[]
   parts?: (Row | FilePart)[]
@@ -47,7 +54,12 @@ export const isFile = (p: Row | FilePart): p is FilePart => 'b64' in p
 export const paramValue = (vals: Draft['vals'], p: Pick<Param, 'name' | 'loc' | 'example'>) => vals[`${p.loc}:${p.name}`] ?? paramDefault(p)
 
 /** The draft a fresh endpoint starts with: the body type its contract asks for. */
-export const freshDraft = (o: Operation): Draft => ({ vals: {}, kind: kindOf(o.doc?.body?.mediaType), tab: '' })
+export function freshDraft(o: Operation): Draft {
+  const kind = kindOf(o.doc?.body?.mediaType)
+  const ex = o.doc?.body?.example
+  const objectBody = ex == null || (typeof ex === 'object' && !Array.isArray(ex))
+  return { vals: {}, kind: kind !== 'raw' && objectBody ? 'fields' : kind, tab: '' }
+}
 
 /** Rows to start a form or multipart body from: the top-level fields of the contract's example. */
 export function rowsFromExample(o: Operation, example: unknown): (Row | FilePart)[] {
@@ -87,6 +99,10 @@ export const rawType = (o: Operation, d: Draft) => d.rawType ?? (o.doc?.body && 
 /** What to send as the body, in the fields the service takes. A string means the draft can't be sent. */
 export function bodyInput(a: Api, o: Operation, d: Draft): { body?: unknown; form?: Record<string, string | string[]>; multipart?: NonNullable<TryInput['multipart']>; headers?: Record<string, string> } | string {
   if (!hasBody(o)) return {}
+  if (d.kind === 'fields') {
+    const out = encodeFields(o, fieldRows(a, o, d.fields))
+    return typeof out === 'string' ? out : out.sent
+  }
   const required = (o.doc?.body?.fields ?? []).filter((f) => f.required && !/[.\[\]]/.test(f.path)).map((f) => f.path)
   if (d.kind === 'json') {
     try {
@@ -128,6 +144,14 @@ export function bodyInput(a: Api, o: Operation, d: Draft): { body?: unknown; for
 /** The body as code samples show it (the current draft, or the contract's example when it isn't valid). */
 export function bodySpec(a: Api, o: Operation, d: Draft): BodySpec | null {
   if (!hasBody(o)) return null
+  if (d.kind === 'fields') {
+    const fields = fieldRows(a, o, d.fields)
+    const out = encodeFields(o, fields)
+    if (typeof out === 'string') return { kind: 'json', json: bodyOf(a, o)?.json ?? {} }
+    if (out.enc === 'form') return { kind: 'form', rows: Object.entries(out.sent.form ?? {}).flatMap(([name, v]) => (Array.isArray(v) ? v : [v]).map((value) => ({ name, value }))) }
+    if (out.enc === 'multipart') return { kind: 'multipart', parts: (out.sent.multipart ?? []).map((p) => ('value' in p ? { name: p.name, value: p.value } : { name: p.name, filename: p.filename })) }
+    return { kind: 'json', json: out.sent.body }
+  }
   if (d.kind === 'form') return { kind: 'form', rows: formRows(a, o, d).filter((r) => r.name) }
   if (d.kind === 'multipart') return { kind: 'multipart', parts: partRows(a, o, d).filter((p) => p.name).map((p) => (isFile(p) ? { name: p.name, filename: p.filename } : { name: p.name, value: p.value })) }
   if (d.kind === 'raw') return { kind: 'raw', text: d.raw ?? '', type: rawType(o, d) }
