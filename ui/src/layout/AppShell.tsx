@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useMatch, useMatches, useNavigate }
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { OverlayHost } from '../components/overlay'
 import { Icon, cx } from '../components/ui'
+import { useAttention } from '../data/attention'
 import { useMarkNotificationRead, useNotifications } from '../data/queries'
 
 const CrumbSlot = createContext<HTMLElement | null>(null)
@@ -31,9 +32,6 @@ type NavGroup = { title?: string; items: NavEntry[] }
 
 /** Navigation by task: find and try APIs, build them, talk about them, run the platform. */
 const NAV: NavGroup[] = [
-  { items: [
-    { to: '/', label: 'Home', end: true, icon: <path d="M3 9.5 10 4l7 5.5V16a1 1 0 01-1 1h-4v-5H8v5H4a1 1 0 01-1-1z" /> },
-  ] },
   { title: 'Discover', items: [
     { to: '/catalog', label: 'Catalog', match: ['/catalog', '/apis/*', '/workflows'], icon: <><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="11" y="3" width="6" height="6" rx="1.5" /><rect x="3" y="11" width="6" height="6" rx="1.5" /><rect x="11" y="11" width="6" height="6" rx="1.5" /></> },
   ] },
@@ -84,7 +82,8 @@ function NotificationBell() {
   const inbox = useNotifications()
   const markRead = useMarkNotificationRead()
   const navigate = useNavigate()
-  const unread = inbox.data?.unreadCount ?? 0
+  const tasks = useAttention()
+  const unread = (inbox.data?.unreadCount ?? 0) + tasks.length
   return (
     <div className="notification-bell">
       <button className="notification-bell__trigger" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
@@ -96,7 +95,13 @@ function NotificationBell() {
         <header><b>Notifications</b>{unread > 0 && <span>{unread} unread</span>}</header>
         {inbox.isPending && <p className="notification-empty">Loading notifications…</p>}
         {inbox.isError && <p className="notification-empty">Notifications are unavailable right now.</p>}
-        {inbox.data?.items.length === 0 && <p className="notification-empty">You’re all caught up.</p>}
+        {inbox.data?.items.length === 0 && tasks.length === 0 && <p className="notification-empty">You’re all caught up.</p>}
+        {tasks.length > 0 && <div className="notification-list">
+          {tasks.map((t) => <button key={t.key} className="notification-item unread" onClick={() => { setOpen(false); navigate(t.to) }}>
+            <span className="notification-item__dot" />
+            <span className="notification-item__copy"><b>{t.title}</b><small>{t.kind} · {t.meta}</small></span>
+          </button>)}
+        </div>}
         {inbox.data && inbox.data.items.length > 0 && <div className="notification-list">
           {inbox.data.items.map((item) => <button key={item.id} className={cx('notification-item', !item.readAt && 'unread')}
             onClick={() => {
@@ -130,7 +135,7 @@ export default function AppShell() {
     <CrumbSlot.Provider value={slot}>
       <div className="app">
         <aside className={cx('side', collapsed && 'collapsed')}>
-          <Link className="brand" to="/"><img src="/logo.png" alt="" /><span>Mason</span></Link>
+          <Link className="brand" to="/catalog"><img src="/logo.png" alt="" /><span>Mason</span></Link>
           {NAV.map((g, i) => (
             <div key={i} className="nav-group">
               {g.title && <span className="nav-title lbl">{g.title}</span>}

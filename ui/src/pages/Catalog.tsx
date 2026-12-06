@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { Link, NavLink, useSearchParams } from 'react-router-dom'
 import { Icon, StatusChip, cx } from '../components/ui'
 import { toast } from '../components/overlay'
+import { useMyApis } from '../data/attention'
 import { useApis, useDeletedApis, useDeps, useRestoreApi, useTeams } from '../data/queries'
 import { DEPT } from '../data/seed'
 import { updatedOn } from '../domain/format'
@@ -78,6 +79,8 @@ export default function Catalog() {
   const picked = list('team')
   const auths = list('auth')
   const trash = params.get('deleted') === '1'
+  const onlyMine = params.get('mine') === '1'
+  const mineSlugs = new Set(useMyApis().owned.map((a) => a.slug))
   const patch = (k: string, v: string) => {
     const n = new URLSearchParams(params)
     if (v) n.set(k, v); else n.delete(k)
@@ -96,12 +99,12 @@ export default function Catalog() {
   const matches = (a: Api) => !needle || [a.slug, a.name, a.desc, ...a.tags, label(a.owner), a.owner, ...peopleOf(bySlug.get(a.owner))].join(' ').toLowerCase().includes(needle)
   const searched = useMemo(() => apis.filter(matches), [apis, q, bySlug])
   const results = searched
-    .filter((a) => (!statuses.length || statuses.includes(a.status)) && (!picked.length || picked.includes(a.owner)) && (!auths.length || auths.some((x) => (x === 'none' ? a.auth.length === 0 : a.auth.includes(x)))))
+    .filter((a) => (!onlyMine || mineSlugs.has(a.slug)) && (!statuses.length || statuses.includes(a.status)) && (!picked.length || picked.includes(a.owner)) && (!auths.length || auths.some((x) => (x === 'none' ? a.auth.length === 0 : a.auth.includes(x)))))
     .sort((x, y) => (usedBy[y.slug] ?? 0) - (usedBy[x.slug] ?? 0) || x.name.localeCompare(y.name))
   const count = (f: (a: Api) => boolean) => searched.filter(f).length
   const teams = [...new Set(apis.map((a) => a.owner))].sort((x, y) => label(x).localeCompare(label(y)))
   const schemes = [...new Set(apis.flatMap((a) => a.auth))].sort()
-  const anyFilter = statuses.length + picked.length + auths.length > 0
+  const anyFilter = Number(onlyMine) + statuses.length + picked.length + auths.length > 0
 
   return (
     <>
@@ -135,7 +138,13 @@ export default function Catalog() {
             {trash ? <Trash /> : (
               <>
                 <div className="cat__summary">
-                  <span className="muted">{results.length} {results.length === 1 ? 'API' : 'APIs'}</span>
+                  <span className="row">
+                    <span className="muted">{results.length} {results.length === 1 ? 'API' : 'APIs'}</span>
+                    <span className="seg seg--soft" role="group" aria-label="Scope">
+                      <button className={cx(!onlyMine && 'on')} aria-pressed={!onlyMine} onClick={() => patch('mine', '')}>All</button>
+                      <button className={cx(onlyMine && 'on')} aria-pressed={onlyMine} onClick={() => patch('mine', '1')}>My teams</button>
+                    </span>
+                  </span>
                   {anyFilter && <button className="btn ghost sm" onClick={() => setParams(q ? { q } : {}, { replace: true })}>Clear filters</button>}
                 </div>
                 {results.length ? (

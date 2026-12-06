@@ -23,7 +23,7 @@ export const routes = [
     element: <AppShell />,
     errorElement: <RouteError />,
     children: [
-      { path: '/', ...lazyPage(() => import('./pages/Home')), handle: { label: 'Home' } },
+      { path: '/', element: <Navigate to="/catalog" replace /> },
       { path: '/catalog', element: <Catalog /> },
       { path: '/inbox', ...lazyPage(() => import('./pages/Inbox')), handle: { label: 'Private messages' } },
       {
