@@ -1,6 +1,7 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Engine, delete, select
+from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from catalog.adapters.outbound.persistence.models import AuditEventRow
@@ -32,6 +33,27 @@ class SqlAuditLog:
     def record(self, event: AuditEvent) -> None:
         with self._factory.begin() as s:
             s.add(AuditEventRow(**{f: getattr(event, f) for f in _FIELDS}))
+
+    def begin(self, event: AuditEvent) -> str:
+        audit_id = uuid.uuid4()
+        with self._factory.begin() as s:
+            s.add(AuditEventRow(id=audit_id, **{f: getattr(event, f) for f in _FIELDS}))
+        return str(audit_id)
+
+    def complete(
+        self,
+        audit_id: str,
+        outcome: str,
+        status: int | None,
+        duration_ms: int | None,
+        detail: str | None,
+    ) -> None:
+        with self._factory.begin() as s:
+            s.execute(
+                update(AuditEventRow)
+                .where(AuditEventRow.id == uuid.UUID(audit_id))
+                .values(outcome=outcome, status=status, duration_ms=duration_ms, detail=detail)
+            )
 
     def recent(self, limit: int = 50, api_slug: str | None = None) -> list[AuditEvent]:
         stmt = select(AuditEventRow).order_by(AuditEventRow.at.desc()).limit(limit)

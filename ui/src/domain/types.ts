@@ -167,6 +167,7 @@ export type Outcome =
   | 'disabled'
   | 'unavailable'
   | 'aborted'
+  | 'started' // intent audited, result not recorded (in flight, or the completion write failed)
 
 export interface AuditEvent {
   t: string

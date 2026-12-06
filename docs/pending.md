@@ -33,7 +33,7 @@ Last reviewed: December 1, 2026. Status of the `services/catalog` service, check
 
 - **Contract URL fetch:** `POST /contracts/fetch` and URL-based `POST /apis/import` use the SSRF-protected forwarder with redirect revalidation, timeout and response-size limits, and a shared per-user limit (`MASON_CONTRACT_FETCH_RATE_PER_MINUTE`, default 10/minute). The fetcher sends no configurable authorization headers; authenticated/private contract sources are unsupported.
 - **Secret managers:** the resolver currently supports `env://` and HashiCorp Vault KV v2 (`vault://`). AWS, GCP and Azure secret-manager adapters are not present.
-- **Audit operations:** proxy/deployment events are recorded. Retention is now configurable with `MASON_AUDIT_RETENTION_DAYS`; schedule `python -m catalog.bootstrap.audit_retention` to purge expired rows. It is disabled by default. Proxy auditing is performed after the upstream call; persistence failure can therefore leave a completed request without an audit record.
+- **Audit operations:** proxy/deployment events are recorded. Retention is configurable with `MASON_AUDIT_RETENTION_DAYS`; schedule `python -m catalog.bootstrap.audit_retention` to purge expired rows. It is disabled by default. Proxy auditing is two-phase (see [`proxy.md`](proxy.md)): a request is never sent unless its `started` event was written. Not covered: events from non-proxy actions (API deletion/restore, deployments) are still recorded after the action, and there is no alert or reaper for events stuck at `started`.
 - **Large request files:** multipart file content is base64-encoded in the JSON proxy request and bounded by `MASON_PROXY_MAX_REQUEST_BYTES` (256 KB by default). Direct multipart forwarding is not implemented.
 - **External OpenAPI `$ref`:** only local references are resolved. External references remain unresolved; bundling policy and source-hash semantics need a product/security decision.
 - **Policy editing:** lint policies are served read-only from versioned code. Keep this as a product decision unless there is a clear requirement for database-backed policy editing.
@@ -60,6 +60,8 @@ Last reviewed: December 1, 2026. Status of the `services/catalog` service, check
 This sequencing is a recommendation, not a committed schedule. See [`vision-and-phases.md`](vision-and-phases.md) for phase scope.
 
 ## Resolved
+
+- **Reliable proxy audit** (December 6, 2026): audit event written before the request leaves (`started`) and completed afterwards; fails closed (503) if the intent cannot be recorded, and a failed completion leaves an identifiable `started` event.
 
 - **Persistent workflow catalog** (December 6, 2026): `/workflows` definitions moved from process memory to PostgreSQL (migration 0022) and belong to a team (0023); steps are still validated against existing API versions and operations on every write.
 

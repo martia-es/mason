@@ -31,6 +31,10 @@ class ProxyDisabled(Exception):
     pass
 
 
+class AuditUnavailable(Exception):
+    """The audit trail cannot be written, so the audited action is not performed."""
+
+
 class RateLimited(Exception):
     def __init__(self, retry_after_s: int) -> None:
         super().__init__(f"rate limited, retry in {retry_after_s}s")

@@ -83,6 +83,7 @@ The body is delivered as UTF-8 text (binary data appears with replacement charac
 - **Secrets:** Mason stores references only. Only `MASON_SECRET_*` variables can be referenced (never `DATABASE_URL`
   or other variables). Secrets are masked in the echoed request, response headers, and body (including base64 and URL-encoded data).
   Callers cannot override an injected credential, even with different header casing.
+- **Audit is two-phase:** before a request leaves, Mason writes an event with outcome `started`; when the call ends it fills in the outcome, status and duration. If the `started` write fails, the request is **not sent** (503 `Audit trail unavailable`). If the completion write fails after the call, the caller still gets the response and the event stays at `started`, which means "result unknown"; an event stuck at `started` is what to look for. Requests rejected before reaching the network (validation, rate limit, blocked destination) get a single final record.
 - **Auditing:** method, route template, environment, status, duration, and outcome. **Never** request or response bodies, headers,
   query/path values, or secrets.
 - **Limits:** per client and per API (429 + `Retry-After`), total time, and request and response sizes.

@@ -9,6 +9,7 @@ export const OUT: Record<Outcome, [string, string]> = {
   disabled: ['Off', 'st-off'],
   unavailable: ['Unavailable', 'st-bad'],
   aborted: ['Closed by user', 'st-off'],
+  started: ['No result', 'st-off'],
 }
 
 /** Mock only: lets a designer force each failure the real proxy can return. */

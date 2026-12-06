@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import uuid
 from collections.abc import Sequence
 from dataclasses import replace
@@ -400,10 +401,36 @@ class InMemoryAuditLog:
         if retention_days is not None and retention_days < 1:
             raise ValueError("retention_days must be >= 1 or None")
         self._events: list[AuditEvent] = []
+        self._open: dict[str, AuditEvent] = {}  # started, not yet completed
         self._retention_days = retention_days
 
     def record(self, event: AuditEvent) -> None:
         self._events.append(event)
+
+    def begin(self, event: AuditEvent) -> str:
+        audit_id = str(uuid.uuid4())
+        self._events.append(event)
+        self._open[audit_id] = event
+        return audit_id
+
+    def complete(
+        self,
+        audit_id: str,
+        outcome: str,
+        status: int | None,
+        duration_ms: int | None,
+        detail: str | None,
+    ) -> None:
+        old = self._open.pop(audit_id, None)
+        if old is None:
+            return
+        new = dataclasses.replace(
+            old, outcome=outcome, status=status, duration_ms=duration_ms, detail=detail
+        )
+        for i, e in enumerate(self._events):
+            if e is old:
+                self._events[i] = new
+                return
 
     def recent(self, limit: int = 50, api_slug: str | None = None) -> list[AuditEvent]:
         events = [e for e in self._events if api_slug is None or e.api_slug == api_slug]
