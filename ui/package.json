@@ -14,6 +14,8 @@
     "dev:api": "vite --mode api"
   },
   "dependencies": {
+    "@martia_es/css": "^0.1.0",
+    "@martia_es/react": "^0.1.0",
     "@tanstack/react-query": "^5.108.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

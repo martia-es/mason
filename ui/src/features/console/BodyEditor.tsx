@@ -1,6 +1,7 @@
 import { MAX_UPLOAD, isFile, type FilePart, type Row } from './model'
 import { Icon, InfoTip, Select, cx } from '../../components/ui'
 import { FIELD_TYPES, type Field, type FieldType } from './fields'
+import { Button } from '@martia_es/react'
 
 /** Reads a chosen file as base64 (what the proxy takes inside JSON). */
 function readFile(f: File): Promise<FilePart['b64']> {
@@ -39,12 +40,12 @@ export function RowsEditor({ rows, onChange, files, hint, noun = 'field', nameHi
           ) : (
             <input className="input mono" value={p.value} placeholder="value" aria-label="Value" autoComplete="off" onChange={(e) => { if (!required.has(p.name) || e.target.value !== '') set(i, { ...p, value: e.target.value }) }} />
           )}
-          <button className="btn ghost sm" aria-label={`Remove ${p.name || 'row'}`} title={required.has(p.name) ? 'Required field' : undefined} disabled={required.has(p.name)} onClick={() => remove(i)}>✕</button>
+          <Button variant="ghost" size="sm" aria-label={`Remove ${p.name || 'row'}`} title={required.has(p.name) ? 'Required field' : undefined} disabled={required.has(p.name)} onClick={() => remove(i)}>✕</Button>
         </div>
       ))}
       <div className="row">
-        <button className="btn sec sm" onClick={() => onChange([...rows, blank()])}>Add {files ? 'text part' : noun}</button>
-        {files && <button className="btn sec sm" onClick={() => onChange([...rows, { name: '', filename: '', type: '', b64: '', size: 0 }])}>Add file</button>}
+        <Button variant="outline" size="sm" onClick={() => onChange([...rows, blank()])}>Add {files ? 'text part' : noun}</Button>
+        {files && <Button variant="outline" size="sm" onClick={() => onChange([...rows, { name: '', filename: '', type: '', b64: '', size: 0 }])}>Add file</Button>}
       </div>
       <span className="help">{hint}</span>
     </div>
@@ -87,10 +88,10 @@ export function FieldsEditor({ fields, onChange, requiredNames = [], description
           ) : (
             <input className="input mono" value={f.value} inputMode={f.type === 'number' ? 'decimal' : undefined} placeholder={f.type === 'json' ? '{"key": "value"} or [1, 2]' : 'value'} aria-label="Value" autoComplete="off" onChange={(e) => set(i, { ...f, value: e.target.value })} />
           )}
-          <button className="btn ghost sm" aria-label={`Remove ${f.name || 'field'}`} title={required.has(f.name) ? 'Required field' : undefined} disabled={required.has(f.name)} onClick={() => onChange(fields.filter((_, j) => j !== i))}>✕</button>
+          <Button variant="ghost" size="sm" aria-label={`Remove ${f.name || 'field'}`} title={required.has(f.name) ? 'Required field' : undefined} disabled={required.has(f.name)} onClick={() => onChange(fields.filter((_, j) => j !== i))}>✕</Button>
         </div>
       ))}
-      <div><button className="btn sec sm" onClick={() => onChange([...fields, { name: '', type: 'text', value: '' }])}>{Icon.plus()} Add field</button></div>
+      <div><Button variant="outline" size="sm" onClick={() => onChange([...fields, { name: '', type: 'text', value: '' }])}>{Icon.plus()} Add field</Button></div>
     </div>
   )
 }

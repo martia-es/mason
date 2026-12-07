@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { SCALARS, addField, edit, fieldRows, objectSchema, removeField, setField, type Doc, type FieldPatch, type FieldRow } from '../../domain/contractEdit'
 import { Txt } from './Txt'
 import { Select } from '../../components/ui'
+import { Button } from '@martia_es/react'
 
 const COLS = 'minmax(110px,1fr) 112px 58px minmax(110px,1.4fr) 56px 28px'
 const NUMERIC = ['integer', 'number']
@@ -27,7 +28,7 @@ export function SchemaFields({ doc, find, onChange }: { doc: Doc; find: (d: Doc)
           {rows.map((r) => <FieldLine key={r.name} r={r} open={open === r.name} toggle={() => setOpen(open === r.name ? undefined : r.name)} set={(p) => set(r.name, p)} remove={() => mutate((s) => removeField(s, r.name))} />)}
         </div>
       )}
-      <div><button className="btn soft sm" onClick={() => mutate(addField)}>+ Add field</button></div>
+      <div><Button variant="soft" size="sm" onClick={() => mutate(addField)}>+ Add field</Button></div>
     </div>
   )
 }
@@ -45,8 +46,8 @@ function FieldLine({ r, open, toggle, set, remove }: { r: FieldRow; open: boolea
             </Select>}
         <label className="pr-check"><input type="checkbox" aria-label={`${r.name} is required`} checked={r.required} onChange={(e) => set({ required: e.target.checked })} /></label>
         <Txt className="input" aria-label={`Description of ${r.name}`} value={r.description} placeholder="What it is" onCommit={(v) => set({ description: v })} />
-        <button className="btn ghost sm" aria-expanded={open} onClick={toggle} title="Format, allowed values, limits">{open ? 'Less' : 'More'}</button>
-        <button className="btn ghost danger sm" aria-label={`Remove ${r.name}`} onClick={remove}>×</button>
+        <Button variant="ghost" size="sm" aria-expanded={open} onClick={toggle} title="Format, allowed values, limits">{open ? 'Less' : 'More'}</Button>
+        <Button variant="ghost" size="sm" className="danger" aria-label={`Remove ${r.name}`} onClick={remove}>×</Button>
       </div>
       {open && !r.readonly && (
         <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: '4px 0 8px 12px', borderLeft: '2px solid var(--line)' }}>

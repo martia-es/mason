@@ -6,6 +6,8 @@ import { useDeleteApi, useUpdateApi } from '../../data/queries'
 import type { Api } from '../../domain/types'
 import { urlOk } from '../../lib/html'
 import { MarkdownEditor } from '../../components/MarkdownEditor'
+import { Button } from '@martia_es/react'
+import { btnClass } from '../../components/ui'
 
 function DeleteDialog({ a }: { a: Api }) {
   const del = useDeleteApi()
@@ -15,7 +17,7 @@ function DeleteDialog({ a }: { a: Api }) {
     <>
       <p>“{a.name}” and its {a.versions.length} {a.versions.length === 1 ? 'version' : 'versions'} will disappear from the catalog, search and the test console.</p>
       <p className="help">Nothing is destroyed: you can restore it from <b>Catalog → Deleted</b>. The action is recorded in the audit log, and the slug <span className="mono">{a.slug}</span> stays reserved.</p>
-      <ModalActions><button className="btn ghost" onClick={closeModal}>Cancel</button><button className="btn pri" onClick={go} disabled={del.isPending}>Delete API</button></ModalActions>
+      <ModalActions><Button variant="ghost" onClick={closeModal}>Cancel</Button><Button  onClick={go} disabled={del.isPending}>Delete API</Button></ModalActions>
     </>
   )
 }
@@ -44,7 +46,7 @@ export default function Settings() {
         <div className="f"><span>Description</span><MarkdownEditor value={desc} onChange={setDesc} label="Description" rows={12} placeholder="What this API does, who it is for, useful links…" hint="Markdown supported: headings, **bold**, *italic*, `code`, lists and [links](https://…)" /></div>
         <label className="f">Tags<input className="input" value={tags} onChange={(e) => setTags(e.target.value)} /><span className="help">Separate tags with commas.</span></label>
         <label className="f">Repository URL<input className="input mono" value={repo} onChange={(e) => setRepo(e.target.value)} /><span className="help">Optional source repository for this API.</span></label>
-        <div className="row"><button className="btn pri" onClick={save}>Save details</button><Link className="btn sec" to={`/apis/${a.slug}`}>Cancel</Link></div>
+        <div className="row"><Button  onClick={save}>Save details</Button><Link className={btnClass('outline', null)} to={`/apis/${a.slug}`}>Cancel</Link></div>
       </div>
     </Card>
     <Card title="Delete this API">
@@ -52,7 +54,7 @@ export default function Settings() {
         {a.status === 'published'
           ? <span className="help">A published API has consumers. Deprecate it first, then it can be deleted.</span>
           : <span className="help">Moves the API and its versions to the trash. You can restore it later; it stays in the audit log.</span>}
-        <div className="row"><button className="btn sec" disabled={a.status === 'published'} onClick={() => openModal(<DeleteDialog a={a} />)}>Delete API…</button></div>
+        <div className="row"><Button variant="outline" disabled={a.status === 'published'} onClick={() => openModal(<DeleteDialog a={a} />)}>Delete API…</Button></div>
       </div>
     </Card>
     </>

@@ -7,6 +7,7 @@ import type { ExampleSet } from '../../data/repository'
 import type { Binding } from '../../domain/types'
 import { applyExampleSet, exampleFromDraft } from './exampleSets'
 import type { Draft, Hit } from './model'
+import { Button } from '@martia_es/react'
 
 function SaveForm({ h, draft, env, existing }: { h: Hit; draft: Draft; env: string; existing?: ExampleSet }) {
   const save = useSaveExampleSet(h.a.slug)
@@ -28,8 +29,8 @@ function SaveForm({ h, draft, env, existing }: { h: Hit; draft: Draft; env: stri
         <input className="input" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this case shows or returns" autoComplete="off" />
       </label>
       <ModalActions>
-        <button type="button" className="btn ghost" onClick={closeModal}>Cancel</button>
-        <button type="submit" className="btn pri" disabled={!name.trim() || save.isPending}>{existing ? 'Update' : 'Save'}</button>
+        <Button type="button" variant="ghost" onClick={closeModal}>Cancel</Button>
+        <Button type="submit"  disabled={!name.trim() || save.isPending}>{existing ? 'Update' : 'Save'}</Button>
       </ModalActions>
     </form>
   )
@@ -69,9 +70,9 @@ export function ExampleData({ h, env, draft, setDraft }: { h: Hit; env: Binding 
       {current?.description && <span className="faint ell" style={{ maxWidth: 320 }} title={current.description}>{current.description}</span>}
       {isOwner && (
         <>
-          <button className="btn soft sm" onClick={() => openModal(<SaveForm h={h} draft={draft} env={env.name} />)}>{Icon.plus()}Save current as example</button>
-          {current && <button className="btn ghost sm" onClick={() => openModal(<SaveForm h={h} draft={draft} env={env.name} existing={current} />)}>Update “{current.name}”</button>}
-          {current && <button className="btn ghost sm" onClick={() => del.mutate(current.id, { onSuccess: () => setPicked('') })}>Delete</button>}
+          <Button variant="soft" size="sm" onClick={() => openModal(<SaveForm h={h} draft={draft} env={env.name} />)}>{Icon.plus()}Save current as example</Button>
+          {current && <Button variant="ghost" size="sm" onClick={() => openModal(<SaveForm h={h} draft={draft} env={env.name} existing={current} />)}>Update “{current.name}”</Button>}
+          {current && <Button variant="ghost" size="sm" onClick={() => del.mutate(current.id, { onSuccess: () => setPicked('') })}>Delete</Button>}
         </>
       )}
     </div>

@@ -8,6 +8,8 @@ import { initials } from '../domain/format'
 import { slugify } from '../domain/openapi'
 import { Crumb } from '../layout/AppShell'
 import { NotFound } from '../layout/ApiLayout'
+import { Button } from '@martia_es/react'
+import { btnClass } from '../components/ui'
 
 function AddMember({ team, existing }: { team: string; existing: string[] }) {
   const add = useAddMember()
@@ -42,8 +44,8 @@ function AddMember({ team, existing }: { team: string; existing: string[] }) {
       </div>
       <label className="f">Role<Select className="input" value={role} onChange={(e) => setRole(e.target.value as 'member' | 'owner')}><option value="member">Member</option><option value="owner">Owner</option></Select></label>
       <ModalActions>
-        <button className="btn ghost" onClick={closeModal}>Cancel</button>
-        <button className="btn pri" disabled={!chosen} onClick={() => { if (chosen) { add.mutate({ team, name: chosen.subject, role }); closeModal() } }}>{chosen ? `Add ${chosen.name}` : 'Add member'}</button>
+        <Button variant="ghost" onClick={closeModal}>Cancel</Button>
+        <Button  disabled={!chosen} onClick={() => { if (chosen) { add.mutate({ team, name: chosen.subject, role }); closeModal() } }}>{chosen ? `Add ${chosen.name}` : 'Add member'}</Button>
       </ModalActions>
     </>
   )
@@ -59,8 +61,8 @@ function NewTeam() {
       <label className="f">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Platform" autoFocus /></label>
       <div className="muted">Slug: <code>{slug || '—'}</code></div>
       <ModalActions>
-        <button className="btn ghost" onClick={closeModal}>Cancel</button>
-        <button className="btn pri" disabled={!slug} onClick={() => { create.mutate({ slug, name: name.trim() }); closeModal() }}>Create team</button>
+        <Button variant="ghost" onClick={closeModal}>Cancel</Button>
+        <Button  disabled={!slug} onClick={() => { create.mutate({ slug, name: name.trim() }); closeModal() }}>Create team</Button>
       </ModalActions>
     </>
   )
@@ -87,7 +89,7 @@ export default function Teams() {
         <Crumb items={[{ to: '/teams', label: 'Teams' }, { label: team.name }]} />
         <div className="ph wide">
           <div className="t"><div className="row wrap"><h1>{team.name}</h1><Chip mono>{team.slug}</Chip></div><div className="muted">Team workspace and API ownership.</div></div>
-          <span className="sp" />{canManage && <button className="btn pri" onClick={() => openModal(<AddMember team={team.slug} existing={team.members.map((m) => m.subject ?? m.name)} />)}>Add member</button>}
+          <span className="sp" />{canManage && <Button  onClick={() => openModal(<AddMember team={team.slug} existing={team.members.map((m) => m.subject ?? m.name)} />)}>Add member</Button>}
         </div>
         <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
           <Card title="Members" count={team.members.length}>
@@ -95,7 +97,7 @@ export default function Teams() {
             {team.members.map((m, i) => (
               <div key={m.name} className="tr" style={{ gridTemplateColumns: 'minmax(0,1fr) 100px 80px' }}>
                 <div className="row"><span className="av">{initials(m.name)}</span><b>{m.name}</b></div><Chip>{m.role}</Chip>
-                {(canManage || isMe(m)) ? <button className="btn ghost sm" disabled={m.role === 'owner' && owners === 1} onClick={() => remove.mutate({ team: team.slug, index: i })}>{isMe(m) ? 'Leave' : 'Remove'}</button> : <span />}
+                {(canManage || isMe(m)) ? <Button variant="ghost" size="sm" disabled={m.role === 'owner' && owners === 1} onClick={() => remove.mutate({ team: team.slug, index: i })}>{isMe(m) ? 'Leave' : 'Remove'}</Button> : <span />}
               </div>
             ))}
           </Card>
@@ -104,7 +106,7 @@ export default function Teams() {
             {!owned.length && <Empty>No APIs owned by this team.</Empty>}
           </Card>
         </div>
-        <div className="row"><Link className="btn sec" to="/teams">All teams</Link></div>
+        <div className="row"><Link className={btnClass('outline', null)} to="/teams">All teams</Link></div>
       </>
     )
   }
@@ -112,7 +114,7 @@ export default function Teams() {
   return (
     <>
       <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Teams' }]} />
-      <div className="ph wide"><div className="t"><h1>Teams</h1><div className="muted">Manage team membership and API ownership.</div></div><span className="sp" /><Chip>{teams.length} teams</Chip><button className="btn pri" style={{ marginLeft: 8 }} onClick={() => openModal(<NewTeam />)}>New team</button></div>
+      <div className="ph wide"><div className="t"><h1>Teams</h1><div className="muted">Manage team membership and API ownership.</div></div><span className="sp" /><Chip>{teams.length} teams</Chip><Button  style={{ marginLeft: 8 }} onClick={() => openModal(<NewTeam />)}>New team</Button></div>
       <div className="card">
         <div className="tr th" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px' }}><span>Team</span><span>Members</span><span>APIs</span></div>
         {teams.map((t) => (

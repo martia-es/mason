@@ -2,12 +2,15 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router-dom'
+import { ThemeProvider } from '@martia_es/react'
+import '@martia_es/css/styles.css'
 import './styles/mason.css'
 import { initAuth } from './auth/auth'
 import { prefetchAll, queryClient } from './data/queries'
 import { setRepository } from './data/repository'
 import { selectRepository } from './data/select'
 import { createRouter } from './router'
+import { Button } from '@martia_es/react'
 
 const root = createRoot(document.getElementById('root')!)
 
@@ -17,7 +20,7 @@ function SignInError({ message }: { message: string }) {
       <div className="card"><div className="empty">
         <h3>Couldn’t sign you in.</h3>
         <p className="muted">{message}</p>
-        <button className="btn pri" onClick={() => window.location.assign('/')}>Try again</button>
+        <Button  onClick={() => window.location.assign('/')}>Try again</Button>
       </div></div>
     </div>
   )
@@ -32,9 +35,11 @@ initAuth()
     await prefetchAll()
     root.render(
       <StrictMode>
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider router={createRouter()} />
-        </QueryClientProvider>
+        <ThemeProvider theme="mason" style={{ display: 'contents', ['--martia-font' as string]: 'var(--font)' }}>
+          <QueryClientProvider client={queryClient}>
+            <RouterProvider router={createRouter()} />
+          </QueryClientProvider>
+        </ThemeProvider>
       </StrictMode>,
     )
   })

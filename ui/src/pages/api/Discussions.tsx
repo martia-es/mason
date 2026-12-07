@@ -4,6 +4,7 @@ import { useCreateDiscussion, useDiscussions, useReplyDiscussion } from '../../d
 import type { Api, DiscussionThread } from '../../domain/types'
 import { MarkdownEditor } from '../../components/MarkdownEditor'
 import { Markdown } from '../../lib/Markdown'
+import { Button } from '@martia_es/react'
 
 function MarkdownPreview({ value }: { value: string }) {
   return <div className="markdown-preview"><Markdown text={value} /></div>
@@ -63,7 +64,7 @@ function Thread({ thread, onReply, pending, focus }: {
         if (body) { onReply(body); setReply(''); setReplyOpen(false) }
       }}>
         <MarkdownEditor value={reply} onChange={setReply} placeholder="Write a reply…" label={`Reply to ${thread.title}`} rows={3} hint="Markdown supported · ⌘/Ctrl + Enter to post" />
-        <div className="board-reply-form__actions"><button type="button" className="btn ghost sm" onClick={() => { setReplyOpen(false); setReply('') }}>Cancel</button><button className="btn pri sm" disabled={!reply.trim() || pending}>Reply</button></div>
+        <div className="board-reply-form__actions"><Button type="button" variant="ghost" size="sm" onClick={() => { setReplyOpen(false); setReply('') }}>Cancel</Button><Button size="sm" type="submit" disabled={!reply.trim() || pending}>Reply</Button></div>
       </form>}
     </article>
   )
@@ -89,7 +90,7 @@ export default function Discussions() {
     <div className="board">
       <header className="board__head">
         <div><h2>Community board</h2><p>Ask a question or share knowledge with everyone who uses this API.</p></div>
-        {!composeOpen && <button type="button" className="btn pri" onClick={() => setComposeOpen(true)}>+ New discussion</button>}
+        {!composeOpen && <Button type="button"  onClick={() => setComposeOpen(true)}>+ New discussion</Button>}
       </header>
       <aside className="board__private"><LockIcon /><span>Need a private answer from the owners?</span><Link to={`/inbox?api=${api.slug}`}>Chat with the owning team →</Link></aside>
       {composeOpen && <form className="board-compose" onKeyDown={submitOnModEnter} onSubmit={(event) => {
@@ -102,7 +103,7 @@ export default function Discussions() {
         <div className="board-compose__head"><h3>New discussion</h3><span>Visible to everyone who uses this API</span></div>
         <input className="input" aria-label="Question title (optional)" placeholder="Title (optional)" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} autoFocus />
         <MarkdownEditor value={body} onChange={setBody} label="Question details" placeholder="Share details that will help the community answer…" rows={4} hint="Markdown supported · ⌘/Ctrl + Enter to post" />
-        <div className="board-compose__footer"><button type="button" className="btn ghost" onClick={() => setComposeOpen(false)}>Cancel</button><button className="btn pri" disabled={create.isPending || !body.trim()}>{create.isPending ? 'Posting…' : 'Post to board'}</button></div>
+        <div className="board-compose__footer"><Button type="button" variant="ghost" onClick={() => setComposeOpen(false)}>Cancel</Button><Button type="submit" disabled={create.isPending || !body.trim()}>{create.isPending ? 'Posting…' : 'Post to board'}</Button></div>
       </form>}
       {count > 0 && <div className="board__count">{count} {count === 1 ? 'discussion' : 'discussions'}</div>}
       <section className="board__list" aria-label="Community discussions">

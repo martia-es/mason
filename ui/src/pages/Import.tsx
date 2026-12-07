@@ -7,6 +7,8 @@ import { useApis, useEnvs, useFetchContract, useImportVersion, usePolicies, useS
 import { SAMPLE, applyPolicy, baseUrlOf, parseSpec, secretRef, slugify, upgradeTo31 } from '../domain/openapi'
 import type { FindingRef } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
+import { Button } from '@martia_es/react'
+import { btnClass } from '../components/ui'
 
 const fmtKB = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB')
 interface Done { name: string; v: string; slug: string; owner: string; created: boolean; fs: [string, string][]; n: number; score: number }
@@ -117,7 +119,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
           <div className="pad faint small" style={{ borderTop: '1px solid var(--line)' }}>The selected team’s policy decides whether this score blocks the import.</div>
         </Card>
       )}
-      <div className="row"><Link className="btn pri" to={`/apis/${done.slug}/versions`}>Review and publish</Link><Link className="btn sec" to={`/apis/${done.slug}/try`}>Open endpoints</Link><button className="btn ghost" onClick={reset}>Import another</button></div>
+      <div className="row"><Link className={btnClass('primary', null)} to={`/apis/${done.slug}/versions`}>Review and publish</Link><Link className={btnClass('outline', null)} to={`/apis/${done.slug}/try`}>Open endpoints</Link><Button variant="ghost" onClick={reset}>Import another</Button></div>
     </>
   ) : st.empty ? (
     <Card title="What Mason does"><div className="b"><ol className="steps">
@@ -135,7 +137,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
           <b>{st.errs.length} {st.errs.length === 1 ? 'problem' : 'problems'} to fix. Nothing will be created.</b>
           {st.errs.map((e, i) => <span key={i}><span className="mono">{e[0]}</span> · {e[1]}</span>)}
           {st.errs.some((e) => e[0] === 'openapi') && st.sp.ver && (
-            <div className="row"><button className="btn sm fix" onClick={() => { setText(upgradeTo31(text)); setDone(null) }}>Convert to 3.1</button><span className="help">Only changes the version number. Syntax specific to 3.0, like nullable, may still need fixing.</span></div>
+            <div className="row"><Button variant="danger" size="sm" onClick={() => { setText(upgradeTo31(text)); setDone(null) }}>Convert to 3.1</Button><span className="help">Only changes the version number. Syntax specific to 3.0, like nullable, may still need fixing.</span></div>
           )}
         </div></div>
       )}
@@ -186,7 +188,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
                   <div className="row" style={{ gap: 8 }}>
                     <input className="input mono" style={{ flex: 1 }} type="url" value={url} placeholder="https://petstore3.swagger.io/api/v3/openapi.json" aria-label="Contract URL" autoComplete="off"
                       onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadUrl()} />
-                    <button className="btn sec" disabled={!url.trim() || fetchUrl.isPending} onClick={loadUrl}>{fetchUrl.isPending ? 'Fetching…' : 'Fetch'}</button>
+                    <Button variant="outline" disabled={!url.trim() || fetchUrl.isPending} onClick={loadUrl}>{fetchUrl.isPending ? 'Fetching…' : 'Fetch'}</Button>
                   </div>
                   <span className="help">A link to the openapi.json or .yaml, or to its docs page (/docs, /swagger-ui). Mason finds the contract and shows it below before saving anything.</span>
                   {fetchErr && <div className="banner bad">{Icon.info()}<span>{fetchErr}</span></div>}
@@ -195,17 +197,17 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
               ) : src === 'paste' ? (
                 <>
                   <textarea className="input mono" rows={13} spellCheck={false} placeholder={'openapi: 3.1.0\ninfo:\n  title: …'} value={text} onChange={(e) => { setText(e.target.value); setDone(null); setServerErr('') }} />
-                  <div className="row"><button className="btn ghost sm" onClick={() => { setText(SAMPLE); setFile(''); setSlugInput(null); setDone(null) }}>Load a sample</button><span className="sp" /><span className="help">YAML or JSON</span></div>
+                  <div className="row"><Button variant="ghost" size="sm" onClick={() => { setText(SAMPLE); setFile(''); setSlugInput(null); setDone(null) }}>Load a sample</Button><span className="sp" /><span className="help">YAML or JSON</span></div>
                 </>
               ) : file ? (
-                <div className="filec"><div className="stack" style={{ gap: 2, minWidth: 0 }}><b className="mono ell">{file}</b><span className="help">{fmtKB(text.length)} · {text.split('\n').length} lines</span></div><span className="sp" /><button className="btn ghost sm" onClick={reset}>Remove</button></div>
+                <div className="filec"><div className="stack" style={{ gap: 2, minWidth: 0 }}><b className="mono ell">{file}</b><span className="help">{fmtKB(text.length)} · {text.split('\n').length} lines</span></div><span className="sp" /><Button variant="ghost" size="sm" onClick={reset}>Remove</Button></div>
               ) : (
                 <>
                   <label className={cx('dz', drag && 'over')} onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); loadFile(e.dataTransfer.files[0]) }}>
                     {Icon.upload()}<b>Drop a contract here</b><span className="muted">or <u>browse</u> · .yaml, .yml or .json</span>
                     <input ref={fileInput} type="file" accept=".yaml,.yml,.json" hidden onChange={(e) => loadFile(e.target.files?.[0])} />
                   </label>
-                  <div className="row"><button className="btn ghost sm" onClick={() => { setText(SAMPLE); setSrc('paste'); setSlugInput(null); setDone(null) }}>Try a sample contract</button></div>
+                  <div className="row"><Button variant="ghost" size="sm" onClick={() => { setText(SAMPLE); setSrc('paste'); setSlugInput(null); setDone(null) }}>Try a sample contract</Button></div>
                 </>
               )}
             </div>
@@ -220,7 +222,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
               <span className="help">{st.ex && !done ? 'Kept from the existing API.' : noTeam ? <>You are not on any team yet. <Link to="/teams">Create one in Teams</Link>, or ask an owner to add you.</> : 'The team people ask when the docs are not enough.'}</span>
             </label>
           </div>
-          <div className="row"><button className="btn pri" disabled={!ok} onClick={doImport}>Import as draft</button><span className="help">{why}</span></div>
+          <div className="row"><Button  disabled={!ok} onClick={doImport}>Import as draft</Button><span className="help">{why}</span></div>
         </div></section>
         <div className="stack" style={{ gap: 14, minWidth: 0 }}>{preview}</div>
       </div>

@@ -5,6 +5,8 @@ import { useAllVars, useBindings, useEnvs, useRemoveBinding, useSaveBinding, use
 import { ENV_POLICY, REF_OK, baseUrlOk, bindingStatus } from '../../domain/envs'
 import type { Api, Binding, GlobalEnv } from '../../domain/types'
 import { VarList, VarMatrix } from './Vars'
+import { Button } from '@martia_es/react'
+import { btnClass } from '../../components/ui'
 
 function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; binding?: Binding }) {
   const save = useSaveBinding()
@@ -29,7 +31,7 @@ function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; bindin
 
   return (
     <Card title={<><span className="mono">{env.name}</span><span className="faint" style={{ fontWeight: 500 }}>on this API</span></>}
-      action={binding && <button className="btn ghost sm" onClick={() => remove.mutate({ slug: api.slug, name: env.name })}>Remove from this API</button>}>
+      action={binding && <Button variant="ghost" size="sm" onClick={() => remove.mutate({ slug: api.slug, name: env.name })}>Remove from this API</Button>}>
       <div className="b stack" style={{ gap: 14 }}>
         <div className="row wrap" style={{ gap: 8 }}>
           <Chip cls={env.policy === 'open' ? 'c-grey' : 'c-sand'}>{pol.label}</Chip>
@@ -50,7 +52,7 @@ function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; bindin
             </label>
           ))}
         </div>
-        <div className="row"><button className="btn pri" onClick={submit}>{binding ? 'Save changes' : 'Add to this API'}</button></div>
+        <div className="row"><Button  onClick={submit}>{binding ? 'Save changes' : 'Add to this API'}</Button></div>
       </div>
     </Card>
   )
@@ -68,14 +70,14 @@ export default function EnvManager({ api, sel, onSel, compact }: { api: Api; sel
 
   if (!envs.length)
     return (
-      <Card><div className="empty"><h3>No environments defined.</h3><p className="muted">Environments are shared by the whole platform. An administrator defines them first.</p><Link className="btn pri" to="/environments">Open Environments</Link></div></Card>
+      <Card><div className="empty"><h3>No environments defined.</h3><p className="muted">Environments are shared by the whole platform. An administrator defines them first.</p><Link className={btnClass('primary', null)} to="/environments">Open Environments</Link></div></Card>
     )
 
   const env = envs.find((g) => g.name === sel) ?? envs.find((g) => bindings.some((b) => b.name === g.name)) ?? envs[0]
   const binding = bindings.find((b) => b.name === env.name)
 
   const list = (
-    <Card title="Environments" action={<Link className="btn ghost sm" to="/environments">Manage all →</Link>}>
+    <Card title="Environments" action={<Link className={btnClass('ghost', 'sm')} to="/environments">Manage all →</Link>}>
       {envs.map((g) => {
         const b = bindings.find((x) => x.name === g.name)
         const s = bindingStatus(api, b)

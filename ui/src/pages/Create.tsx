@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import Guided from '../features/builder/Guided'
 import Import from './Import'
 import { Crumb } from '../layout/AppShell'
+import { Button } from '@martia_es/react'
 
 /**
  * One flow: design the API (or bring an existing contract) and then review it before saving.
@@ -21,13 +22,13 @@ export default function Create() {
       <div className="stack" style={{ gap: 18, display: step === 'design' ? undefined : 'none' }}>
         <div className="bld-import-cta">
           <span><b>Already have an OpenAPI contract?</b> <span className="help">Upload a file, paste it or fetch it from a URL, and go straight to the review.</span></span>
-          <button type="button" className="btn sec sm" onClick={() => review()}>Import a contract</button>
+          <Button type="button" variant="outline" size="sm" onClick={() => review()}>Import a contract</Button>
         </div>
         <Guided onReview={review} />
       </div>
       {step === 'review' && (
         <div className="stack" style={{ gap: 14 }}>
-          <div><button type="button" className="btn ghost sm" onClick={() => setStep('design')}>← Back to design</button></div>
+          <div><Button type="button" variant="ghost" size="sm" onClick={() => setStep('design')}>← Back to design</Button></div>
           <Import key={handoff ?? 'blank'} embedded initial={handoff} />
         </div>
       )}

@@ -6,6 +6,7 @@ import { Empty } from '../components/ui'
 import { qkDiscussions, useApis, useReplyDiscussion } from '../data/queries'
 import { repo } from '../data/repository'
 import type { DiscussionThread } from '../domain/types'
+import { Button } from '@martia_es/react'
 
 type PrivateThread = DiscussionThread & { apiName: string }
 
@@ -58,7 +59,7 @@ export default function Inbox() {
         <header className="inbox-chat__header"><button className="inbox-chat__back" type="button" onClick={() => setParams({})}>‹ <span>Inbox</span></button><span className="discussion-list__avatar">{selected.createdByName.slice(0, 1).toUpperCase()}</span><div><strong>{selected.title}</strong><small>{selected.apiName} · {selected.createdByName}</small></div></header>
         <div className="inbox-chat__messages">{selected.messages.map((message) => <article className={`discussion-message${me.subject ? message.author === me.subject ? ' is-mine' : '' : message.authorName === me.name ? ' is-mine' : ''}`} key={message.id}><div className="discussion-message__meta"><strong>{message.authorName}</strong><time>{new Date(message.createdAt).toLocaleString()}</time></div><p>{message.body}</p></article>)}</div>
         <form className="inbox-chat__reply" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); const text = String(data.get('reply') ?? '').trim(); if (text) sendReply.mutate({ threadId: selected.id, body: text }, { onSuccess: () => { form.reset(); queries.forEach((query) => { void query.refetch() }) } }) }}>
-          <textarea name="reply" rows={2} placeholder="Write a reply…" aria-label={`Reply to ${selected.title}`} maxLength={10000} required onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }}/><button className="btn pri" type="submit" disabled={sendReply.isPending}>Reply</button>
+          <textarea name="reply" rows={2} placeholder="Write a reply…" aria-label={`Reply to ${selected.title}`} maxLength={10000} required onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }}/><Button  type="submit" disabled={sendReply.isPending}>Reply</Button>
         </form>
       </> : <div className="inbox-chat__empty"><span>✉</span><strong>Select a conversation</strong><p>Your private messages will appear here.</p></div>}
     </section>

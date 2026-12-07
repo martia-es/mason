@@ -4,6 +4,8 @@ import { Card, Chip, Empty, Select } from '../../components/ui'
 import { canEvolve, useDeployments, useDrafts, useEnvs, useOpenDraft, usePromote } from '../../data/queries'
 import { compareVersions } from '../../domain/drafts'
 import type { Api, DraftDetail, Version } from '../../domain/types'
+import { Button } from '@martia_es/react'
+import { btnClass } from '../../components/ui'
 
 /** Opens an editable working copy of a published version, to evolve its contract. */
 export function EditContractButton({ api, version }: { api: Api; version: Version }) {
@@ -11,11 +13,11 @@ export function EditContractButton({ api, version }: { api: Api; version: Versio
   const go = useNavigate()
   if (!canEvolve() || (version.status !== 'published' && version.status !== 'deprecated')) return null
   return (
-    <button className="btn sec sm" disabled={open.isPending}
+    <Button variant="outline" size="sm" disabled={open.isPending}
       title="A version never changes: this opens a draft you can edit and publish as a new version"
       onClick={() => open.mutate({ slug: api.slug, base: version.v }, { onSuccess: (d) => go(`/apis/${api.slug}/drafts/${(d as DraftDetail).id}`) })}>
       Edit contract…
-    </button>
+    </Button>
   )
 }
 
@@ -28,7 +30,7 @@ export function DraftsCard({ api }: { api: Api }) {
       {q.data.map((d) => (
         <div key={d.id} className="tr" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
           <span className="ell"><span className="mono b">from {d.base}</span> <span className="muted">· {d.author} · {new Date(d.updatedAt).toLocaleString()}</span></span>
-          <Link className="btn sec sm" to={`/apis/${api.slug}/drafts/${d.id}`}>Continue</Link>
+          <Link className={btnClass('outline', 'sm')} to={`/apis/${api.slug}/drafts/${d.id}`}>Continue</Link>
         </div>
       ))}
     </Card>
@@ -62,7 +64,7 @@ export function DeploymentsCard({ api }: { api: Api }) {
               <Select className="input mono" value={pick} aria-label={`Version for ${e.name}`} onChange={(ev) => setChoice({ ...choice, [e.name]: ev.target.value })}>
                 {versions.map((v) => <option key={v}>{v}</option>)}
               </Select>
-              <button className="btn sec sm" disabled={promote.isPending || pick === now} onClick={() => promote.mutate({ env: e.name, version: pick })}>Deploy</button>
+              <Button variant="outline" size="sm" disabled={promote.isPending || pick === now} onClick={() => promote.mutate({ env: e.name, version: pick })}>Deploy</Button>
             </span>
           </div>
         )

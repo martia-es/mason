@@ -10,6 +10,7 @@ import LivePreview from './LivePreview'
 import SwaggerView from './SwaggerView'
 import { toSpec, type Draft, type Endpoint, type Model, type Param, type Reply } from '../../domain/builder'
 import type { Method } from '../../domain/types'
+import { Button } from '@martia_es/react'
 
 function swaggerDraft(contract: string): Draft {
   const spec = JSON.parse(contract) as Record<string, any>
@@ -53,10 +54,10 @@ function FieldsEditor({ label, hint, fields, set, empty = 'No fields yet.' }: { 
           <Select className="input" style={{ width: 120 }} aria-label="Field type" value={f.type} onChange={(e) => upd(i, { type: e.target.value as FieldType })}>{FIELD_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
           {f.type === 'enum' && <input className="input mono" style={{ width: 200 }} aria-label="Allowed values" placeholder="a, b, c" value={f.values} onChange={(e) => upd(i, { values: e.target.value })} />}
           <label className="pr-check"><input className="custom-check" type="checkbox" checked={f.required} onChange={(e) => upd(i, { required: e.target.checked })} /> required</label>
-          <button type="button" className="btn ghost sm" aria-label="Remove field" onClick={() => set(fields.filter((_, j) => j !== i))}>✕</button>
+          <Button type="button" variant="ghost" size="sm" aria-label="Remove field" onClick={() => set(fields.filter((_, j) => j !== i))}>✕</Button>
         </div>
       ))}
-      <div><button type="button" className="btn sec sm" onClick={() => set([...fields, newPField()])}>+ Add field</button></div>
+      <div><Button type="button" variant="outline" size="sm" onClick={() => set([...fields, newPField()])}>+ Add field</Button></div>
     </div>
   )
 }
@@ -145,7 +146,7 @@ export default function Guided({ onReview }: { onReview: (contract: string) => v
           {!openapi && <Card className={cx('bld-empty', (mergeError || serverError) && 'bad')}>{mergeError || serverError || errs[0] || (pending ? 'Generating resource contracts…' : 'Generating…')}</Card>}
       </aside>
       <div className="row bld-review">
-        <button className="btn pri" disabled={!openapi} onClick={() => openapi && onReview(openapi)}>Review and import</button>
+        <Button  disabled={!openapi} onClick={() => openapi && onReview(openapi)}>Review and import</Button>
         <span className="help">{mergeError || serverError || errs[0] || 'All resources will be included in one API contract.'}</span>
       </div>
     </div>
@@ -164,7 +165,7 @@ function ResourceCard({ resource, index, canRemove, onChange, onRemove }: {
     </span>
   )
   return (
-    <Card className="bld-res" title={title} action={canRemove && <button type="button" className="btn ghost sm" onClick={onRemove}>Remove</button>}>
+    <Card className="bld-res" title={title} action={canRemove && <Button type="button" variant="ghost" size="sm" onClick={onRemove}>Remove</Button>}>
       <div className="b stack" style={{ gap: 18, paddingTop: 4 }}>
         {availablePatterns().length > 1 && <div className="bld-sub">
           <div className="bld-sub-h"><b>Pattern</b><span className="help">How callers interact with it.</span></div>

@@ -10,6 +10,7 @@ import { parseDoc, stringify } from '../../domain/contractEdit'
 import { ChangeList } from '../../features/evolution/ChangeList'
 import { Txt } from '../../features/evolution/Txt'
 import { VisualEditor } from '../../features/evolution/VisualEditor'
+import { Button } from '@martia_es/react'
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
 const LABEL: Record<SaveState, string> = { saved: 'All changes saved', dirty: 'Unsaved changes…', saving: 'Saving…', error: 'Not saved' }
@@ -24,8 +25,8 @@ function ConfirmPublish({ version, base, breaking, onConfirm }: { version: strin
         <li>The draft is discarded.</li>
       </ul>
       <ModalActions>
-        <button className="btn sec" onClick={closeModal}>Cancel</button>
-        <button className="btn pri" onClick={() => { closeModal(); onConfirm() }}>Publish {version}</button>
+        <Button variant="outline" onClick={closeModal}>Cancel</Button>
+        <Button  onClick={() => { closeModal(); onConfirm() }}>Publish {version}</Button>
       </ModalActions>
     </>
   )
@@ -37,8 +38,8 @@ function ConfirmDiscard({ base, onConfirm }: { base: string; onConfirm: () => vo
       <h3 style={{ fontSize: 16 }}>Discard this draft?</h3>
       <p className="muted" style={{ margin: '8px 0 16px' }}>Every edit made to it since it was opened from {base} is lost. Version {base} itself doesn’t change.</p>
       <ModalActions>
-        <button className="btn sec" onClick={closeModal}>Keep editing</button>
-        <button className="btn danger solid" onClick={() => { closeModal(); onConfirm() }}>Discard draft</button>
+        <Button variant="outline" onClick={closeModal}>Keep editing</Button>
+        <Button variant="danger" onClick={() => { closeModal(); onConfirm() }}>Discard draft</Button>
       </ModalActions>
     </>
   )
@@ -128,8 +129,8 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
         <div className="t"><h2>Editing a contract</h2><div className="muted">A draft of <span className="mono">{base}</span>. Pick an endpoint and change it. Versions never change: when you’re done, publish it as a new one.</div></div>
         <span className="sp" />
         <span className="faint small" role="status">{LABEL[state]}</span>
-        <button className="btn danger" disabled={discard.isPending}
-          onClick={() => openModal(<ConfirmDiscard base={base} onConfirm={() => discard.mutate({ slug: a.slug, id }, { onSuccess: () => done(`/apis/${a.slug}/versions`) })} />)}>Discard draft</button>
+        <Button variant="outline" className="danger" disabled={discard.isPending}
+          onClick={() => openModal(<ConfirmDiscard base={base} onConfirm={() => discard.mutate({ slug: a.slug, id }, { onSuccess: () => done(`/apis/${a.slug}/versions`) })} />)}>Discard draft</Button>
       </div>
       <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: 'minmax(0,1.7fr) minmax(300px,1fr)' }}>
         <div className="stack" style={{ gap: 10, minWidth: 0 }}>
@@ -164,7 +165,7 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
                 <div className="row wrap" style={{ gap: 8, paddingLeft: 26 }}>
                   <span className="mono muted">{base}</span><span className="faint">→</span>
                   {doc ? <Txt className="input mono" aria-label="New version number" value={declared ?? ''} placeholder="1.2.0" style={{ width: 120 }} onCommit={setVersion} /> : <span className="mono">{declared ?? '—'}</span>}
-                  {adopt && !invalid && declared !== suggested && <button className="btn soft sm" onClick={() => edit(adopt)}>Use {suggested}</button>}
+                  {adopt && !invalid && declared !== suggested && <Button variant="soft" size="sm" onClick={() => edit(adopt)}>Use {suggested}</Button>}
                 </div>
                 <p className="help" style={{ paddingLeft: 26 }}>
                   {invalid ? 'Available once the contract is valid.'
@@ -184,7 +185,7 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
                   <span className="help">CI must test this exact draft hash, cover every operation, and pass all selected consumer cases.</span>
                 </label>
               </div>
-              <button className="btn pri" style={{ width: '100%', justifyContent: 'center' }} disabled={!ready || publish.isPending}
+              <Button  style={{ width: '100%', justifyContent: 'center' }} disabled={!ready || publish.isPending}
                 onClick={() => {
                   const evidence = parsedReport()
                   if (!evidence) return
@@ -192,7 +193,7 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
                     onConfirm={() => publish.mutate({ slug: a.slug, id, evidence }, { onSuccess: () => done(`/apis/${a.slug}/versions?v=${declared}`) })} />)
                 }}>
                 {declared && !same ? `Publish ${declared}` : 'Publish'}
-              </button>
+              </Button>
             </div>
           </Card>
           <Card title={`Changes against ${base}`} count={analysis.errors.length ? '—' : analysis.changes.length}

@@ -10,6 +10,8 @@ import { STATUS, shown } from '../domain/rules'
 import type { Api, Status, Team } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
 import { useHotkey } from '../lib/hooks'
+import { Button } from '@martia_es/react'
+import { btnClass } from '../components/ui'
 
 /** The people behind an API are the members of its owner team, owners first. */
 const peopleOf = (t?: Team) =>
@@ -61,7 +63,7 @@ function Trash() {
             <b className="ell">{a.name}</b>
             <span className="faint small ell"><span className="mono">{a.slug}</span> · deleted {a.deleted ? new Date(a.deleted.at).toLocaleString() : ''}{a.deleted?.by ? ` by ${a.deleted.by}` : ''}</span>
           </span>
-          <button className="btn sec sm" disabled={restore.isPending} onClick={() => restore.mutate(a.slug, { onError: (e) => toast(e.message) })}>Restore</button>
+          <Button variant="outline" size="sm" disabled={restore.isPending} onClick={() => restore.mutate(a.slug, { onError: (e) => toast(e.message) })}>Restore</Button>
         </div>
       ))}
     </div>
@@ -112,7 +114,7 @@ export default function Catalog() {
       <div className="cat">
         <div className="cat__head">
           <div><h1>Catalog</h1><p className="muted">Everything the organisation publishes, in one place.</p></div>
-          <Link className="btn pri" to="/new">{Icon.plus()} New API</Link>
+          <Link className={btnClass('primary', null)} to="/new">{Icon.plus()} New API</Link>
         </div>
         <nav className="tabs catalog-tabs" aria-label="Catalog sections">
           <NavLink to="/catalog" end className={({ isActive }) => cx(isActive && !trash && 'on')}>APIs<em>{apis.length}</em></NavLink>
@@ -132,7 +134,7 @@ export default function Catalog() {
               options={teams.map((t) => ({ value: t, label: label(t), n: count((a) => a.owner === t) }))} />
             {schemes.length > 0 && <Facet title="Authentication" picked={auths} onToggle={(v) => toggle('auth', auths, v)}
               options={[...schemes.map((x) => ({ value: x, label: x, n: count((a) => a.auth.includes(x)) })), { value: 'none', label: 'None', n: count((a) => a.auth.length === 0) }]} />}
-            <button className="btn ghost sm cat-trash" onClick={() => setParams(trash ? {} : { deleted: '1' }, { replace: true })}>{trash ? '← Back to the catalog' : `Deleted APIs (${gone.length})`}</button>
+            <Button variant="ghost" size="sm" className="cat-trash" onClick={() => setParams(trash ? {} : { deleted: '1' }, { replace: true })}>{trash ? '← Back to the catalog' : `Deleted APIs (${gone.length})`}</Button>
           </aside>
           <section className="cat__results">
             {trash ? <Trash /> : (
@@ -145,7 +147,7 @@ export default function Catalog() {
                       <button className={cx(onlyMine && 'on')} aria-pressed={onlyMine} onClick={() => patch('mine', '1')}>My teams</button>
                     </span>
                   </span>
-                  {anyFilter && <button className="btn ghost sm" onClick={() => setParams(q ? { q } : {}, { replace: true })}>Clear filters</button>}
+                  {anyFilter && <Button variant="ghost" size="sm" onClick={() => setParams(q ? { q } : {}, { replace: true })}>Clear filters</Button>}
                 </div>
                 {results.length ? (
                   <div className="cgrid">{results.map((a) => <ApiCard key={a.slug} a={a} team={bySlug.get(a.owner)} usedBy={usedBy[a.slug] ?? 0} />)}</div>
@@ -154,8 +156,8 @@ export default function Catalog() {
                     <h3>No APIs match your filters.</h3>
                     <p className="muted">Try another status or team, or clear the search.</p>
                     <div className="row">
-                      <button className="btn sec" onClick={() => setParams({}, { replace: true })}>Clear filters</button>
-                      <Link className="btn ghost" to={`/endpoints${q ? `?q=${encodeURIComponent(q)}` : ''}`}>Search operations instead</Link>
+                      <Button variant="outline" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
+                      <Link className={btnClass('ghost', null)} to={`/endpoints${q ? `?q=${encodeURIComponent(q)}` : ''}`}>Search operations instead</Link>
                     </div>
                   </div></div>
                 )}

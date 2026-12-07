@@ -7,6 +7,8 @@ import { NEXT, NEXT_VERB, STATUS, STATUS_ORDER, findings, score } from '../../do
 import type { Api } from '../../domain/types'
 import { ContractDiff } from '../../features/evolution/ContractDiff'
 import { DeploymentsCard, DraftsCard, EditContractButton } from '../../features/evolution/EvolutionPanels'
+import { Button } from '@martia_es/react'
+import { btnClass } from '../../components/ui'
 
 export default function Versions() {
   const a = useOutletContext<Api>()
@@ -46,9 +48,9 @@ export default function Versions() {
           <div className="card pad stack" style={{ gap: 14 }}>
             <div className="row wrap">
               <h2 className="mono" style={{ fontSize: 22 }}>{sel.v}</h2>{!first && <StatusChip status={sel.status} />}<span className="sp" />
-              <Link className="btn sec sm" to={`${root}/try?v=${sel.v}`}>Preview endpoints</Link>
+              <Link className={btnClass('outline', 'sm')} to={`${root}/try?v=${sel.v}`}>Preview endpoints</Link>
               <EditContractButton api={a} version={sel} />
-              {nx && !first && <button className="btn pri sm" onClick={() => openModal(<StatusDialog api={a} version={sel} />)}>{NEXT_VERB[nx]}…</button>}
+              {nx && !first && <Button size="sm" onClick={() => openModal(<StatusDialog api={a} version={sel} />)}>{NEXT_VERB[nx]}…</Button>}
             </div>
             {!first && (
             <div className="stack" style={{ gap: 6 }}>
@@ -89,7 +91,7 @@ export default function Versions() {
         </section>
       </div>
       <Card title="Compare contracts" action={a.versions.length > 1
-        ? <Link className="btn sec sm" to={`${root}/compare?from=${compareFrom}&to=${sel.v}`}>Compare versions</Link>
+        ? <Link className={btnClass('outline', 'sm')} to={`${root}/compare?from=${compareFrom}&to=${sel.v}`}>Compare versions</Link>
         : <span className="help">Import another version to compare contracts.</span>}>
         {a.versions.length > 1 && (
           <div className="b row wrap"><span className="mono">{compareFrom}</span><span className="faint">→</span><span className="mono">{sel.v}</span><span className="muted">Review breaking and compatible changes before publishing.</span></div>

@@ -11,6 +11,7 @@ import type { Api, FieldRow, Operation } from '../../domain/types'
 import { ValueForm } from './ValueForm'
 import type { ConsumerTestCase, ConsumerTestInput } from '../../data/repository'
 import { useCurrentUser } from '../../auth/useCurrentUser'
+import { Button } from '@martia_es/react'
 
 const SAMPLE_SIZE = 20
 const HAS_BODY = new Set(['POST', 'PUT', 'PATCH'])
@@ -87,7 +88,7 @@ function CaseList({ api, onNew, onDuplicate }: { api: Api; onNew: () => void; on
       title="Consumer tests"
       count={all.length || undefined}
       action={all.length > 0 && (
-        <button className="btn pri sm" onClick={onNew}><Icon.plus /> New test</button>
+        <Button size="sm" onClick={onNew}><Icon.plus /> New test</Button>
       )}
     >
       {tests.isPending ? <Row muted>Loading tests…</Row>
@@ -99,7 +100,7 @@ function CaseList({ api, onNew, onDuplicate }: { api: Api; onNew: () => void; on
               Write down the requests your app makes and the response it relies on. Once the API team approves them,
               CI replays up to {SAMPLE_SIZE} before each release, and a failure blocks it.
             </p>
-            <button className="btn pri" onClick={onNew}><Icon.plus /> New test</button>
+            <Button  onClick={onNew}><Icon.plus /> New test</Button>
           </div>
         )
         : <>
@@ -120,7 +121,7 @@ function CaseList({ api, onNew, onDuplicate }: { api: Api; onNew: () => void; on
               <Banner kind="warn">
                 <div className="row wrap" style={{ gap: 10 }}>
                   <span><b>{pending.length} {pending.length === 1 ? 'test needs' : 'tests need'} your review.</b> Only approved tests run in CI.</span>
-                  <button className="btn sec sm" onClick={() => setFilter('pending')}>Review</button>
+                  <Button variant="outline" size="sm" onClick={() => setFilter('pending')}>Review</Button>
                 </div>
               </Banner>
             </div>
@@ -136,11 +137,11 @@ function CaseList({ api, onNew, onDuplicate }: { api: Api; onNew: () => void; on
                 {selected.length > 0 && (
                   <>
                     <span className="sp" />
-                    <button className="btn pri sm" disabled={bulkBusy || !selected.some((t) => !t.approved)} onClick={() => runBulk('approve')}>
+                    <Button size="sm" disabled={bulkBusy || !selected.some((t) => !t.approved)} onClick={() => runBulk('approve')}>
                       Approve {selected.filter((t) => !t.approved).length || ''}
-                    </button>
-                    <button className="btn sec sm" disabled={bulkBusy} onClick={() => runBulk('remove')}>Delete {selected.length}</button>
-                    <button className="btn ghost sm" onClick={() => setPicked(new Set())}>Clear</button>
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={bulkBusy} onClick={() => runBulk('remove')}>Delete {selected.length}</Button>
+                    <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>Clear</Button>
                   </>
                 )}
               </div>
@@ -196,14 +197,14 @@ function CaseRow({ test, op, canApprove, canDelete, busy, onApprove, onDelete, o
           {confirming ? (
             <>
               <span className="small muted">Delete?</span>
-              <button className="btn sec sm" disabled={busy} onClick={onDelete}>Delete</button>
-              <button className="btn ghost sm" onClick={() => setConfirming(false)}>Cancel</button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={onDelete}>Delete</Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>Cancel</Button>
             </>
           ) : (
             <>
-              {canApprove && <button className="btn pri sm" disabled={busy} onClick={onApprove}>Approve</button>}
-              {onDuplicate && <button className="btn ghost sm" title="A new test starting from this one" onClick={onDuplicate}>Duplicate</button>}
-              {canDelete && <button className="btn ghost sm" disabled={busy} onClick={() => setConfirming(true)}>Delete</button>}
+              {canApprove && <Button size="sm" disabled={busy} onClick={onApprove}>Approve</Button>}
+              {onDuplicate && <Button variant="ghost" size="sm" title="A new test starting from this one" onClick={onDuplicate}>Duplicate</Button>}
+              {canDelete && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirming(true)}>Delete</Button>}
             </>
           )}
         </span>
@@ -348,7 +349,7 @@ function Editor({ api, seed, onClose }: { api: Api; seed?: { key: string; draft:
     <Card
       title={(
         <span className="row" style={{ gap: 10 }}>
-          <button className="btn ghost sm" onClick={onClose} aria-label="Back to tests">←</button>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Back to tests">←</Button>
           New consumer test
         </span>
       )}
@@ -408,10 +409,10 @@ function Editor({ api, seed, onClose }: { api: Api; seed?: { key: string; draft:
               hint="Delete the fields your app doesn't read." />
             {repo().tryOperation && (bindings.length ? (
               <div className="row wrap" style={{ gap: 6 }}>
-                <button className="btn sec sm" disabled={!env || capture.busy || Boolean(problems.path || problems.body)} onClick={captureResponse}
+                <Button variant="outline" size="sm" disabled={!env || capture.busy || Boolean(problems.path || problems.body)} onClick={captureResponse}
                   title="Sends the request and uses the real response as the expected one">
                   {capture.busy ? 'Sending…' : 'Fill from a real call'}
-                </button>
+                </Button>
                 {bindings.length > 1 ? (
                   <select className="input" aria-label="Environment" value={env} onChange={(e) => setEnv(e.target.value)} style={{ height: 30, width: 'auto' }}>
                     {bindings.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
@@ -427,13 +428,13 @@ function Editor({ api, seed, onClose }: { api: Api; seed?: { key: string; draft:
       <div className="ct-foot">
         {blocking && <span className="small" style={{ color: 'var(--danger)' }}>{blocking}</span>}
         <span className="sp" />
-        <button className="btn ghost sm" onClick={onClose}>Cancel</button>
-        <button className="btn sec sm" disabled={Boolean(blocking) || submit.isPending} onClick={() => save(true)} title="Save it and keep these values to write another case">
+        <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+        <Button variant="outline" size="sm" disabled={Boolean(blocking) || submit.isPending} onClick={() => save(true)} title="Save it and keep these values to write another case">
           Save & add another
-        </button>
-        <button className="btn pri sm" disabled={Boolean(blocking) || submit.isPending} onClick={() => save(false)}>
+        </Button>
+        <Button size="sm" disabled={Boolean(blocking) || submit.isPending} onClick={() => save(false)}>
           {submit.isPending ? 'Saving…' : 'Save for review'}
-        </button>
+        </Button>
       </div>
     </Card>
   )

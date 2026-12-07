@@ -9,6 +9,7 @@ import Workbench from './Workbench'
 import { endpointHits, freshDraft, hitKey, type Draft, type Hit } from './model'
 import { useSession } from './session'
 import { closeTab, emptyLayout, moveTab, openTab, type DropTo } from './layout'
+import { btnClass } from '../../components/ui'
 
 const METHODS = ['', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
@@ -191,7 +192,7 @@ function ConsoleView({ slug }: { slug?: string }) {
             )}
           </>
         ) : (
-          <section className="ep-main"><div className="empty" style={{ margin: 'auto' }}><h3>No endpoint selected.</h3><p className="muted">Pick an endpoint on the left, or clear the search.</p><Link className="btn sec" to="/catalog">Back to the catalog</Link></div></section>
+          <section className="ep-main"><div className="empty" style={{ margin: 'auto' }}><h3>No endpoint selected.</h3><p className="muted">Pick an endpoint on the left, or clear the search.</p><Link className={btnClass('outline', null)} to="/catalog">Back to the catalog</Link></div></section>
         )}
       </div>
     </>

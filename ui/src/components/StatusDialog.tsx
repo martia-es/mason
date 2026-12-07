@@ -5,6 +5,7 @@ import type { Api, Version } from '../domain/types'
 import type { TestEvidence } from '../data/repository'
 import { ModalActions, closeModal } from './overlay'
 import { Select } from './ui'
+import { Button } from '@martia_es/react'
 
 const NOTES = (version: boolean): Record<string, string[]> => ({
   published: ['It becomes visible to everyone in the catalog.', version ? 'Its contract can’t be edited afterwards.' : 'Its endpoints appear in search for other teams.'],
@@ -153,8 +154,8 @@ export function StatusDialog({ api, version }: { api: Api; version?: Version }) 
         </>
       )}
       <ModalActions>
-        <button className="btn ghost" onClick={closeModal}>Cancel</button>
-        <button className="btn pri" onClick={apply}>{NEXT_VERB[target]}</button>
+        <Button variant="ghost" onClick={closeModal}>Cancel</Button>
+        <Button  onClick={apply}>{NEXT_VERB[target]}</Button>
       </ModalActions>
     </>
   )

@@ -8,6 +8,7 @@ import { canEvolve, canUseExampleSets } from '../data/queries'
 import type { Policy } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
 import { AddVarDialog, SecretChip, VarCell, VarMatrix } from '../features/environments/Vars'
+import { Button } from '@martia_es/react'
 
 function AddEnvDialog() {
   const envs = useEnvs()
@@ -36,7 +37,7 @@ function AddEnvDialog() {
         </Select>
       </label>
       {err && <span className="help b">{err}</span>}
-      <ModalActions><button className="btn ghost" onClick={closeModal}>Cancel</button><button className="btn pri" onClick={submit}>Add</button></ModalActions>
+      <ModalActions><Button variant="ghost" onClick={closeModal}>Cancel</Button><Button  onClick={submit}>Add</Button></ModalActions>
     </>
   )
 }
@@ -64,7 +65,7 @@ export default function Environments() {
       <>
         <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Environments' }]} />
         {head}
-        <Card><div className="empty"><h3>No environments yet.</h3><p className="muted">Create the first one, such as dev or prod.</p><button className="btn pri" onClick={() => openModal(<AddEnvDialog />)}>Add environment</button></div></Card>
+        <Card><div className="empty"><h3>No environments yet.</h3><p className="muted">Create the first one, such as dev or prod.</p><Button  onClick={() => openModal(<AddEnvDialog />)}>Add environment</Button></div></Card>
       </>
     )
 
@@ -92,7 +93,7 @@ export default function Environments() {
         ))}
         <button className="dom" onClick={() => openModal(<AddEnvDialog />)}>+ Add</button>
         </div>
-        <button className={cx('btn sm', compare ? 'dark' : 'sec')} aria-pressed={compare} onClick={() => setParams(compare ? { env: sel.name } : { env: sel.name, compare: '1' }, { replace: true })}>Compare environments</button>
+        <Button size="sm" variant={compare ? 'soft' : 'outline'} aria-pressed={compare} onClick={() => setParams(compare ? { env: sel.name } : { env: sel.name, compare: '1' }, { replace: true })}>Compare environments</Button>
       </div>
 
       {compare ? (
@@ -102,7 +103,7 @@ export default function Environments() {
         </>
       ) : (
         <>
-          <Card className="env-vars" title={<span>Variables and secrets <span className="muted" style={{ fontWeight: 400 }}>for {sel.name}</span></span>} count={shared.length} action={<button className="btn sec sm" onClick={() => openModal(<AddVarDialog scope="*" env={sel.name} />)}>+ Add variable</button>}>
+          <Card className="env-vars" title={<span>Variables and secrets <span className="muted" style={{ fontWeight: 400 }}>for {sel.name}</span></span>} count={shared.length} action={<Button variant="outline" size="sm" onClick={() => openModal(<AddVarDialog scope="*" env={sel.name} />)}>+ Add variable</Button>}>
             <div className="env-vars__intro">
               <span>Shared by every API · Values shown for <b>{sel.name}</b></span>
               <span>Use <code>{'{{KEY}}'}</code> in a base URL. Each API can also define its own variables on its Environments tab.</span>
@@ -111,7 +112,7 @@ export default function Environments() {
               <div key={r.key} className="env-var-row">
                 <span className="env-var-row__name"><b className="mono ell">{r.key}</b>{r.secret && <SecretChip />}</span>
                 <VarCell scope="*" row={r} env={sel.name} />
-                <button className="btn ghost sm" aria-label={`Delete ${r.key}`} title="Delete from every environment" onClick={() => removeVar.mutate({ scope: '*', key: r.key })}>×</button>
+                <Button variant="ghost" size="sm" aria-label={`Delete ${r.key}`} title="Delete from every environment" onClick={() => removeVar.mutate({ scope: '*', key: r.key })}>×</Button>
               </div>
             ))}</div> : <Empty>No variables yet. Add a key to use it in API base URLs.</Empty>}
             <div className="env-vars__foot">Adding a key creates it empty in the other {others} environment{others === 1 ? '' : 's'}. Secrets store a reference such as <code>env://MASON_SECRET_…</code>, never the value.</div>
@@ -132,7 +133,7 @@ export default function Environments() {
             }) : <Empty>No API uses this environment yet.</Empty>}
             {none > 0 && (
               <div className="pad" style={{ borderTop: '1px solid var(--line)' }}>
-                <button className="btn ghost sm" onClick={() => setShowUnset(!showUnset)}>{showUnset ? 'Hide' : 'Show'} {none} API{none > 1 ? 's' : ''} not set up</button>
+                <Button variant="ghost" size="sm" onClick={() => setShowUnset(!showUnset)}>{showUnset ? 'Hide' : 'Show'} {none} API{none > 1 ? 's' : ''} not set up</Button>
               </div>
             )}
           </Card>
@@ -186,7 +187,7 @@ export default function Environments() {
                   </div>
                 )}
                 <div className="row wrap" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 16 }}>
-                  <button className="btn ghost sm" disabled={used > 0} onClick={() => del.mutate(sel.name)}>Delete {sel.name}</button>
+                  <Button variant="ghost" size="sm" disabled={used > 0} onClick={() => del.mutate(sel.name)}>Delete {sel.name}</Button>
                   <span className="help">{used ? `In use by ${used} API${used > 1 ? 's' : ''}. Remove it from them first.` : 'Not used by any API.'}</span>
                 </div>
               </div>

@@ -17,6 +17,8 @@ import { ENCODING, accepts, encodeFields, encodingFor, fieldRows, fieldsFrom, fi
 import { ExampleData } from './ExampleData'
 import { MAX_UPLOAD, bodyInput, bodySpec, buildUrl, cookieHeader, cookieParams, extraHeaders, formRows, jsonText, paramValue, partRows, rawType, type Draft, type Hit, type Row } from './model'
 import { useSession, type SidePanel } from './session'
+import { Button } from '@martia_es/react'
+import { btnClass } from '../../components/ui'
 
 interface Res { status: number; ms: number; size: number; body: unknown; method: string; url: string; hdr: string; curl: string; headers?: Record<string, string> }
 export type Result = ({ err?: undefined } & Res) | { err: ConsoleError } | null
@@ -156,8 +158,8 @@ export function useRun(h: Hit, env: Binding | undefined, url: string, curl: stri
           <h3 style={{ fontSize: 16 }}>Send to {env.name}?</h3>
           <p className="muted"><span className="mono">{o.method} {o.path}</span> will reach a real environment. {a.name} in {env.name} may change data.</p>
           <ModalActions>
-            <button className="btn ghost" onClick={closeModal}>Cancel</button>
-            <button className="btn pri" onClick={() => { closeModal(); run(asStream) }}>Send to {env.name}</button>
+            <Button variant="ghost" onClick={closeModal}>Cancel</Button>
+            <Button  onClick={() => { closeModal(); run(asStream) }}>Send to {env.name}</Button>
           </ModalActions>
         </>,
       )
@@ -320,7 +322,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
             )
           })}
         </div>
-        <div><Link className="btn sec sm" to={`/apis/${a.slug}/environments${env ? `?env=${env.name}` : ''}`}>Manage environments</Link></div>
+        <div><Link className={btnClass('outline', 'sm')} to={`/apis/${a.slug}/environments${env ? `?env=${env.name}` : ''}`}>Manage environments</Link></div>
       </div>
     )
   return (
@@ -353,7 +355,7 @@ function ResponsePane({ h, run, left, onHide }: { h: Hit; run: ReturnType<typeof
     else if (stream)
       body = (
         <>
-          <div className="row" style={{ marginBottom: 10 }}>{!stream.done && <button className="btn sec sm" onClick={run.stop}>Stop</button>}</div>
+          <div className="row" style={{ marginBottom: 10 }}>{!stream.done && <Button variant="outline" size="sm" onClick={run.stop}>Stop</Button>}</div>
           <pre className="code" style={{ maxHeight: 340 }}>
             {stream.lines.map((l, i) => (
               <div key={i}>
@@ -393,7 +395,7 @@ function ResponsePane({ h, run, left, onHide }: { h: Hit; run: ReturnType<typeof
       <>
         <pre className="code"><span className="k">{ok.method}</span> {ok.url}{'\n'}<span className="d">{ok.hdr}</span></pre>
         <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn ghost sm" onClick={() => { navigator.clipboard?.writeText(ok.curl).catch(() => {}); toast('Copied. The curl uses placeholders, not secrets.') }}>Copy as curl</button>
+          <Button variant="ghost" size="sm" onClick={() => { navigator.clipboard?.writeText(ok.curl).catch(() => {}); toast('Copied. The curl uses placeholders, not secrets.') }}>Copy as curl</Button>
           <span className="help">The curl uses placeholders, never the real value.</span>
         </div>
       </>
@@ -424,7 +426,7 @@ function ResponsePane({ h, run, left, onHide }: { h: Hit; run: ReturnType<typeof
             {SCENARIOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
         </label>}
-        <button className="btn ghost sm" style={{ marginBottom: 6 }} onClick={onHide} aria-label="Hide response">Hide ✕</button>
+        <Button variant="ghost" size="sm" style={{ marginBottom: 6 }} onClick={onHide} aria-label="Hide response">Hide ✕</Button>
       </div>
       <div style={{ paddingTop: 16 }}>{body}</div>
     </>
@@ -466,17 +468,17 @@ export default function Workbench({ h, single, side, onSide, draft, setDraft }: 
             <h2 className="ell" style={{ minWidth: 0 }} title={o.summary}>{o.summary || <span className="faint">No summary in the contract</span>}</h2>
             {o.stream && <Chip>stream</Chip>}
             <span className="sp" />
-            <button className={cx('btn ghost sm', side === 'docs' && 'dark')} style={{ flex: 'none', padding: '6px 8px' }} aria-label="Documentation" title="Documentation" aria-pressed={side === 'docs'} onClick={() => onSide(side === 'docs' ? null : 'docs')}>{Icon.book()}</button>
+            <Button size="sm" variant={side === 'docs' ? 'soft' : 'ghost'} style={{ flex: 'none', padding: '6px 8px' }} aria-label="Documentation" title="Documentation" aria-pressed={side === 'docs'} onClick={() => onSide(side === 'docs' ? null : 'docs')}>{Icon.book()}</Button>
           </div>
           {notice}
           <div className="urlbar">
             <Method m={o.method} big />
             {bindings.length ? (
               <Picker label="Environment" value={env?.name ?? ''} placeholder="Choose environment" options={bindings.map((b) => ({ value: b.name, label: b.name, dot: true }))} onChange={(name) => session.pickEnv(a.slug, name)} footer={<Link key="manage" className="env-menu-manage" to="/environments"><span>＋</span> Manage environments</Link>} />
-            ) : <button className="btn sec" style={{ height: 40, flex: 'none' }} onClick={() => onSide('env')}>+ Create environment</button>}
+            ) : <Button variant="outline" style={{ height: 40, flex: 'none' }} onClick={() => onSide('env')}>+ Create environment</Button>}
             <div className="urlbox" title={url}><span className="ell">{url}</span></div>
-            <button className="btn pri" style={{ height: 40 }} disabled={!env || retired} onClick={() => run.send(false)}>Send</button>
-            <button className="btn sec" style={{ height: 40 }} disabled={!env || retired} onClick={() => run.send(true)}>Stream</button>
+            <Button  style={{ height: 40 }} disabled={!env || retired} onClick={() => run.send(false)}>Send</Button>
+            <Button variant="outline" style={{ height: 40 }} disabled={!env || retired} onClick={() => run.send(true)}>Stream</Button>
           </div>
           <div className="row small muted">
             {!repo().tryOperation && <span>{session.left} of 30 requests left this minute</span>}
