@@ -1,27 +1,21 @@
-import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Banner, Card, Chip, Icon, Method, Score, Select, cx } from '../components/ui'
 import { toast } from '../components/overlay'
-import { useCurrentUser } from '../auth/useCurrentUser'
-import { useApis, useEnvs, useFetchContract, useImportVersion, usePolicies, useSaveBinding, useTeams } from '../data/queries'
-import { SAMPLE, applyPolicy, baseUrlOf, parseSpec, secretRef, slugify, upgradeTo31 } from '../domain/openapi'
-import type { FindingRef } from '../domain/types'
+import { useFetchContract } from '../data/queries'
+import { SAMPLE, upgradeTo31 } from '../domain/openapi'
+import { useContractImport, type ImportResult } from '../features/useContractImport'
 import { Crumb } from '../layout/AppShell'
 import { Button, buttonClass } from '@martia_es/react'
 
 const fmtKB = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB')
-interface Done { name: string; v: string; slug: string; owner: string; created: boolean; fs: [string, string][]; n: number; score: number }
+type Done = ImportResult
 
 function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return <div className="row" style={{ alignItems: 'flex-start' }}><span className={cx('ck', ok ? 'ok' : 'bad')}>{ok ? '✓' : '✕'}</span><span>{children}</span></div>
 }
 
 export default function Import({ embedded, initial }: { embedded?: boolean; initial?: string } = {}) {
-  const apis = useApis()
-  const policies = usePolicies()
-  const run = useImportVersion()
-  const envs = useEnvs()
-  const saveBinding = useSaveBinding()
   const fetchUrl = useFetchContract()
   const [url, setUrl] = useState('')
   const [fetchErr, setFetchErr] = useState('')
@@ -35,31 +29,9 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
   const [ownerPick, setOwnerPick] = useState('')
   const [drag, setDrag] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
-  const navigate = useNavigate()
-  const [serverErr, setServerErr] = useState('')
 
-  // The teams you can publish for: yours (all of them for a platform admin). The service enforces it too.
-  const me = useCurrentUser()
-  const teams = useTeams()
-  const choices = useMemo(() => teams.filter((t) => !me.subject || me.admin || t.members.some((m) => m.subject === me.subject)), [teams, me.subject, me.admin])
-  const owner = choices.some((t) => t.slug === ownerPick) ? ownerPick : (choices[0]?.slug ?? '')
-
-  // Everything below is derived from the inputs, so there is nothing to keep in sync by hand.
-  const st = useMemo(() => {
-    const sp = parseSpec(text)
-    const slug = slugInput ?? slugify(sp.title)
-    const ex = apis.find((a) => a.slug === slug)
-    const errs = [...sp.errors]
-    if (text.trim() && sp.title && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) errs.push(['slug', 'Use lowercase letters, numbers and dashes.'])
-    const dup = !!(ex && sp.version && ex.versions.some((x) => x.v === sp.version))
-    if (dup) errs.push(['version', `${ex!.name} ${sp.version} already exists. Change info.version, for example to ${sp.version}.1.`])
-    const { fs, score, threshold } = applyPolicy(sp, policies[ex ? ex.owner : owner], policies.default)
-    if (threshold !== '' && score < Number(threshold)) errs.push(['policy', `Team policy blocks this import: score ${score} is below ${threshold}.`])
-    return { sp, slug, ex, errs, dup, fs, score, empty: !text.trim() }
-  }, [text, slugInput, owner, apis, policies])
-
-  const noTeam = !st.ex && !owner
-  const ok = !done && !st.empty && !st.errs.length && !noTeam
+  const { st, choices, owner, noTeam, ok: canImport, submit, pending, serverErr, setServerErr } = useContractImport(text, slugInput, ownerPick, fetched)
+  const ok = !done && canImport
   const loadFile = (f?: File) => {
     if (!f) return
     if (f.size > 2e6) return toast('That file is over 2 MB')
@@ -76,26 +48,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
   }
   const reset = () => { setUrl(''); setFetchErr(''); setFetched(''); setText(''); setFile(''); setSlugInput(null); setDone(null); setServerErr('') }
 
-  // First environment gets the server URL and one secret reference per security scheme, so the console works right away.
-  const autoBind = (slug: string, sp: ReturnType<typeof parseSpec>) => {
-    const env = envs[0]?.name
-    const url = baseUrlOf(sp.servers, fetched || undefined)
-    if (!env || !url) return
-    const creds = Object.fromEntries(sp.schemes.map((s) => [s, secretRef(slug, env, s)]))
-    saveBinding.mutate({ slug, b: { name: env, url, creds } })
-  }
-
-  const doImport = () => {
-    if (!ok) return
-    const { sp, slug, ex, fs, score } = st
-    const ops = sp.ops.map((o) => ({ ...o, stream: false }))
-    const fin: FindingRef[] = fs.map(([rule], i) => [rule, i % Math.max(1, ops.length)])
-    run.mutate(
-      { slug, owner: ex ? ex.owner : owner, name: sp.title!, desc: sp.desc || 'Imported contract.', v: sp.version!, auth: ['bearer'], ops, tags: sp.tags, fin, contract: text },
-      { onError: (e) => setServerErr(e.message), onSuccess: () => { setServerErr(''); if (!ex) autoBind(slug, sp)
-        ; setDone({ name: sp.title!, v: sp.version!, slug, owner: ex ? ex.owner : owner, created: !ex, fs, n: ops.length, score }); toast(ex ? 'New version imported as a draft' : 'API imported as a draft'); navigate(`/apis/${slug}/versions`) } },
-    )
-  }
+  const doImport = () => { if (ok) submit(setDone) }
 
   const hint = done ? 'It can’t change later.' : st.ex ? `Already exists: this adds a version to ${st.ex.name}.` : 'Lowercase letters, numbers and dashes. It can’t change later.'
   const why = done ? 'Imported. Use “Import another” for the next one.' : st.empty ? 'Add a contract to start.' : st.errs.length ? 'Fix the problems on the right, then it updates.' : noTeam ? 'Pick an owner team to continue.' : 'Valid. Ready to import.'
@@ -221,7 +174,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
               <span className="help">{st.ex && !done ? 'Kept from the existing API.' : noTeam ? <>You are not on any team yet. <Link to="/teams">Create one in Teams</Link>, or ask an owner to add you.</> : 'The team people ask when the docs are not enough.'}</span>
             </label>
           </div>
-          <div className="row"><Button  disabled={!ok} onClick={doImport}>Import as draft</Button><span className="help">{why}</span></div>
+          <div className="row"><Button  disabled={!ok} onClick={doImport}>{pending ? 'Importing…' : 'Import as draft'}</Button><span className="help">{why}</span></div>
         </div></section>
         <div className="stack" style={{ gap: 14, minWidth: 0 }}>{preview}</div>
       </div>

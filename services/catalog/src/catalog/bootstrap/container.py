@@ -165,6 +165,7 @@ from catalog.application.use_cases.versions import (
     ListVersions,
     RecordTestEvidence,
     TransitionVersion,
+    UpdateDraftVersion,
 )
 from catalog.application.use_cases.web_sessions import SessionPolicy, WebSessions
 from catalog.application.use_cases.workflow_runs import WorkflowRuns
@@ -279,6 +280,7 @@ class Container:
     rate_limiter: RateLimiter
     contract_fetch_rate_limit: int
     list_versions: ListVersions
+    update_draft_version: UpdateDraftVersion
     get_version: GetVersion
     transition_version: TransitionVersion
     record_test_evidence: RecordTestEvidence
@@ -398,6 +400,7 @@ def _assemble(
         contract_fetch_rate_limit=proxy.policy.rate_per_contract_fetch_per_minute,
         list_versions=ListVersions(apis, versions),
         get_version=GetVersion(versions),
+        update_draft_version=UpdateDraftVersion(uow_factory, validator, lint_policies),
         transition_version=transition_version,
         record_test_evidence=record_test_evidence,
         compare_versions=CompareVersions(versions),

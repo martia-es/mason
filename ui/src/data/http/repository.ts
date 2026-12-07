@@ -179,6 +179,9 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       const r = await client.post<{ source_url: string; contract: unknown }>('/contracts/fetch', { url })
       return { sourceUrl: r.source_url, text: JSON.stringify(r.contract, null, 2) }
     },
+    async updateDraftVersion(slug, v, contract, expectedHash) {
+      await client.put(`/apis/${slug}/versions/${encodeURIComponent(v)}/contract`, { contract_yaml: contract, expected_sha256: expectedHash })
+    },
     async importVersion(i) {
       await client.post('/apis/import', { slug: i.slug, owner_team_id: i.owner, contract_yaml: i.contract })
       return loadOne(i.slug)

@@ -1,21 +1,25 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Card, Chip, Empty, Select } from '../../components/ui'
-import { canEvolve, useDeployments, useDrafts, useEnvs, useOpenDraft, usePromote } from '../../data/queries'
+import { canEditDraftVersion, canEvolve, useDeployments, useDrafts, useEnvs, useOpenDraft, usePromote } from '../../data/queries'
 import { compareVersions } from '../../domain/drafts'
 import type { Api, DraftDetail, Version } from '../../domain/types'
 import { Button, buttonClass } from '@martia_es/react'
 
-/** Opens an editable working copy of a published version, to evolve its contract. */
+/** One editing action: continue an unpublished version or evolve a published contract. */
 export function EditContractButton({ api, version }: { api: Api; version: Version }) {
   const open = useOpenDraft()
   const go = useNavigate()
-  if (!canEvolve() || (version.status !== 'published' && version.status !== 'deprecated')) return null
+  const unpublished = version.status === 'draft'
+  if (unpublished ? !canEditDraftVersion() : !canEvolve() || !['published', 'deprecated'].includes(version.status)) return null
   return (
     <Button variant="outline" size="sm" disabled={open.isPending}
-      title="A version never changes: this opens a draft you can edit and publish as a new version"
-      onClick={() => open.mutate({ slug: api.slug, base: version.v }, { onSuccess: (d) => go(`/apis/${api.slug}/drafts/${(d as DraftDetail).id}`) })}>
-      Edit contract…
+      title={unpublished ? `Edit draft ${version.v}` : `Edit ${version.v} in a new draft`}
+      onClick={() => {
+        if (unpublished) go(`/apis/${api.slug}/versions/${encodeURIComponent(version.v)}/edit`)
+        else open.mutate({ slug: api.slug, base: version.v }, { onSuccess: (d) => go(`/apis/${api.slug}/drafts/${(d as DraftDetail).id}`) })
+      }}>
+      Edit
     </Button>
   )
 }

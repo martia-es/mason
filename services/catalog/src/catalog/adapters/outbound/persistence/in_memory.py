@@ -97,10 +97,34 @@ class InMemoryApiVersionRepository:
             raise VersionAlreadyExists(f"{key[0]}@{key[1]}")
         self._items[key] = version
 
+    def save_draft(self, version: ApiVersion, expected_sha256: str) -> None:
+        from catalog.domain.exceptions import InvalidDraft
+
+        current = self.get(version.api_slug, version.version)
+        if current is None or current.lifecycle is not Lifecycle.DRAFT:
+            raise InvalidDraft("Only an unpublished draft version can be edited")
+        if current.contract_sha256 != expected_sha256:
+            raise InvalidDraft("The draft changed since you opened it. Reload before saving")
+        self._items[(version.api_slug, version.version)] = version
+
+    def _require_same_contract(self, version: ApiVersion) -> ApiVersion:
+        from catalog.domain.exceptions import InvalidDraft
+
+        current = self.get(version.api_slug, version.version)
+        if current is None or current.contract_sha256 != version.contract_sha256:
+            raise InvalidDraft("The contract changed. Reload before continuing")
+        return current
+
     def save_lifecycle(self, version: ApiVersion) -> None:
+        self._require_same_contract(version)
         self._items[(version.api_slug, version.version)] = version
 
     def save_test_evidence(self, version: ApiVersion) -> None:
+        from catalog.domain.exceptions import InvalidDraft
+
+        current = self._require_same_contract(version)
+        if current.lifecycle is not Lifecycle.DRAFT:
+            raise InvalidDraft("CI evidence can only be recorded for an unpublished draft")
         self._items[(version.api_slug, version.version)] = version
 
     def get(self, api_slug: str, version: str) -> ApiVersion | None:

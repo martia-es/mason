@@ -27,7 +27,7 @@ function ConsoleView({ slug }: { slug?: string }) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [editEnv, setEditEnv] = useState('')
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(params.get('q') ?? '')
   const [method, setMethod] = useState('')
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(apis.map((x) => x.slug)))
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})

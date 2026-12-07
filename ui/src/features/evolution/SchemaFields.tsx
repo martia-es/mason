@@ -12,7 +12,7 @@ export function SchemaFields({ doc, find, onChange }: { doc: Doc; find: (d: Doc)
   const [open, setOpen] = useState<string | undefined>()
   const found = objectSchema(doc, find(doc))
   if (!found) {
-    return <p className="help">This schema isn’t a plain object (it is a list of values, a union, or missing). Change it in the <b>Code</b> tab.</p>
+    return <p className="help">This schema isn’t a plain object (it is a list of values, a union, or missing). It can’t be edited here.</p>
   }
   const mutate = (fn: (schema: Record<string, unknown>) => void) =>
     onChange(edit(doc, (d) => { const s = objectSchema(d, find(d)); if (s) fn(s.schema) }))

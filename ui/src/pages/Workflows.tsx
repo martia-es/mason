@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Chip, Select } from '../components/ui'
 import { repo } from '../data/repository'
 import type { Workflow, WorkflowRun, WorkflowStep } from '../data/repository'
@@ -35,6 +35,12 @@ export default function Workflows() {
     setRows(data)
   }
   useEffect(() => { void reload() }, [])
+  // The catalog links straight to one workflow (`?id=`) or to a blank one (`?new=1`).
+  const [params] = useSearchParams()
+  const wanted = params.get('id')
+  const blank = params.get('new') === '1'
+  useEffect(() => { if (blank) open() }, [blank])
+  useEffect(() => { const w = rows.find((r) => r.id === wanted); if (w && selected !== w.id) open(w) }, [rows, wanted])
   const options = useMemo(() => apis.flatMap((api) => api.ops.map((op) => ({
     api: api.slug, apiName: api.name, id: op.operationId ?? `${op.method.toLowerCase()}_${op.path.replace(/[^a-zA-Z0-9]+/g, '_')}`,
     label: `${op.method} ${op.path} · ${op.summary || 'Untitled operation'}`,

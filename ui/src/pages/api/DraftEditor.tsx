@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { Banner, Card, Chip, Empty, cx } from '../../components/ui'
+import { Banner, Card, Chip, Empty } from '../../components/ui'
 import { ModalActions, closeModal, openModal } from '../../components/overlay'
 import { useDiscardDraft, useDraft, usePublishDraft, useSaveDraft } from '../../data/queries'
 import { compareVersions, countBySeverity, declaredVersion, withVersion } from '../../domain/drafts'
@@ -9,8 +9,8 @@ import type { TestEvidence } from '../../data/repository'
 import { parseDoc, stringify } from '../../domain/contractEdit'
 import { ChangeList } from '../../features/evolution/ChangeList'
 import { Txt } from '../../features/evolution/Txt'
-import { VisualEditor } from '../../features/evolution/VisualEditor'
-import { Button } from '@martia_es/react'
+import { ContractWorkspace, EDIT_MODES, type EditMode } from '../../features/evolution/ContractWorkspace'
+import { Button, Segmented } from '@martia_es/react'
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
 const LABEL: Record<SaveState, string> = { saved: 'All changes saved', dirty: 'Unsaved changes…', saving: 'Saving…', error: 'Not saved' }
@@ -80,7 +80,7 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
   const [state, setState] = useState<SaveState>('saved')
   const [problem, setProblem] = useState('')
   const [ciReport, setCiReport] = useState('')
-  const [mode, setMode] = useState<'visual' | 'code'>('visual')
+  const [mode, setMode] = useState<EditMode>('visual')
   const timer = useRef<number | undefined>(undefined)
   const latest = useRef(0)
 
@@ -132,24 +132,12 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
         <Button variant="outline" className="danger" disabled={discard.isPending}
           onClick={() => openModal(<ConfirmDiscard base={base} onConfirm={() => discard.mutate({ slug: a.slug, id }, { onSuccess: () => done(`/apis/${a.slug}/versions`) })} />)}>Discard draft</Button>
       </div>
-      <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: 'minmax(0,1.7fr) minmax(300px,1fr)' }}>
+      <div className="stack" style={{ gap: 18 }}>
         <div className="stack" style={{ gap: 10, minWidth: 0 }}>
-          <div className="seg martia-seg" role="tablist" aria-label="How to edit" style={{ alignSelf: 'flex-start' }}>
-            <button role="tab" aria-selected={mode === 'visual'} className={cx('martia-seg__item', mode === 'visual' && 'on')} onClick={() => setMode('visual')}>Visual</button>
-            <button role="tab" aria-selected={mode === 'code'} className={cx('martia-seg__item', mode === 'code' && 'on')} onClick={() => setMode('code')}>Code</button>
-          </div>
-          {mode === 'visual' ? (
-            doc ? <VisualEditor doc={doc} changes={analysis.changes} onChange={(next) => edit(stringify(next))} />
-              : <Banner kind="info">The visual editor needs the contract as JSON. It is YAML or isn’t valid yet: fix it in the <b>Code</b> tab.</Banner>
-          ) : (
-            <section className="card martia-card martia-card--flush">
-              <textarea className="martia-textarea mono" aria-label="Contract (JSON or YAML)" value={text} spellCheck={false} wrap="off"
-                onChange={(e) => edit(e.target.value)}
-                style={{ width: '100%', minHeight: '70vh', border: 0, resize: 'vertical', whiteSpace: 'pre', overflow: 'auto', fontSize: 13, lineHeight: 1.5 }} />
-            </section>
-          )}
+          <div style={{ maxWidth: '100%', overflowX: 'auto' }}><Segmented aria-label="How to edit" value={mode} onChange={setMode} options={EDIT_MODES} /></div>
+          <ContractWorkspace text={text} mode={mode} onMode={setMode} changes={analysis.changes} onChange={edit} />
         </div>
-        <div className="stack" style={{ gap: 14, minWidth: 0 }}>
+        <div className="draft-review">
           {problem && <Banner kind="bad"><b>Action blocked.</b> {problem}</Banner>}
           {analysis.errors.length > 0 && (
             <Banner kind="bad"><b>Not a valid OpenAPI 3.1 document yet.</b>

@@ -2,6 +2,7 @@ from typing import Annotated, Any
 
 import yaml
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 
 from catalog.adapters.inbound.http.dependencies import current_principal
 from catalog.adapters.inbound.http.dependencies import use_cases as _c
@@ -165,6 +166,36 @@ def get_version(slug: str, version: str, request: Request, who: Who) -> VersionD
         return VersionDetail.from_domain(found)
     except (ApiNotFound, VersionNotFound) as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Version not found") from e
+
+
+class DraftVersionUpdate(BaseModel):
+    contract_yaml: str
+    expected_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.put("/apis/{slug}/versions/{version}/contract", response_model=VersionDetail)
+def update_draft_version(
+    slug: str, version: str, body: DraftVersionUpdate, request: Request, who: Who
+) -> VersionDetail:
+    try:
+        cases = _c(request)
+        cases.access.require_api_writer(who, slug)
+        try:
+            contract = yaml.safe_load(body.contract_yaml)
+        except yaml.YAMLError as error:
+            raise InvalidContract([str(error)]) from error
+        if not isinstance(contract, dict):
+            raise InvalidContract(["The contract must be a YAML or JSON object"])
+        result = cases.update_draft_version.execute(slug, version, contract, body.expected_sha256)
+        return VersionDetail.from_domain(result)
+    except (ApiNotFound, VersionNotFound) as e:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Version not found") from e
+    except InvalidContract as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, {"errors": e.errors}) from e
+    except BreakingChange as e:
+        raise breaking_conflict(e) from e
+    except DomainError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
 
 
 @router.post("/apis/{slug}/versions/{version}/lifecycle", response_model=VersionSummary)

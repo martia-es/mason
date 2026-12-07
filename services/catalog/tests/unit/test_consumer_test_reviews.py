@@ -21,8 +21,14 @@ class FakeAccess:
 
 def case(n: int) -> ConsumerTestCase:
     return ConsumerTestCase(
-        id=f"case-{n}", api_slug="orders", submitted_by="carol", method="GET",
-        path="/orders/{id}", request={}, expected_status=200, expected_body={},
+        id=f"case-{n}",
+        api_slug="orders",
+        submitted_by="carol",
+        method="GET",
+        path="/orders/{id}",
+        request={},
+        expected_status=200,
+        expected_body={},
         created_at=datetime.now(UTC),
     )
 

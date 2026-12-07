@@ -1,3 +1,4 @@
+import { parse } from 'yaml'
 /**
  * Edits an OpenAPI document in place, one targeted change at a time, so everything the editor does not
  * understand (extensions, examples, callbacks…) survives. Every function mutates the document it is given:
@@ -15,10 +16,10 @@ export const edit = (doc: Doc, fn: (d: Doc) => void): Doc => {
   return copy
 }
 
-/** Parses the editor text when it is a JSON object; undefined for YAML or broken text. */
+/** Parses a contract written as JSON or YAML; undefined when it is not an object. */
 export function parseDoc(text: string): Doc | undefined {
   try {
-    const v = JSON.parse(text)
+    const v = parse(text)
     return v && typeof v === 'object' && !Array.isArray(v) ? v : undefined
   } catch {
     return undefined

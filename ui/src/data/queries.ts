@@ -227,10 +227,27 @@ export const useGeneratedContract = (request: Record<string, unknown> | undefine
     staleTime: Infinity,
   })
 
+export const useGenerateContract = () =>
+  useMutation({ mutationFn: (request: Record<string, unknown>) => need(repo().designer, 'The guided designer').generate(request) })
+
 /** Semantic diff between two versions. Both are immutable once imported, so the result never goes stale. */
 export const useVersionDiff = (slug: string, from: string, to: string) =>
   useQuery({ queryKey: ['diff', slug, from, to], queryFn: () => repo().versionDiff!(slug, from, to), enabled: !!repo().versionDiff && from !== to, staleTime: Infinity })
 
-/** A version's contract as canonical JSON. Versions never change after import, so it is cached for good. */
-export const useVersionContract = (slug: string, v: string) =>
-  useQuery({ queryKey: ['contract', slug, v], queryFn: () => repo().versionContract!(slug, v), enabled: !!repo().versionContract })
+/** Published contracts are immutable; a draft's new hash gets a fresh cache entry. */
+export const useVersionContract = (slug: string, v: string) => {
+  const hash = useApi(slug)?.versions.find((version) => version.v === v)?.contractSha256
+  return useQuery({ queryKey: ['contract', slug, v, hash], queryFn: () => repo().versionContract!(slug, v), enabled: !!repo().versionContract })
+}
+export const canEditDraftVersion = () => Boolean(repo().versionContract && repo().updateDraftVersion)
+export const useUpdateDraftVersion = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { slug: string; version: string; text: string; expectedHash: string }) =>
+      need(repo().updateDraftVersion, 'Draft editing')(input.slug, input.version, input.text, input.expectedHash),
+    onSuccess: () => {
+      toast('Draft saved')
+      for (const key of [qk.apis, ['contract'], qk.audit]) void qc.invalidateQueries({ queryKey: key })
+    },
+  })
+}

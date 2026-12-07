@@ -6,7 +6,7 @@ import { sha } from '../../domain/format'
 import { NEXT, NEXT_VERB, STATUS, STATUS_ORDER, findings, score } from '../../domain/rules'
 import type { Api } from '../../domain/types'
 import { ContractDiff } from '../../features/evolution/ContractDiff'
-import { DeploymentsCard, DraftsCard, EditContractButton } from '../../features/evolution/EvolutionPanels'
+import { DeploymentsCard, DraftsCard } from '../../features/evolution/EvolutionPanels'
 import { Button, buttonClass } from '@martia_es/react'
 
 export default function Versions() {
@@ -48,8 +48,7 @@ export default function Versions() {
             <div className="row wrap">
               <h2 className="mono" style={{ fontSize: 22 }}>{sel.v}</h2>{!first && <StatusChip status={sel.status} />}<span className="sp" />
               <Link className={buttonClass({ variant: 'outline', size: 'sm' })} to={`${root}/try?v=${sel.v}`}>Preview endpoints</Link>
-              <EditContractButton api={a} version={sel} />
-              {nx && !first && <Button size="sm" onClick={() => openModal(<StatusDialog api={a} version={sel} />)}>{NEXT_VERB[nx]}…</Button>}
+              {nx && !first && <Button size="sm" onClick={() => openModal(<StatusDialog api={a} version={sel} />, { standalone: true })}>{NEXT_VERB[nx]}…</Button>}
             </div>
             {!first && (
             <div className="stack" style={{ gap: 6 }}>

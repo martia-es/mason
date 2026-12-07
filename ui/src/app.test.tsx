@@ -101,26 +101,24 @@ describe('import from a URL', () => {
     const contract = JSON.stringify({ openapi: '3.1.0', info: { title: 'Pets', version: '1.0.0' }, paths: { '/pets': { get: { summary: 'List pets' } } } })
     setRepository({ ...repo, fetchContract: async (url) => ({ sourceUrl: url.replace('/docs', '/openapi.json'), text: contract }) })
     await open('/new')
-    await user.click(await screen.findByRole('button', { name: 'Import a contract' }))
-    await user.click(await screen.findByRole('button', { name: 'From URL' }))
+    await user.click(await screen.findByRole('radio', { name: 'From URL' }))
     const fetchBtn = screen.getByRole('button', { name: 'Fetch' })
     expect(fetchBtn).toBeDisabled()
     await user.type(screen.getByLabelText('Contract URL'), 'https://x.io/docs')
     await user.click(fetchBtn)
     expect(await screen.findByText('https://x.io/openapi.json')).toBeInTheDocument()
     expect(await screen.findByText('List pets')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Import as draft' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeEnabled()
   })
 
   it('shows the service error and keeps nothing loaded', async () => {
     const user = userEvent.setup()
     await open('/new')
-    await user.click(await screen.findByRole('button', { name: 'Import a contract' }))
-    await user.click(await screen.findByRole('button', { name: 'From URL' }))
+    await user.click(await screen.findByRole('radio', { name: 'From URL' }))
     await user.type(screen.getByLabelText('Contract URL'), 'https://x.io/docs')
     await user.click(screen.getByRole('button', { name: 'Fetch' }))
     expect(await screen.findByText(/needs the catalog service/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Import as draft' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeDisabled()
   })
 })
 
@@ -128,9 +126,9 @@ describe('new API: one design mode', () => {
   it('designs without mode tabs, and keeps requests and models in the same editor', async () => {
     const user = userEvent.setup()
     await open('/new')
-    // No mode tabs: the designer is the page, and importing is one button away.
-    expect(screen.queryByRole('group', { name: 'How to create it' })).not.toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Import a contract' })).toBeInTheDocument()
+    // Sources share one workspace; editing requests and models stays in the design source.
+    expect(await screen.findByRole('radiogroup', { name: 'Contract source' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Design' })).toHaveAttribute('aria-checked', 'true')
 
     await user.type(screen.getByPlaceholderText('Shipping Labels'), 'Labels')
     await user.click(screen.getAllByRole('button', { name: '+ New request' })[0])
@@ -153,7 +151,7 @@ describe('new API: one design mode', () => {
     await user.click(within(list).getByRole('button', { name: /\/labels/ }))
     await user.click(screen.getByRole('button', { name: 'responses' }))
     expect(screen.getByRole('button', { name: 'Response model' })).toHaveTextContent('Labels200')
-    expect(screen.getByRole('button', { name: 'Review and import' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeEnabled()
   })
 
   it('renaming a model updates the request that uses it', async () => {
@@ -215,8 +213,7 @@ describe('new API: owner team', () => {
 
   async function paste(user: ReturnType<typeof userEvent.setup>) {
     await open('/new')
-    await user.click(await screen.findByRole('button', { name: 'Import a contract' }))
-    await user.click(await screen.findByRole('button', { name: 'Paste text' }))
+    await user.click(await screen.findByRole('radio', { name: 'Paste text' }))
     await user.click(screen.getByPlaceholderText(/openapi: 3\.1\.0/))
     await user.paste(contract)
   }
@@ -233,7 +230,7 @@ describe('new API: owner team', () => {
     })
     await paste(user)
     expect(await screen.findByRole('button', { name: 'Owner team' })).toHaveTextContent('Sales · sales')
-    await user.click(screen.getByRole('button', { name: 'Import as draft' }))
+    await user.click(screen.getByRole('button', { name: 'Create draft' }))
     await waitFor(() => expect(calls).toEqual(['sales']))
   })
 
@@ -242,6 +239,6 @@ describe('new API: owner team', () => {
     setRepository({ ...createMemoryRepository(), listApis: async () => [], listTeams: async () => [] })
     await paste(user)
     expect(await screen.findByText(/You are not on any team yet/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Import as draft' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Create draft' })).toBeDisabled()
   })
 })

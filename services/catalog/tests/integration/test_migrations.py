@@ -70,7 +70,7 @@ def test_operation_index_migration_backfills_existing_versions(pg_engine: Engine
             )
 
 
-def test_a_stored_contract_cannot_be_changed_even_with_raw_sql(clean_pg: Engine) -> None:
+def test_a_published_contract_cannot_be_changed_even_with_raw_sql(clean_pg: Engine) -> None:
     api_id, version_id = uuid.uuid4(), uuid.uuid4()
     with clean_pg.begin() as c:
         c.execute(
@@ -83,12 +83,13 @@ def test_a_stored_contract_cannot_be_changed_even_with_raw_sql(clean_pg: Engine)
         c.execute(
             text(
                 "INSERT INTO api_version (id, api_id, version, contract, contract_sha256,"
-                " lifecycle, created_at) VALUES (:v, :a, '1.0.0', '{\"a\": 1}', 'abc', 'draft', now())"
+                " lifecycle, created_at) VALUES (:v, :a, '1.0.0', '{\"a\": 1}', 'abc', 'published', now())"
             ),
             {"v": version_id, "a": api_id},
         )
     for column, value in [
         ("contract", "'{\"a\": 2}'"),
+        ("lifecycle", "'draft'"),
         ("contract_sha256", "'zzz'"),
         ("version", "'9.9.9'"),
         ("created_at", "now() + interval '1 day'"),

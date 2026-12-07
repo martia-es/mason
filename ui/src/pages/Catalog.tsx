@@ -1,13 +1,15 @@
-import { useMemo, useRef } from 'react'
-import { Link, NavLink, useSearchParams } from 'react-router-dom'
-import { Icon, StatusChip, cx } from '../components/ui'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Chip, Icon, Method, StatusChip, cx } from '../components/ui'
 import { toast } from '../components/overlay'
 import { useMyApis } from '../data/attention'
 import { useApis, useDeletedApis, useDeps, useRestoreApi, useTeams } from '../data/queries'
+import { repo, type Workflow } from '../data/repository'
 import { DEPT } from '../data/seed'
 import { updatedOn } from '../domain/format'
 import { STATUS, shown } from '../domain/rules'
 import type { Api, Status, Team } from '../domain/types'
+import { endpointHits, hitKey } from '../features/console/model'
 import { Crumb } from '../layout/AppShell'
 import { useHotkey } from '../lib/hooks'
 import { Button, buttonClass } from '@martia_es/react'
@@ -107,22 +109,28 @@ export default function Catalog() {
   const schemes = [...new Set(apis.flatMap((a) => a.auth))].sort()
   const anyFilter = Number(onlyMine) + statuses.length + picked.length + auths.length > 0
 
+  const [workflows, setWorkflows] = useState<Workflow[]>([])
+  useEffect(() => { void repo().workflows?.list().then(setWorkflows, (e: Error) => toast(e.message)) }, [])
+  const flows = workflows.filter((w) =>
+    (!needle || `${w.name} ${w.description} ${w.owner_team_id ? label(w.owner_team_id) : ''}`.toLowerCase().includes(needle)) &&
+    (!onlyMine || w.can_edit !== false) && (!picked.length || picked.includes(w.owner_team_id ?? '')))
+  // Operations only show up as search results: listing all of them would bury the catalog.
+  const operations = needle ? endpointHits(apis, undefined, null, q, '') : []
+
   return (
     <>
       <Crumb items={[{ label: 'Catalog' }]} />
       <div className="cat">
         <div className="cat__head">
           <div><h1>Catalog</h1><p className="muted">Everything the organisation publishes, in one place.</p></div>
-          <Link className={buttonClass({ variant: 'primary' })} to="/new">{Icon.plus()} New API</Link>
+          <span className="row">
+            <Link className={buttonClass({ variant: 'outline' })} to="/workflows?new=1">{Icon.plus()} New workflow</Link>
+            <Link className={buttonClass({ variant: 'primary' })} to="/new">{Icon.plus()} New API</Link>
+          </span>
         </div>
-        <nav className="tabs catalog-tabs martia-tabs martia-tabs--underline" aria-label="Catalog sections">
-          <NavLink to="/catalog" end className={({ isActive }) => cx('martia-tab', isActive && !trash && 'on')}>APIs<em>{apis.length}</em></NavLink>
-          <NavLink to="/endpoints" className={({ isActive }) => cx('martia-tab', isActive && 'on')}>Operations<em>{apis.reduce((n, a) => n + a.ops.length, 0)}</em></NavLink>
-          <NavLink to="/workflows" className={({ isActive }) => cx('martia-tab', isActive && 'on')}>Workflows</NavLink>
-        </nav>
         <label className="bigsearch">
           {Icon.search()}
-          <input ref={input} placeholder="Search by name, description, team or person" value={q} onChange={(e) => patch('q', e.target.value)} autoComplete="off" />
+          <input ref={input} placeholder="Search APIs, operations and workflows" value={q} onChange={(e) => patch('q', e.target.value)} autoComplete="off" />
           <span className="kbd">/</span>
         </label>
         <div className="cat__body">
@@ -154,12 +162,30 @@ export default function Catalog() {
                   <div className="card martia-card martia-card--flush"><div className="empty martia-empty">
                     <h3>No APIs match your filters.</h3>
                     <p className="muted">Try another status or team, or clear the search.</p>
-                    <div className="row">
-                      <Button variant="outline" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
-                      <Link className={buttonClass({ variant: 'ghost' })} to={`/endpoints${q ? `?q=${encodeURIComponent(q)}` : ''}`}>Search operations instead</Link>
-                    </div>
+                    <Button variant="outline" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
                   </div></div>
                 )}
+                {flows.length > 0 && <>
+                  <h2 className="cat__section">Workflows <span className="faint">{flows.length}</span></h2>
+                  <div className="cgrid">{flows.map((w) => (
+                    <article key={w.id} className="ccard">
+                      <div className="ccard__top"><h3><Link className="stretch" to={`/workflows?id=${encodeURIComponent(w.id)}`}>{w.name}</Link></h3><Chip cls="c-grey">{w.status === 'active' ? 'Active' : 'Draft'}</Chip></div>
+                      <p>{w.description}</p>
+                      <div className="ccard__foot"><span className="ell">{w.owner_team_id ? label(w.owner_team_id) : ''}</span><span>{w.steps.length} {w.steps.length === 1 ? 'node' : 'nodes'}</span></div>
+                    </article>
+                  ))}</div>
+                </>}
+                {operations.length > 0 && <>
+                  <h2 className="cat__section">Operations <span className="faint">{operations.length}</span></h2>
+                  <div className="card martia-card martia-card--flush">
+                    {operations.slice(0, 10).map((h) => (
+                      <Link key={hitKey(h)} className="op-row" to={`/apis/${h.a.slug}/try?sel=${encodeURIComponent(hitKey(h))}`}>
+                        <Method m={h.o.method} /><span className="mono ell">{h.o.path}</span><span className="muted ell grow">{h.o.summary}</span><span className="faint small">{h.a.name}</span>
+                      </Link>
+                    ))}
+                  </div>
+                  {operations.length > 10 && <Link className={buttonClass({ variant: 'ghost' })} to={`/endpoints?q=${encodeURIComponent(q)}`}>See all {operations.length} operations</Link>}
+                </>}
               </>
             )}
           </section>

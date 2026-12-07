@@ -34,7 +34,8 @@ describe('edit', () => {
   })
   it('reads JSON objects only', () => {
     expect(C.parseDoc('{"a":1}')).toEqual({ a: 1 })
-    expect([C.parseDoc('a: 1'), C.parseDoc('[1]'), C.parseDoc('null')]).toEqual([undefined, undefined, undefined])
+    expect(C.parseDoc('a: 1')).toEqual({ a: 1 })
+    expect([C.parseDoc('a: ['), C.parseDoc('[1]'), C.parseDoc('null')]).toEqual([undefined, undefined, undefined])
   })
 })
 
