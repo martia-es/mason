@@ -64,7 +64,7 @@ describe('consumer tests', () => {
     await user.click(ops[ops.length - 1])
     for (const input of screen.queryAllByRole('textbox')) if (input.tagName === 'INPUT' && !(input as HTMLInputElement).value && !input.getAttribute('aria-label')) await user.type(input, 'fixture-1')
     await user.click(screen.getByRole('button', { name: 'Save for review' }))
-    expect(await screen.findByText('To review', { selector: '.chip' })).toBeInTheDocument()
+    expect(await screen.findByText('To review', { selector: '.martia-badge' })).toBeInTheDocument()
     expect(screen.queryByText('New consumer test')).not.toBeInTheDocument()
     expect(submitted).toHaveLength(1)
   })
@@ -114,7 +114,7 @@ describe('consumer tests', () => {
     await user.click(within(request).getByRole('button', { name: '+ Add item' }))
     expect(within(request).getAllByLabelText('tags[].id')).toHaveLength(2)
     await user.click(screen.getByRole('button', { name: 'Save for review' }))
-    await screen.findByText('To review', { selector: '.chip' })
+    await screen.findByText('To review', { selector: '.martia-badge' })
     expect(JSON.stringify(submitted[0])).toContain('from-form')
   })
 
@@ -142,7 +142,7 @@ describe('consumer tests', () => {
     await user.click(screen.getByRole('button', { name: 'Save & add another' }))
     expect(await screen.findByText(/Saved\. Change what differs/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save for review' }))
-    expect(await screen.findAllByText('To review', { selector: '.chip' })).toHaveLength(2)
+    expect(await screen.findAllByText('To review', { selector: '.martia-badge' })).toHaveLength(2)
     expect(submitted.map((s) => s.path)).toEqual([submitted[0].path, submitted[0].path])
   })
 
@@ -154,7 +154,7 @@ describe('consumer tests', () => {
     await user.click(await screen.findByRole('button', { name: 'Duplicate' }))
     expect(screen.getByRole('button', { name: 'Endpoint' })).toHaveTextContent('/payments')
     await user.click(screen.getByRole('button', { name: 'Save for review' }))
-    await screen.findByText('To review', { selector: '.chip' })
+    await screen.findByText('To review', { selector: '.martia-badge' })
     expect(JSON.stringify(submitted[0].expected_body)).toContain('dup')
   })
 
@@ -165,7 +165,7 @@ describe('consumer tests', () => {
     await open('/apis/payments/consumer-tests')
     await user.click(await screen.findByLabelText('Select all shown tests'))
     await user.click(screen.getByRole('button', { name: 'Approve 3' }))
-    expect(await screen.findAllByText('Approved', { selector: '.chip' })).toHaveLength(3)
+    expect(await screen.findAllByText('Approved', { selector: '.martia-badge' })).toHaveLength(3)
   })
 
   it('opens on the review queue when coming from the notification', async () => {
@@ -173,6 +173,6 @@ describe('consumer tests', () => {
     withConsumerTests([pendingCase, { ...pendingCase, id: 'a', approved: true }])
     await open('/apis/payments/consumer-tests?filter=pending')
     expect(await screen.findByRole('tab', { name: /To review/, selected: true })).toBeInTheDocument()
-    expect(screen.queryByText('Approved', { selector: '.chip' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Approved', { selector: '.martia-badge' })).not.toBeInTheDocument()
   })
 })

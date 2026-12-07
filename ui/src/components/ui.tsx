@@ -2,7 +2,7 @@ import { Children, Fragment, isValidElement, useMemo, type CSSProperties, type R
 import { Picker, type PickerItem } from './Picker'
 import { STATUS, scoreCls } from '../domain/rules'
 import type { Status } from '../domain/types'
-import { tone } from '../domain/format'
+import { Badge, Banner as DsBanner, MethodBadge, type Severity, type Tone } from '@martia_es/react'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
@@ -63,30 +63,43 @@ export const Icon = {
   nav: (d: ReactNode) => svg(17, 20, 1.7, d, true),
 }
 
+/** Clases de color de Mason (c-*, bad, tone-*) traducidas a los tonos de la librería. */
+const CHIP_TONE: Record<string, Tone> = {
+  'c-grey': 'neutral', 'c-sand': 'warn', 'c-rose': 'err', 'c-mint': 'accent', 'c-peach': 'err', 'c-sky': 'neutral', 'c-lilac': 'neutral',
+  bad: 'err', 'tone-ok': 'ok', 'tone-warn': 'warn',
+}
+const STATUS_TONE: Record<Status, Tone> = { draft: 'neutral', published: 'accent', deprecated: 'warn', retired: 'neutral' }
+
 export function StatusChip({ status }: { status: Status }) {
-  const s = STATUS[status]
-  return <span className={cx('chip st', s.cls)}>{s.label}</span>
+  return <Badge tone={STATUS_TONE[status]} size="sm" dot>{STATUS[status].label}</Badge>
 }
 
-export const Chip = ({ children, cls, mono, style, title }: { children: ReactNode; cls?: string; mono?: boolean; style?: CSSProperties; title?: string }) => (
-  <span className={cx('chip', cls, mono && 'mono')} style={style} title={title}>{children}</span>
-)
-export const TagChip = ({ tag }: { tag: string }) => <span className={cx('chip', tone(tag))}>{tag}</span>
+export const Chip = ({ children, cls, mono, style, title }: { children: ReactNode; cls?: string; mono?: boolean; style?: CSSProperties; title?: string }) => {
+  const tokens = (cls ?? '').split(/\s+/)
+  const toneKey = tokens.find((t) => t in CHIP_TONE)
+  return <Badge tone={toneKey ? CHIP_TONE[toneKey] : 'neutral'} size="sm" dot={tokens.includes('dot')} className={mono ? 'martia-mono' : undefined} style={style} title={title}>{children}</Badge>
+}
+export const TagChip = ({ tag }: { tag: string }) => <Badge size="sm">{tag}</Badge>
 
 export const Score = ({ n }: { n: number }) => <span className={cx('score', scoreCls(n))}>{n}</span>
 
-export const Method = ({ m, big }: { m: string; big?: boolean }) => <span className={cx(big ? 'mbig' : 'm', m)}>{m}</span>
+export const Method = ({ m, big }: { m: string; big?: boolean }) => <MethodBadge method={m} size={big ? 'lg' : 'sm'} dot={big} className={big ? undefined : 'mth'} />
 
 export function InfoTip({ text }: { text: string }) {
   return <span className="info-tip" role="img" aria-label={text} tabIndex={0} data-tip={text}>{Icon.info()}</span>
 }
 
-export function Banner({ kind, children }: { kind?: 'info' | 'warn' | 'bad'; children: ReactNode }) {
+const BANNER_TONE: Record<string, Severity> = { info: 'info', ok: 'ok', warn: 'warn', bad: 'err' }
+
+/** Si el contenido empieza por <b>, ese texto pasa a ser el título del aviso. */
+export function Banner({ kind, children }: { kind?: 'info' | 'ok' | 'warn' | 'bad'; children: ReactNode }) {
+  const nodes = Children.toArray(children)
+  const first = nodes[0]
+  const hasTitle = isValidElement<{ children?: ReactNode }>(first) && first.type === 'b'
   return (
-    <div className={cx('banner', kind)}>
-      {Icon.info()}
-      <div>{children}</div>
-    </div>
+    <DsBanner tone={BANNER_TONE[kind ?? 'info']} title={hasTitle ? first.props.children : undefined}>
+      {hasTitle ? nodes.slice(1) : children}
+    </DsBanner>
   )
 }
 

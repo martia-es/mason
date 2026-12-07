@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Card, Chip, Icon, Method, Score, Select, cx } from '../components/ui'
+import { Banner, Card, Chip, Icon, Method, Score, Select, cx } from '../components/ui'
 import { toast } from '../components/overlay'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { useApis, useEnvs, useFetchContract, useImportVersion, usePolicies, useSaveBinding, useTeams } from '../data/queries'
@@ -103,7 +103,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
 
   const preview = done ? (
     <>
-      <div className="banner ok">{Icon.info()}<div className="stack" style={{ gap: 2 }}><b>Imported as a draft.</b><span>{done.name} {done.v} was {done.created ? 'created' : 'added as a new version'}. Nothing is visible to consumers until you publish it.</span></div></div>
+      <Banner kind="ok"><b>Imported as a draft.</b> {done.name} {done.v} was {done.created ? 'created' : 'added as a new version'}. Nothing is visible to consumers until you publish it.</Banner>
       <Card title="What happened" action={<span className="faint small" style={{ fontWeight: 500 }}>all or nothing</span>}>
         <div className="b stack" style={{ gap: 10 }}>
           <div className="row"><span className="ck ok">✓</span>Valid OpenAPI 3.1 with {done.n} operations</div>
@@ -129,16 +129,16 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
   ) : (
     <>
       {serverErr && (
-        <div className="banner bad">{Icon.info()}<div className="stack" style={{ gap: 6 }}><b>The service refused this contract. Nothing was created.</b><span>{serverErr}</span></div></div>
+        <Banner kind="bad"><b>The service refused this contract. Nothing was created.</b> {serverErr}</Banner>
       )}
       {st.errs.length > 0 && (
-        <div className="banner bad">{Icon.info()}<div className="stack" style={{ gap: 6 }}>
+        <Banner kind="bad">
           <b>{st.errs.length} {st.errs.length === 1 ? 'problem' : 'problems'} to fix. Nothing will be created.</b>
           {st.errs.map((e, i) => <span key={i}><span className="mono">{e[0]}</span> · {e[1]}</span>)}
           {st.errs.some((e) => e[0] === 'openapi') && st.sp.ver && (
             <div className="row"><Button variant="danger" size="sm" onClick={() => { setText(upgradeTo31(text)); setDone(null) }}>Convert to 3.1</Button><span className="help">Only changes the version number. Syntax specific to 3.0, like nullable, may still need fixing.</span></div>
           )}
-        </div></div>
+        </Banner>
       )}
       <Card title="Checks" action={!st.errs.length && <Score n={st.score} />}>
         <div className="b stack" style={{ gap: 10 }}>
@@ -185,17 +185,17 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
               {src === 'url' ? (
                 <>
                   <div className="row" style={{ gap: 8 }}>
-                    <input className="input mono" style={{ flex: 1 }} type="url" value={url} placeholder="https://petstore3.swagger.io/api/v3/openapi.json" aria-label="Contract URL" autoComplete="off"
+                    <input className="martia-input mono" style={{ flex: 1 }} type="url" value={url} placeholder="https://petstore3.swagger.io/api/v3/openapi.json" aria-label="Contract URL" autoComplete="off"
                       onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadUrl()} />
                     <Button variant="outline" disabled={!url.trim() || fetchUrl.isPending} onClick={loadUrl}>{fetchUrl.isPending ? 'Fetching…' : 'Fetch'}</Button>
                   </div>
                   <span className="help">A link to the openapi.json or .yaml, or to its docs page (/docs, /swagger-ui). Mason finds the contract and shows it below before saving anything.</span>
-                  {fetchErr && <div className="banner bad">{Icon.info()}<span>{fetchErr}</span></div>}
+                  {fetchErr && <Banner kind="bad">{fetchErr}</Banner>}
                   {fetched && <div className="filec"><div className="stack" style={{ gap: 2, minWidth: 0 }}><b className="mono ell">{fetched}</b><span className="help">{fmtKB(text.length)} · {text.split('\n').length} lines</span></div></div>}
                 </>
               ) : src === 'paste' ? (
                 <>
-                  <textarea className="input mono" rows={13} spellCheck={false} placeholder={'openapi: 3.1.0\ninfo:\n  title: …'} value={text} onChange={(e) => { setText(e.target.value); setDone(null); setServerErr('') }} />
+                  <textarea className="martia-textarea mono" rows={13} spellCheck={false} placeholder={'openapi: 3.1.0\ninfo:\n  title: …'} value={text} onChange={(e) => { setText(e.target.value); setDone(null); setServerErr('') }} />
                   <div className="row"><Button variant="ghost" size="sm" onClick={() => { setText(SAMPLE); setFile(''); setSlugInput(null); setDone(null) }}>Load a sample</Button><span className="sp" /><span className="help">YAML or JSON</span></div>
                 </>
               ) : file ? (
@@ -213,7 +213,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
           </div>
           <div className="stack" style={{ gap: 14 }}>
             <div className="lbl">2 · Details</div>
-            <label className="f">Slug<input className="input mono" value={st.slug} onChange={(e) => setSlugInput(e.target.value)} placeholder="shipping-labels" autoComplete="off" /><span className="help">{hint}</span></label>
+            <label className="f">Slug<input className="martia-input mono" value={st.slug} onChange={(e) => setSlugInput(e.target.value)} placeholder="shipping-labels" autoComplete="off" /><span className="help">{hint}</span></label>
             <label className="f">Owner team
               <Select className="input" aria-label="Owner team" disabled={!!st.ex || !choices.length} value={st.ex ? st.ex.owner : owner} onChange={(e) => setOwnerPick(e.target.value)}>
                 {choices.map((t) => <option key={t.slug} value={t.slug}>{t.name} · {t.slug}</option>)}

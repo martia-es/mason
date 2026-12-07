@@ -371,14 +371,14 @@ function Editor({ api, seed, onClose }: { api: Api; seed?: { key: string; draft:
                 {params.map((name) => (
                   <label key={`p-${name}`} className="f">
                     <span>{name} <span className="faint">path</span></span>
-                    <input className={cx('input mono', !draft.pathParams[name]?.trim() && 'bad')} value={draft.pathParams[name] ?? ''}
+                    <input className={cx('martia-input mono', !draft.pathParams[name]?.trim() && 'bad')} value={draft.pathParams[name] ?? ''}
                       onChange={(e) => set({ pathParams: { ...draft.pathParams, [name]: e.target.value } })} />
                   </label>
                 ))}
                 {docQuery.map((p) => (
                   <label key={`q-${p.name}`} className="f" title={p.desc}>
                     <span>{p.name} <span className="faint">query{p.req ? '' : ' · optional'}</span></span>
-                    <input className="input mono" placeholder={p.type} value={draft.query[p.name] ?? ''} onChange={(e) => set({ query: { ...draft.query, [p.name]: e.target.value } })} />
+                    <input className="martia-input mono" placeholder={p.type} value={draft.query[p.name] ?? ''} onChange={(e) => set({ query: { ...draft.query, [p.name]: e.target.value } })} />
                   </label>
                 ))}
               </div>
@@ -400,7 +400,7 @@ function Editor({ api, seed, onClose }: { api: Api; seed?: { key: string; draft:
                   {statuses.map((r) => <option key={r.status} value={r.status}>{`${r.status} · ${r.description || 'No description'}`}</option>)}
                 </Select>
               ) : (
-                <input className={cx('input mono', problems.status && 'bad')} aria-label="Expected status" inputMode="numeric" value={draft.status}
+                <input className={cx('martia-input mono', problems.status && 'bad')} aria-label="Expected status" inputMode="numeric" value={draft.status}
                   onChange={(e) => set({ status: e.target.value })} style={{ width: 100 }} />
               )}
             </label>
@@ -414,7 +414,7 @@ function Editor({ api, seed, onClose }: { api: Api; seed?: { key: string; draft:
                   {capture.busy ? 'Sending…' : 'Fill from a real call'}
                 </Button>
                 {bindings.length > 1 ? (
-                  <select className="input" aria-label="Environment" value={env} onChange={(e) => setEnv(e.target.value)} style={{ height: 30, width: 'auto' }}>
+                  <select className="martia-select" aria-label="Environment" value={env} onChange={(e) => setEnv(e.target.value)} style={{ height: 30, width: 'auto' }}>
                     {bindings.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
                   </select>
                 ) : <span className="faint small">on {env}</span>}
@@ -461,7 +461,7 @@ function EndpointPicker({ ops, value, onChange }: { ops: Operation[]; value: str
         <>
           <div className="ct-picker-scrim" onClick={() => setOpen(false)} />
           <div className="ct-picker-pop">
-            <input className="input" autoFocus placeholder="Filter endpoints" aria-label="Filter endpoints" value={search}
+            <input className="martia-input" autoFocus placeholder="Filter endpoints" aria-label="Filter endpoints" value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); if (e.key === 'Enter' && shown[0]) choose(opKey(shown[0])) }} />
             <div role="listbox" aria-label="Endpoints">
@@ -515,7 +515,7 @@ function BodyEditor({ label, text, rows, problem, hint, onChange }: {
       </div>
       {asJson ? (
         <>
-          <textarea className={cx('input mono ct-json', problem && 'bad')} rows={Math.min(22, Math.max(6, text.split('\n').length + 1))} spellCheck={false} aria-label={label} aria-invalid={Boolean(problem)}
+          <textarea className={cx('martia-textarea mono ct-json', problem && 'bad')} rows={Math.min(22, Math.max(6, text.split('\n').length + 1))} spellCheck={false} aria-label={label} aria-invalid={Boolean(problem)}
             value={text} onChange={(e) => onChange(e.target.value)} />
           <span className="small" style={{ color: problem ? 'var(--danger)' : 'var(--faint)' }}>
             {problem ? `Invalid JSON: ${problem}` : text.trim() ? '' : 'Empty means no body'}

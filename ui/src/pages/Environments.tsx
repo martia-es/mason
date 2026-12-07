@@ -29,8 +29,8 @@ function AddEnvDialog() {
   return (
     <>
       <h3 style={{ fontSize: 16 }}>Add an environment</h3>
-      <label className="f">Name<input className="input mono" value={name} onChange={(e) => setName(e.target.value)} placeholder="qa" autoComplete="off" autoFocus /></label>
-      <label className="f">Description<input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What is this environment for?" autoComplete="off" /></label>
+      <label className="f">Name<input className="martia-input mono" value={name} onChange={(e) => setName(e.target.value)} placeholder="qa" autoComplete="off" autoFocus /></label>
+      <label className="f">Description<input className="martia-input" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What is this environment for?" autoComplete="off" /></label>
       <label className="f">Test console protection
         <Select className="input" value={policy} onChange={(e) => setPolicy(e.target.value as Policy)}>
           {Object.entries(ENV_POLICY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -141,7 +141,7 @@ export default function Environments() {
             <Card title="Settings">
               <div className="b stack" style={{ gap: 20 }}>
                 <label className="f">Description
-                  <input key={sel.name + sel.desc} className="input" defaultValue={sel.desc} placeholder="What is this environment for?" autoComplete="off"
+                  <input key={sel.name + sel.desc} className="martia-input" defaultValue={sel.desc} placeholder="What is this environment for?" autoComplete="off"
                     onBlur={(e) => e.target.value.trim() !== sel.desc && update.mutate({ name: sel.name, patch: { desc: e.target.value.trim() } })} />
                 </label>
                 <div className="stack" style={{ gap: 8 }}>

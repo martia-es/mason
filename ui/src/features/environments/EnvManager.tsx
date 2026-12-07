@@ -37,7 +37,7 @@ function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; bindin
           <span className="muted small">{env.desc || pol.text}</span>
         </div>
         <label className="f">Base URL
-          <input className={cx('input mono', urlErr && 'bad')} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.internal/v1" autoComplete="off" />
+          <input className={cx('martia-input mono', urlErr && 'bad')} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.internal/v1" autoComplete="off" />
           <span className="help">Requests from the console go only here, and only to operations in the contract. You can use variables, such as <span className="mono">https://{'{{HOST}}'}/v2</span>.</span>
           {urlErr && <span className="help b">{urlErr}</span>}
         </label>
@@ -46,7 +46,7 @@ function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; bindin
           {api.auth.map((s) => (
             <label key={s} className="f">
               <span className="row"><Chip cls="c-grey" mono>{s}</Chip></span>
-              <input className={cx('input mono', credErr[s] && 'bad')} value={creds[s] ?? ''} onChange={(e) => setCreds({ ...creds, [s]: e.target.value })} placeholder="env://MASON_SECRET_…" autoComplete="off" />
+              <input className={cx('martia-input mono', credErr[s] && 'bad')} value={creds[s] ?? ''} onChange={(e) => setCreds({ ...creds, [s]: e.target.value })} placeholder="env://MASON_SECRET_…" autoComplete="off" />
               {credErr[s] && <span className="help b">{credErr[s]}</span>}
             </label>
           ))}

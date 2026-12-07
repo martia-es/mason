@@ -90,7 +90,7 @@ export function StatusDialog({ api, version }: { api: Api; version?: Version }) 
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <legend style={{ fontWeight: 600, marginBottom: 4 }}>CI test report</legend>
           <label className="f">Contract SHA-256 *
-            <input className="input mono" required value={hash} onChange={(e) => setHash(e.target.value.trim())} placeholder="64 hex characters" spellCheck={false} />
+            <input className="martia-input mono" required value={hash} onChange={(e) => setHash(e.target.value.trim())} placeholder="64 hex characters" spellCheck={false} />
             <span className="help">From your CI run. Expected: <code className="mono">{publishVersion?.contractSha256}</code></span>
           </label>
           <div className="f">Covered operations *
@@ -107,10 +107,10 @@ export function StatusDialog({ api, version }: { api: Api; version?: Version }) 
           </div>
           <div className="row" style={{ gap: 12 }}>
             <label className="f" style={{ flex: 1 }}>Owner tests run *
-              <input className="input mono" type="number" min={opKeys.length} required value={ownerTotal} onChange={(e) => setOwnerTotal(e.target.value)} />
+              <input className="martia-input mono" type="number" min={opKeys.length} required value={ownerTotal} onChange={(e) => setOwnerTotal(e.target.value)} />
             </label>
             <label className="f" style={{ flex: 1 }}>Owner tests passed *
-              <input className="input mono" type="number" min={0} required value={ownerPassed} onChange={(e) => setOwnerPassed(e.target.value)} />
+              <input className="martia-input mono" type="number" min={0} required value={ownerPassed} onChange={(e) => setOwnerPassed(e.target.value)} />
             </label>
           </div>
           {approvedCases.length > 0 && (
@@ -125,15 +125,15 @@ export function StatusDialog({ api, version }: { api: Api; version?: Version }) 
                 <span className="help">The cases in the sample Mason returned for this contract.</span>
               </div>
               <label className="f">Consumer sample ID *
-                <input className="input mono" value={sampleId} onChange={(e) => setSampleId(e.target.value)} spellCheck={false} />
+                <input className="martia-input mono" value={sampleId} onChange={(e) => setSampleId(e.target.value)} spellCheck={false} />
               </label>
             </>
           )}
           <label className="f">Commit
-            <input className="input mono" value={commit} onChange={(e) => setCommit(e.target.value)} maxLength={100} spellCheck={false} />
+            <input className="martia-input mono" value={commit} onChange={(e) => setCommit(e.target.value)} maxLength={100} spellCheck={false} />
           </label>
           <label className="f">CI run URL
-            <input className="input" type="url" value={runUrl} onChange={(e) => setRunUrl(e.target.value)} placeholder="https://…" />
+            <input className="martia-input" type="url" value={runUrl} onChange={(e) => setRunUrl(e.target.value)} placeholder="https://…" />
           </label>
           {reportError && <span className="help" role="alert" style={{ color: 'var(--danger)' }}>{reportError}</span>}
         </fieldset>
@@ -141,7 +141,7 @@ export function StatusDialog({ api, version }: { api: Api; version?: Version }) 
       {askPlan && (
         <>
           <label className="f">Sunset date
-            <input className="input mono" type="date" value={sunset} onChange={(e) => setSunset(e.target.value)} />
+            <input className="martia-input mono" type="date" value={sunset} onChange={(e) => setSunset(e.target.value)} />
             <span className="help">Last date consumers can rely on this version.</span>
           </label>
           <label className="f">Successor version

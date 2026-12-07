@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { create } from 'zustand'
+import { Toast } from '@martia_es/react'
 
 interface ToastItem { id: number; msg: string }
 interface UiState {
@@ -33,10 +34,8 @@ export function OverlayHost() {
           <div className="modal" role="dialog" aria-modal="true">{modal}</div>
         </div>
       )}
-      <div aria-live="polite">
-        {toasts.map((t) => (
-          <div className="toast" key={t.id}>{t.msg}</div>
-        ))}
+      <div className="martia-toast-region" aria-live="polite">
+        {toasts.map((t) => <Toast key={t.id} title={t.msg} />)}
       </div>
     </>
   )

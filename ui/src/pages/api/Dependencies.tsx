@@ -18,7 +18,7 @@ function AddDependency({ a, options }: { a: Api; options: Api[] }) {
           {options.map((x) => <option key={x.slug} value={x.slug}>{x.name} · {x.slug}</option>)}
         </Select>
       </label>
-      <label className="f">Reason<input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What does this API use it for?" /></label>
+      <label className="f">Reason<input className="martia-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What does this API use it for?" /></label>
       <ModalActions>
         <Button variant="ghost" onClick={closeModal}>Cancel</Button>
         <Button  onClick={() => { if (target) add.mutate({ api: a.slug, target, note: note.trim() || 'Dependency recorded by the owning team.' }); closeModal() }}>Add dependency</Button>

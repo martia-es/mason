@@ -24,11 +24,11 @@ export function RowsEditor({ rows, onChange, files, hint, noun = 'field', nameHi
     <div className="stack" style={{ gap: 8 }}>
       {rows.map((p, i) => (
         <div className="row" key={i} style={{ flexWrap: 'nowrap' }}>
-          <input className="input mono" style={{ maxWidth: 200 }} value={p.name} placeholder={nameHint} aria-label="Name" autoComplete="off" readOnly={required.has(p.name)} onChange={(e) => set(i, { ...p, name: e.target.value })} />
+          <input className="martia-input mono" style={{ maxWidth: 200 }} value={p.name} placeholder={nameHint} aria-label="Name" autoComplete="off" readOnly={required.has(p.name)} onChange={(e) => set(i, { ...p, name: e.target.value })} />
           <InfoTip text={descriptions[p.name] || (p.name ? `No description is provided for ${p.name}.` : 'Enter a field name to see its description.')} />
           {isFile(p) ? (
             <>
-              <input className="input" type="file" aria-label={`File for ${p.name || 'part'}`}
+              <input className="martia-input" type="file" aria-label={`File for ${p.name || 'part'}`}
                 onChange={async (e) => {
                   const f = e.target.files?.[0]
                   if (!f) return set(i, { ...p, filename: '', type: '', b64: '', size: 0 })
@@ -38,7 +38,7 @@ export function RowsEditor({ rows, onChange, files, hint, noun = 'field', nameHi
               {p.filename && !p.b64 && <span className="help">{p.filename}</span>}
             </>
           ) : (
-            <input className="input mono" value={p.value} placeholder="value" aria-label="Value" autoComplete="off" onChange={(e) => { if (!required.has(p.name) || e.target.value !== '') set(i, { ...p, value: e.target.value }) }} />
+            <input className="martia-input mono" value={p.value} placeholder="value" aria-label="Value" autoComplete="off" onChange={(e) => { if (!required.has(p.name) || e.target.value !== '') set(i, { ...p, value: e.target.value }) }} />
           )}
           <Button variant="ghost" size="sm" aria-label={`Remove ${p.name || 'row'}`} title={required.has(p.name) ? 'Required field' : undefined} disabled={required.has(p.name)} onClick={() => remove(i)}>✕</Button>
         </div>
@@ -64,7 +64,7 @@ export function FieldsEditor({ fields, onChange, requiredNames = [], description
       {fields.map((f, i) => (
         <div className="fields__row" key={i}>
           <div className="fields__name">
-            <input className="input mono" value={f.name} placeholder="name" aria-label="Name" autoComplete="off" readOnly={required.has(f.name)} onChange={(e) => set(i, { ...f, name: e.target.value })} />
+            <input className="martia-input mono" value={f.name} placeholder="name" aria-label="Name" autoComplete="off" readOnly={required.has(f.name)} onChange={(e) => set(i, { ...f, name: e.target.value })} />
             <InfoTip text={descriptions[f.name] || (f.name ? `No description is provided for ${f.name}.` : 'Enter a field name to see its description.')} />
           </div>
           <Select className="input" aria-label={`Type of ${f.name || 'field'}`} value={f.type} onChange={(e) => set(i, retype(f, e.target.value as FieldType))}>
@@ -86,7 +86,7 @@ export function FieldsEditor({ fields, onChange, requiredNames = [], description
               <option value="true">true</option><option value="false">false</option>
             </Select>
           ) : (
-            <input className="input mono" value={f.value} inputMode={f.type === 'number' ? 'decimal' : undefined} placeholder={f.type === 'json' ? '{"key": "value"} or [1, 2]' : 'value'} aria-label="Value" autoComplete="off" onChange={(e) => set(i, { ...f, value: e.target.value })} />
+            <input className="martia-input mono" value={f.value} inputMode={f.type === 'number' ? 'decimal' : undefined} placeholder={f.type === 'json' ? '{"key": "value"} or [1, 2]' : 'value'} aria-label="Value" autoComplete="off" onChange={(e) => set(i, { ...f, value: e.target.value })} />
           )}
           <Button variant="ghost" size="sm" aria-label={`Remove ${f.name || 'field'}`} title={required.has(f.name) ? 'Required field' : undefined} disabled={required.has(f.name)} onClick={() => onChange(fields.filter((_, j) => j !== i))}>✕</Button>
         </div>

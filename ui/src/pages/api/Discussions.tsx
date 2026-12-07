@@ -101,7 +101,7 @@ export default function Discussions() {
         })
       }}>
         <div className="board-compose__head"><h3>New discussion</h3><span>Visible to everyone who uses this API</span></div>
-        <input className="input" aria-label="Question title (optional)" placeholder="Title (optional)" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} autoFocus />
+        <input className="martia-input" aria-label="Question title (optional)" placeholder="Title (optional)" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} autoFocus />
         <MarkdownEditor value={body} onChange={setBody} label="Question details" placeholder="Share details that will help the community answer…" rows={4} hint="Markdown supported · ⌘/Ctrl + Enter to post" />
         <div className="board-compose__footer"><Button type="button" variant="ghost" onClick={() => setComposeOpen(false)}>Cancel</Button><Button type="submit" disabled={create.isPending || !body.trim()}>{create.isPending ? 'Posting…' : 'Post to board'}</Button></div>
       </form>}

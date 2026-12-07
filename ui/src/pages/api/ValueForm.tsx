@@ -132,7 +132,7 @@ function Scalar({ value, row, onChange, label }: { value: Json; row?: FieldRow; 
   const t = row?.type ?? typeName(value)
   if (options) {
     return (
-      <select className="input vf-input" aria-label={label} value={String(value)} onChange={(e) => onChange(e.target.value)}>
+      <select className="martia-select vf-input" aria-label={label} value={String(value)} onChange={(e) => onChange(e.target.value)}>
         {!options.includes(String(value)) && <option value={String(value)}>{String(value)}</option>}
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
@@ -147,12 +147,12 @@ function Scalar({ value, row, onChange, label }: { value: Json; row?: FieldRow; 
   }
   if (t.startsWith('integer') || t.startsWith('number') || typeof value === 'number') {
     return (
-      <input className="input mono vf-input" type="number" aria-label={label} value={value === null ? '' : String(value)}
+      <input className="martia-input mono vf-input" type="number" aria-label={label} value={value === null ? '' : String(value)}
         onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} />
     )
   }
   return (
-    <input className="input vf-input" aria-label={label} placeholder={row?.description || undefined} value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} />
+    <input className="martia-input vf-input" aria-label={label} placeholder={row?.description || undefined} value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} />
   )
 }
 

@@ -27,7 +27,7 @@ export function VarCell({ scope, row, env }: { scope: string; row: VarRow; env: 
   return (
     <input
       key={value}
-      className={cx('input mono', bad && 'bad')}
+      className={cx('martia-input mono', bad && 'bad')}
       style={{ height: 34, minWidth: 0 }}
       defaultValue={value}
       placeholder={row.secret ? 'env://MASON_SECRET_…' : 'value'}
@@ -62,13 +62,13 @@ export function AddVarDialog({ scope, env }: { scope: string; env?: string }) {
   return (
     <>
       <h3 style={{ fontSize: 16 }}>Add a variable or secret</h3>
-      <label className="f">Key<input className="input mono" value={key} onChange={(e) => setKey(e.target.value)} placeholder="TENANT_ID" autoComplete="off" autoFocus /></label>
+      <label className="f">Key<input className="martia-input mono" value={key} onChange={(e) => setKey(e.target.value)} placeholder="TENANT_ID" autoComplete="off" autoFocus /></label>
       <label className="f">Type
         <Select className="input" value={secret ? 'secret' : 'var'} onChange={(e) => setSecret(e.target.value === 'secret')}>
           <option value="var">Variable (plain value)</option><option value="secret">Secret (reference to a secret)</option>
         </Select>
       </label>
-      {env && <label className="f">Value in <span className="mono">{env}</span> (optional)<input className="input mono" value={val} onChange={(e) => setVal(e.target.value)} autoComplete="off" /></label>}
+      {env && <label className="f">Value in <span className="mono">{env}</span> (optional)<input className="martia-input mono" value={val} onChange={(e) => setVal(e.target.value)} autoComplete="off" /></label>}
       {err && <span className="help b">{err}</span>}
       <p className="help">{scope === '*' ? 'Available to every API.' : 'Available only to this API.'} The key is created in all {envs.length} environments; fill in the values for each one.</p>
       <ModalActions><Button variant="ghost" onClick={closeModal}>Cancel</Button><Button  onClick={submit}>Add</Button></ModalActions>

@@ -188,7 +188,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
   const field = (p: Param) => (
     <label className="f" key={p.loc + p.name}>
       <span className="row" style={{ justifyContent: 'flex-start', gap: 6 }}>{p.name} <span className="faint" style={{ fontWeight: 400 }}>{p.type}{p.req ? ' · required' : ''}</span><InfoTip text={p.desc || `No description is provided for ${p.name}.`} /></span>
-      <input className="input mono" value={paramValue(draft.vals, p)} onChange={(e) => { if (!p.req || e.target.value !== '') setVal(`${p.loc}:${p.name}`, e.target.value) }} autoComplete="off" />
+      <input className="martia-input mono" value={paramValue(draft.vals, p)} onChange={(e) => { if (!p.req || e.target.value !== '') setVal(`${p.loc}:${p.name}`, e.target.value) }} autoComplete="off" />
     </label>
   )
   const by = (loc: string) => ps.filter((p) => p.loc === loc)
@@ -286,7 +286,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
           </>
         )}
         {draft.kind !== 'fields' && fits && codeError && <span className="small bad-text">{codeError}</span>}
-        {draft.kind === 'json' && <textarea className="input mono" rows={9} value={jsonText(a, o, draft)} onChange={(e) => setJsonBody(e.target.value)} />}
+        {draft.kind === 'json' && <textarea className="martia-textarea mono" rows={9} value={jsonText(a, o, draft)} onChange={(e) => setJsonBody(e.target.value)} />}
         {draft.kind === 'form' && (
           <RowsEditor rows={formRows(a, o, draft)} requiredNames={requiredNames} descriptions={descriptions} onChange={(r) => setDraft({ ...draft, form: r as Row[] })}
             hint={<>Sent as <span className="mono">application/x-www-form-urlencoded</span>. Repeat a name to send several values.</>} />
@@ -297,8 +297,8 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
         )}
         {draft.kind === 'raw' && (
           <div className="stack" style={{ gap: 8 }}>
-            <input className="input mono" style={{ maxWidth: 320 }} value={rawType(o, draft)} aria-label="Content-Type" onChange={(e) => setDraft({ ...draft, rawType: e.target.value })} />
-            <textarea className="input mono" rows={6} placeholder="Raw text" value={draft.raw ?? ''} onChange={(e) => setDraft({ ...draft, raw: e.target.value })} />
+            <input className="martia-input mono" style={{ maxWidth: 320 }} value={rawType(o, draft)} aria-label="Content-Type" onChange={(e) => setDraft({ ...draft, rawType: e.target.value })} />
+            <textarea className="martia-textarea mono" rows={6} placeholder="Raw text" value={draft.raw ?? ''} onChange={(e) => setDraft({ ...draft, raw: e.target.value })} />
           </div>
         )}
         <span className="help">Use <span className="mono">{'{{KEY}}'}</span> in any value to fill it from the environment’s variables. Secret variables can’t be used here.</span>

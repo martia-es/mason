@@ -35,7 +35,7 @@ export function MarkdownEditor({ value, onChange, placeholder, label, rows = 4, 
     </div>
     {preview
       ? <div className="markdown-preview">{value.trim() ? <Markdown text={value} /> : <p className="help">Nothing to preview yet.</p>}</div>
-      : <textarea ref={area} className="input" aria-label={label} placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} rows={rows} maxLength={maxLength} />}
+      : <textarea ref={area} className="martia-textarea" aria-label={label} placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} rows={rows} maxLength={maxLength} />}
     <div className="markdown-editor__hint">{hint}</div>
   </div>
 }

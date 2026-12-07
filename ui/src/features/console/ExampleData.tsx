@@ -23,10 +23,10 @@ function SaveForm({ h, draft, env, existing }: { h: Hit; draft: Draft; env: stri
       <h3 style={{ fontSize: 16 }}>{existing ? 'Update example data' : 'Save as example data'}</h3>
       <p className="muted small">Everyone who can see this API will be able to load these values for <span className="mono">{h.o.method} {h.o.path}</span> in <b>{env}</b>. Credentials are never stored: Mason adds them from the environment.</p>
       <label className="f">Name
-        <input className="input" autoFocus required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Existing order with items" autoComplete="off" />
+        <input className="martia-input" autoFocus required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Existing order with items" autoComplete="off" />
       </label>
       <label className="f">Description <span className="faint" style={{ fontWeight: 400 }}>optional</span>
-        <input className="input" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this case shows or returns" autoComplete="off" />
+        <input className="martia-input" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this case shows or returns" autoComplete="off" />
       </label>
       <ModalActions>
         <Button type="button" variant="ghost" onClick={closeModal}>Cancel</Button>

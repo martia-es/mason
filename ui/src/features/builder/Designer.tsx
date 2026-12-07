@@ -26,7 +26,7 @@ export function ParamsEditor({ e, set }: { e: Endpoint; set: (p: Param[]) => voi
           {e.params.map((p, i) => p.in === 'path' ? null : (
             <div key={i} className="pr-row">
               <Select className="input" aria-label="Parameter location" value={p.in} onChange={(ev) => upd(i, { in: ev.target.value as Param['in'] })}><option value="query">query</option><option value="header">header</option></Select>
-              <input className="input mono" aria-label="Parameter name" placeholder="name" value={p.name} onChange={(ev) => upd(i, { name: ev.target.value })} />
+              <input className="martia-input mono" aria-label="Parameter name" placeholder="name" value={p.name} onChange={(ev) => upd(i, { name: ev.target.value })} />
               <Select className="input" aria-label="Parameter type" value={p.type} onChange={(ev) => upd(i, { type: ev.target.value as Prim })}>{PRIMS.map((t) => <option key={t}>{t}</option>)}</Select>
               <label className="pr-check"><input type="checkbox" checked={p.required} onChange={(ev) => upd(i, { required: ev.target.checked })} /></label>
               <Button variant="ghost" size="sm" aria-label="Remove parameter" onClick={() => set(e.params.filter((_, j) => j !== i))}>✕</Button>
@@ -48,7 +48,7 @@ function Example({ label, onApply }: { label: string; onApply: (v: unknown) => v
   const usable = !!text.trim() && !err && typeof parsed === 'object' && parsed !== null
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <textarea className={cx('input mono', err && 'bad')} rows={9} spellCheck={false} placeholder={'{\n  "id": "lbl_123",\n  "weight": 1.5,\n  "tags": ["fragile"]\n}'} value={text} onChange={(ev) => setText(ev.target.value)} />
+      <textarea className={cx('martia-textarea mono', err && 'bad')} rows={9} spellCheck={false} placeholder={'{\n  "id": "lbl_123",\n  "weight": 1.5,\n  "tags": ["fragile"]\n}'} value={text} onChange={(ev) => setText(ev.target.value)} />
       <div className="row"><Button variant="outline" size="sm" disabled={!usable} onClick={() => { onApply(parsed); setText('') }}>{label}</Button><span className="help">{err ? `Not valid JSON: ${err}` : 'Types, nested objects and lists are inferred. Edit them later under Models.'}</span></div>
     </div>
   )
@@ -60,11 +60,11 @@ export function ModelCard({ m, models, set, remove }: { m: Model; models: Model[
   const upd = (i: number, p: Partial<Field>) => set({ ...m, fields: m.fields.map((f, j) => (j === i ? { ...f, ...p } : f)) }, m.name)
   return (
     <section className="card">
-      <div className="h"><input className="input mono" style={{ maxWidth: 260, fontWeight: 600 }} aria-label="Model name" value={m.name} onChange={(e) => set({ ...m, name: e.target.value.replace(/[^A-Za-z0-9_]/g, '') }, m.name)} /><span className="sp" /><Button variant="ghost" size="sm" onClick={remove}>Delete model</Button></div>
+      <div className="h"><input className="martia-input mono" style={{ maxWidth: 260, fontWeight: 600 }} aria-label="Model name" value={m.name} onChange={(e) => set({ ...m, name: e.target.value.replace(/[^A-Za-z0-9_]/g, '') }, m.name)} /><span className="sp" /><Button variant="ghost" size="sm" onClick={remove}>Delete model</Button></div>
       <div className="b stack" style={{ gap: 8 }}>
         {m.fields.map((f, i) => (
           <div key={i} className="row">
-            <input className="input mono" aria-label="Field name" placeholder="fieldName" value={f.name} onChange={(e) => upd(i, { name: e.target.value })} />
+            <input className="martia-input mono" aria-label="Field name" placeholder="fieldName" value={f.name} onChange={(e) => upd(i, { name: e.target.value })} />
             <Select className="input" style={{ width: 170 }} aria-label="Field type" value={typeKey(f)} onChange={(e) => { const v = e.target.value; upd(i, v.startsWith('ref:') ? { type: 'ref', ref: v.slice(4) } : { type: v as Field['type'], ref: undefined }) }}>
               <optgroup label="Basic">{PRIMS.map((t) => <option key={t} value={t}>{t}</option>)}</optgroup>
               {models.filter((x) => x.name !== m.name).length > 0 && <optgroup label="Another model">{models.filter((x) => x.name !== m.name).map((x) => <option key={x.name} value={`ref:${x.name}`}>{x.name}</option>)}</optgroup>}
@@ -155,12 +155,12 @@ export default function Designer({ draft, setDraft }: { draft: Draft; setDraft: 
         <div className="card"><div className="b stack" style={{ gap: 18, paddingTop: 22 }}>
           <div className="row bld-method-row">
             <Select className="input mono" style={{ width: 110, fontWeight: 600 }} aria-label="Method" value={e.method} onChange={(ev) => patch({ method: ev.target.value as Method })}>{METHODS.map((m) => <option key={m}>{m}</option>)}</Select>
-            <input className="input mono" style={{ flex: 1 }} aria-label="Path" placeholder="/labels/{id}" value={e.path} onChange={(ev) => patch({ path: ev.target.value })} />
+            <input className="martia-input mono" style={{ flex: 1 }} aria-label="Path" placeholder="/labels/{id}" value={e.path} onChange={(ev) => patch({ path: ev.target.value })} />
             <Button variant="ghost" size="sm" style={{ flex: 'none' }} onClick={() => removeRequest(sel)}>Delete</Button>
           </div>
           <div className="row">
-            <input className="input" aria-label="Summary" placeholder="What does it do? e.g. Create a label" value={e.summary} onChange={(ev) => patch({ summary: ev.target.value })} />
-            <input className="input" style={{ width: 180 }} aria-label="Tag" placeholder="tag (optional)" value={e.tag} onChange={(ev) => patch({ tag: ev.target.value })} />
+            <input className="martia-input" aria-label="Summary" placeholder="What does it do? e.g. Create a label" value={e.summary} onChange={(ev) => patch({ summary: ev.target.value })} />
+            <input className="martia-input" style={{ width: 180 }} aria-label="Tag" placeholder="tag (optional)" value={e.tag} onChange={(ev) => patch({ tag: ev.target.value })} />
           </div>
           <div className="tabs">{([
             ['params', 'params', e.params.filter((x) => x.in !== 'path').length + pathParams(e.path).length],
@@ -181,8 +181,8 @@ export default function Designer({ draft, setDraft }: { draft: Draft; setDraft: 
                 <span className="pr-h">Status</span><span className="pr-h">Description</span><span className="pr-h">Model</span><span className="pr-h">List</span><span /><span />
                 {e.responses.map((r, i) => (
                   <div key={i} className={cx('pr-row', resp === i && 'on')}>
-                    <input className="input mono" aria-label="Status" value={r.status} onChange={(ev) => setReply(i, { status: ev.target.value })} />
-                    <input className="input" aria-label="Description" placeholder="Description" value={r.desc} onChange={(ev) => setReply(i, { desc: ev.target.value })} />
+                    <input className="martia-input mono" aria-label="Status" value={r.status} onChange={(ev) => setReply(i, { status: ev.target.value })} />
+                    <input className="martia-input" aria-label="Description" placeholder="Description" value={r.desc} onChange={(ev) => setReply(i, { desc: ev.target.value })} />
                     <Select className="input" aria-label="Response model" value={r.model ?? ''} onChange={(ev) => setReply(i, { model: ev.target.value || undefined })}>{modelOpts}</Select>
                     <label className="pr-check"><input type="checkbox" aria-label="List" checked={!!r.list} onChange={(ev) => setReply(i, { list: ev.target.checked })} /></label>
                     <Button size="sm" variant={resp === i ? 'outline' : 'ghost'} aria-pressed={resp === i} onClick={() => setResp(i)}>Example</Button>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Icon, Select, cx } from '../../components/ui'
+import { Icon, Method, Select, cx } from '../../components/ui'
 import { useApis, useBindings } from '../../data/queries'
 import { Crumb } from '../../layout/AppShell'
 import { NotFound } from '../../layout/ApiLayout'
@@ -87,7 +87,7 @@ function ConsoleView({ slug }: { slug?: string }) {
         e.preventDefault(); select(hitKey(x))
       }}
       style={{ width: '100%', textAlign: 'left', color: 'inherit', textDecoration: 'none' }}>
-      <span className={cx('m', x.o.method)}>{x.o.method}</span><span className="mono ell">{x.o.path}</span>
+      <Method m={x.o.method} /><span className="mono ell">{x.o.path}</span>
     </a>
   )
 
@@ -147,7 +147,7 @@ function ConsoleView({ slug }: { slug?: string }) {
                         <div key={k} role="tab" aria-selected={k === pane.active} className={cx('ep-tab', k === pane.active && 'on')} title={`${x.a.name} · ${x.o.summary || x.o.path}`}
                           draggable onDragStart={(e) => { e.dataTransfer.setData('text/mason-tab', k); e.dataTransfer.effectAllowed = 'move'; setDragging(true) }} onDragEnd={() => setDragging(false)}
                           onClick={() => select(k)} onAuxClick={(e) => { if (e.button === 1) setLayout((l) => closeTab(l, k)) }}>
-                          <span className={cx('m', x.o.method)}>{x.o.method}</span><span className="mono ell">{x.o.path}</span>
+                          <Method m={x.o.method} /><span className="mono ell">{x.o.path}</span>
                           <button className="ep-x" aria-label={`Close ${x.o.method} ${x.o.path}`} onClick={(e) => { e.stopPropagation(); setLayout((l) => closeTab(l, k)) }}>×</button>
                         </div>
                       )

@@ -38,26 +38,26 @@ function FieldLine({ r, open, toggle, set, remove }: { r: FieldRow; open: boolea
   return (
     <>
       <div className="pr-row">
-        <Txt className="input mono" aria-label={`Name of ${r.name}`} value={r.name} onCommit={(v) => set({ name: v.trim() })} />
+        <Txt className="martia-input mono" aria-label={`Name of ${r.name}`} value={r.name} onCommit={(v) => set({ name: v.trim() })} />
         {r.readonly
           ? <span className="mono faint ell" title="Change it in the Code tab">{r.type}</span>
           : <Select className="input" aria-label={`Type of ${r.name}`} value={r.type} onChange={(e) => set({ type: e.target.value })}>
               {[...SCALARS, 'object'].map((t) => <option key={t}>{t}</option>)}
             </Select>}
         <label className="pr-check"><input type="checkbox" aria-label={`${r.name} is required`} checked={r.required} onChange={(e) => set({ required: e.target.checked })} /></label>
-        <Txt className="input" aria-label={`Description of ${r.name}`} value={r.description} placeholder="What it is" onCommit={(v) => set({ description: v })} />
+        <Txt className="martia-input" aria-label={`Description of ${r.name}`} value={r.description} placeholder="What it is" onCommit={(v) => set({ description: v })} />
         <Button variant="ghost" size="sm" aria-expanded={open} onClick={toggle} title="Format, allowed values, limits">{open ? 'Less' : 'More'}</Button>
         <Button variant="ghost" size="sm" className="danger" aria-label={`Remove ${r.name}`} onClick={remove}>×</Button>
       </div>
       {open && !r.readonly && (
         <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: '4px 0 8px 12px', borderLeft: '2px solid var(--line)' }}>
-          <label className="f">Format<Txt className="input mono" value={r.format} placeholder="uuid, date-time…" onCommit={(v) => set({ format: v.trim() })} /></label>
-          <label className="f">Allowed values<Txt className="input mono" value={r.enum} placeholder="a, b, c" onCommit={(v) => set({ enum: v })} /></label>
-          {!numeric && <label className="f">Pattern<Txt className="input mono" value={r.pattern} placeholder="^[A-Z]+$" onCommit={(v) => set({ pattern: v })} /></label>}
-          {!numeric && <label className="f">Min length<Txt className="input mono" inputMode="numeric" value={r.minLength} onCommit={(v) => set({ minLength: v.trim() })} /></label>}
-          {!numeric && <label className="f">Max length<Txt className="input mono" inputMode="numeric" value={r.maxLength} onCommit={(v) => set({ maxLength: v.trim() })} /></label>}
-          {numeric && <label className="f">Minimum<Txt className="input mono" inputMode="decimal" value={r.minimum} onCommit={(v) => set({ minimum: v.trim() })} /></label>}
-          {numeric && <label className="f">Maximum<Txt className="input mono" inputMode="decimal" value={r.maximum} onCommit={(v) => set({ maximum: v.trim() })} /></label>}
+          <label className="f">Format<Txt className="martia-input mono" value={r.format} placeholder="uuid, date-time…" onCommit={(v) => set({ format: v.trim() })} /></label>
+          <label className="f">Allowed values<Txt className="martia-input mono" value={r.enum} placeholder="a, b, c" onCommit={(v) => set({ enum: v })} /></label>
+          {!numeric && <label className="f">Pattern<Txt className="martia-input mono" value={r.pattern} placeholder="^[A-Z]+$" onCommit={(v) => set({ pattern: v })} /></label>}
+          {!numeric && <label className="f">Min length<Txt className="martia-input mono" inputMode="numeric" value={r.minLength} onCommit={(v) => set({ minLength: v.trim() })} /></label>}
+          {!numeric && <label className="f">Max length<Txt className="martia-input mono" inputMode="numeric" value={r.maxLength} onCommit={(v) => set({ maxLength: v.trim() })} /></label>}
+          {numeric && <label className="f">Minimum<Txt className="martia-input mono" inputMode="decimal" value={r.minimum} onCommit={(v) => set({ minimum: v.trim() })} /></label>}
+          {numeric && <label className="f">Maximum<Txt className="martia-input mono" inputMode="decimal" value={r.maximum} onCommit={(v) => set({ maximum: v.trim() })} /></label>}
         </div>
       )}
     </>

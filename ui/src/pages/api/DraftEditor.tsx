@@ -143,7 +143,7 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
               : <Banner kind="info">The visual editor needs the contract as JSON. It is YAML or isn’t valid yet: fix it in the <b>Code</b> tab.</Banner>
           ) : (
             <section className="card">
-              <textarea className="input mono" aria-label="Contract (JSON or YAML)" value={text} spellCheck={false} wrap="off"
+              <textarea className="martia-textarea mono" aria-label="Contract (JSON or YAML)" value={text} spellCheck={false} wrap="off"
                 onChange={(e) => edit(e.target.value)}
                 style={{ width: '100%', minHeight: '70vh', border: 0, resize: 'vertical', whiteSpace: 'pre', overflow: 'auto', fontSize: 13, lineHeight: 1.5 }} />
             </section>
@@ -164,7 +164,7 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
                 <Step ok={!invalid && versionOk} wait={invalid}>New version number</Step>
                 <div className="row wrap" style={{ gap: 8, paddingLeft: 26 }}>
                   <span className="mono muted">{base}</span><span className="faint">→</span>
-                  {doc ? <Txt className="input mono" aria-label="New version number" value={declared ?? ''} placeholder="1.2.0" style={{ width: 120 }} onCommit={setVersion} /> : <span className="mono">{declared ?? '—'}</span>}
+                  {doc ? <Txt className="martia-input mono" aria-label="New version number" value={declared ?? ''} placeholder="1.2.0" style={{ width: 120 }} onCommit={setVersion} /> : <span className="mono">{declared ?? '—'}</span>}
                   {adopt && !invalid && declared !== suggested && <Button variant="soft" size="sm" onClick={() => edit(adopt)}>Use {suggested}</Button>}
                 </div>
                 <p className="help" style={{ paddingLeft: 26 }}>
@@ -181,7 +181,7 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
                 <span className="faint small b">Contract hash for CI</span>
                 <code className="mono small" style={{ overflowWrap: 'anywhere' }}>{initial.contractSha256 ?? 'Save the draft to calculate its hash.'}</code>
                 <label className="f">Successful CI report (JSON)
-                  <textarea className="input mono" rows={8} value={ciReport} onChange={(e) => { setCiReport(e.target.value); setProblem('') }} spellCheck={false} placeholder="Paste the report produced by CI" />
+                  <textarea className="martia-textarea mono" rows={8} value={ciReport} onChange={(e) => { setCiReport(e.target.value); setProblem('') }} spellCheck={false} placeholder="Paste the report produced by CI" />
                   <span className="help">CI must test this exact draft hash, cover every operation, and pass all selected consumer cases.</span>
                 </label>
               </div>

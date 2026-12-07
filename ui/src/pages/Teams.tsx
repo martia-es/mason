@@ -24,7 +24,7 @@ function AddMember({ team, existing }: { team: string; existing: string[] }) {
   return (
     <>
       <h3 style={{ fontSize: 16 }}>Add team member</h3>
-      <label className="f">Person<input className="input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or email" autoFocus /></label>
+      <label className="f">Person<input className="martia-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or email" autoFocus /></label>
       <div role="listbox" aria-label="People" style={{ border: '1px solid var(--line2)', borderRadius: 3, maxHeight: 220, overflow: 'auto' }}>
         {users.isPending && <div className="muted small" style={{ padding: 12 }}>Loading…</div>}
         {users.isError && <div className="muted small" style={{ padding: 12 }}>Couldn’t load people.</div>}
@@ -57,7 +57,7 @@ function NewTeam() {
   return (
     <>
       <h3 style={{ fontSize: 16 }}>New team</h3>
-      <label className="f">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Platform" autoFocus /></label>
+      <label className="f">Name<input className="martia-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Platform" autoFocus /></label>
       <div className="muted">Slug: <code>{slug || '—'}</code></div>
       <ModalActions>
         <Button variant="ghost" onClick={closeModal}>Cancel</Button>

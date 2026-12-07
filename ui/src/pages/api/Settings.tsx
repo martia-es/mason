@@ -41,10 +41,10 @@ export default function Settings() {
     <>
     <Card title="API details">
       <div className="b stack" style={{ gap: 16, maxWidth: 720 }}>
-        <label className="f">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="f">Name<input className="martia-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <div className="f"><span>Description</span><MarkdownEditor value={desc} onChange={setDesc} label="Description" rows={12} placeholder="What this API does, who it is for, useful links…" hint="Markdown supported: headings, **bold**, *italic*, `code`, lists and [links](https://…)" /></div>
-        <label className="f">Tags<input className="input" value={tags} onChange={(e) => setTags(e.target.value)} /><span className="help">Separate tags with commas.</span></label>
-        <label className="f">Repository URL<input className="input mono" value={repo} onChange={(e) => setRepo(e.target.value)} /><span className="help">Optional source repository for this API.</span></label>
+        <label className="f">Tags<input className="martia-input" value={tags} onChange={(e) => setTags(e.target.value)} /><span className="help">Separate tags with commas.</span></label>
+        <label className="f">Repository URL<input className="martia-input mono" value={repo} onChange={(e) => setRepo(e.target.value)} /><span className="help">Optional source repository for this API.</span></label>
         <div className="row"><Button  onClick={save}>Save details</Button><Link className={buttonClass({ variant: 'outline' })} to={`/apis/${a.slug}`}>Cancel</Link></div>
       </div>
     </Card>

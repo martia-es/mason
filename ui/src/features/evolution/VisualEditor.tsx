@@ -70,7 +70,7 @@ export function VisualEditor({ doc, onChange, changes }: { doc: Doc; onChange: (
         </div>
         <div className="b row" style={{ gap: 6, borderTop: '1px solid var(--line)' }}>
           <Select className="input" aria-label="Method of the new endpoint" value={verb} onChange={(e) => setVerb(e.target.value)} style={{ width: 86 }}>{VERBS.map((v) => <option key={v}>{v}</option>)}</Select>
-          <input className="input mono" aria-label="Path of the new endpoint" placeholder="/path" value={path} onChange={(e) => setPath(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} style={{ minWidth: 0 }} />
+          <input className="martia-input mono" aria-label="Path of the new endpoint" placeholder="/path" value={path} onChange={(e) => setPath(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} style={{ minWidth: 0 }} />
           <Button variant="soft" size="sm" onClick={add} disabled={!path.trim()}>Add</Button>
         </div>
       </aside>
@@ -105,12 +105,12 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
             <Method m={method} big /><b className="mono" style={{ fontSize: 16 }}>{path}</b><Impact changes={changes} k={k} /><span className="sp" />
             <Button variant="outline" size="sm" className="danger" onClick={() => openModal(<ConfirmRemove what={k} note="Clients that call it will break. The comparison on the right will list it as a breaking change." onConfirm={() => { onChange(edit(doc, (d) => removeOperation(d, k))); onRemoved() }} />)}>Remove endpoint</Button>
           </div>
-          <label className="f">Summary<Txt className="input" value={String(op.summary ?? '')} placeholder="One line: what it does" onCommit={(v) => mutate((o) => setOpText(o, 'summary', v))} /></label>
+          <label className="f">Summary<Txt className="martia-input" value={String(op.summary ?? '')} placeholder="One line: what it does" onCommit={(v) => mutate((o) => setOpText(o, 'summary', v))} /></label>
           <label className="f">Description
-            <textarea key={String(op.description ?? '')} className="input" rows={2} defaultValue={String(op.description ?? '')} onBlur={(e) => e.target.value !== (op.description ?? '') && mutate((o) => setOpText(o, 'description', e.target.value))} />
+            <textarea key={String(op.description ?? '')} className="martia-textarea" rows={2} defaultValue={String(op.description ?? '')} onBlur={(e) => e.target.value !== (op.description ?? '') && mutate((o) => setOpText(o, 'description', e.target.value))} />
           </label>
           <div className="row wrap" style={{ gap: 14 }}>
-            <label className="f" style={{ flex: 1, minWidth: 200 }}>operationId<Txt className="input mono" value={String(op.operationId ?? '')} onCommit={(v) => mutate((o) => setOpText(o, 'operationId', v.trim()))} /></label>
+            <label className="f" style={{ flex: 1, minWidth: 200 }}>operationId<Txt className="martia-input mono" value={String(op.operationId ?? '')} onCommit={(v) => mutate((o) => setOpText(o, 'operationId', v.trim()))} /></label>
             <label className="row" style={{ gap: 8, paddingTop: 20 }}><input type="checkbox" checked={!!op.deprecated} onChange={(e) => mutate((o) => setDeprecated(o, e.target.checked))} />Deprecated</label>
           </div>
         </div>
@@ -125,10 +125,10 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
             ) : (
               <div key={p.index} className="pr-row">
                 <Select className="input" aria-label={`Where ${p.name} goes`} value={p.in} onChange={(e) => mutate((o) => setParam(o, p.index, { in: e.target.value }))}>{['query', 'header', 'path', 'cookie'].map((x) => <option key={x}>{x}</option>)}</Select>
-                <Txt className="input mono" aria-label={`Name of parameter ${p.name}`} value={p.name} onCommit={(v) => v.trim() && mutate((o) => setParam(o, p.index, { name: v.trim() }))} />
+                <Txt className="martia-input mono" aria-label={`Name of parameter ${p.name}`} value={p.name} onCommit={(v) => v.trim() && mutate((o) => setParam(o, p.index, { name: v.trim() }))} />
                 <Select className="input" aria-label={`Type of ${p.name}`} value={p.type} onChange={(e) => mutate((o) => setParam(o, p.index, { type: e.target.value }))}>{[...new Set([...SCALARS, p.type])].map((x) => <option key={x}>{x}</option>)}</Select>
                 <label className="pr-check"><input type="checkbox" aria-label={`${p.name} is required`} checked={p.required} disabled={p.in === 'path'} onChange={(e) => mutate((o) => setParam(o, p.index, { required: e.target.checked }))} /></label>
-                <Txt className="input" aria-label={`Description of ${p.name}`} value={p.description} onCommit={(v) => mutate((o) => setParam(o, p.index, { description: v }))} />
+                <Txt className="martia-input" aria-label={`Description of ${p.name}`} value={p.description} onCommit={(v) => mutate((o) => setParam(o, p.index, { description: v }))} />
                 <Button variant="ghost" size="sm" className="danger" aria-label={`Remove parameter ${p.name}`} onClick={() => mutate((o) => removeParam(o, p.index))}>×</Button>
               </div>
             ))}
@@ -152,7 +152,7 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
 
       <Section title="Responses" action={
         <span className="row" style={{ gap: 6 }}>
-          <input className="input mono" aria-label="Status of the new response" placeholder="404" value={newStatus} onChange={(e) => setNewStatus(e.target.value)} style={{ width: 80 }}
+          <input className="martia-input mono" aria-label="Status of the new response" placeholder="404" value={newStatus} onChange={(e) => setNewStatus(e.target.value)} style={{ width: 80 }}
             onKeyDown={(e) => { if (e.key === 'Enter' && newStatus.trim()) { mutate((o) => addResponse(o, newStatus.trim())); setStatus(newStatus.trim()); setNewStatus('') } }} />
           <Button variant="soft" size="sm" disabled={!newStatus.trim()} onClick={() => { mutate((o) => addResponse(o, newStatus.trim())); setStatus(newStatus.trim()); setNewStatus('') }}>+ Add</Button>
         </span>}>
@@ -161,7 +161,7 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
         </div>
         {cur ? (
           <>
-            <label className="f">Description<Txt className="input" value={cur.description} onCommit={(v) => mutate((o, d) => setResponseDescription(d, o, cur.status, v))} /></label>
+            <label className="f">Description<Txt className="martia-input" value={cur.description} onCommit={(v) => mutate((o, d) => setResponseDescription(d, o, cur.status, v))} /></label>
             {cur.media || responseNode(doc, op, cur.status)?.content ? (
               <>
                 <div className="row wrap" style={{ gap: 12 }}>

@@ -50,9 +50,9 @@ function FieldsEditor({ label, hint, fields, set, empty = 'No fields yet.' }: { 
       {fields.length === 0 && <div className="bld-fields-empty">{empty}</div>}
       {fields.map((f, i) => (
         <div key={i} className="bld-field-row">
-          <input className="input mono" style={{ width: 170 }} aria-label="Field name" placeholder="fieldName" value={f.name} onChange={(e) => upd(i, { name: e.target.value })} />
+          <input className="martia-input mono" style={{ width: 170 }} aria-label="Field name" placeholder="fieldName" value={f.name} onChange={(e) => upd(i, { name: e.target.value })} />
           <Select className="input" style={{ width: 120 }} aria-label="Field type" value={f.type} onChange={(e) => upd(i, { type: e.target.value as FieldType })}>{FIELD_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
-          {f.type === 'enum' && <input className="input mono" style={{ width: 200 }} aria-label="Allowed values" placeholder="a, b, c" value={f.values} onChange={(e) => upd(i, { values: e.target.value })} />}
+          {f.type === 'enum' && <input className="martia-input mono" style={{ width: 200 }} aria-label="Allowed values" placeholder="a, b, c" value={f.values} onChange={(e) => upd(i, { values: e.target.value })} />}
           <label className="pr-check"><input className="custom-check" type="checkbox" checked={f.required} onChange={(e) => upd(i, { required: e.target.checked })} /> required</label>
           <Button type="button" variant="ghost" size="sm" aria-label="Remove field" onClick={() => set(fields.filter((_, j) => j !== i))}>✕</Button>
         </div>
@@ -122,9 +122,9 @@ export default function Guided({ onReview }: { onReview: (contract: string) => v
       <div className="stack bld-builder" style={{ gap: 18 }}>
       <Step n={1} title="Describe the API" hint="Name and version appear in the catalog and in the generated docs." />
       <Card className="bld-section"><div className="b row wrap" style={{ gap: 14, paddingTop: 20, alignItems: 'flex-end' }}>
-        <label className="f" style={{ flex: 2, minWidth: 220 }}>API name<input className="input" placeholder="Shipping Labels" value={form.title} onChange={(e) => set({ title: e.target.value })} /></label>
-        <label className="f" style={{ width: 120 }}>Version<input className="input mono" value={form.version} onChange={(e) => set({ version: e.target.value })} /></label>
-        <label className="f" style={{ flex: 3, minWidth: 240 }}>Description<input className="input" placeholder="Manage products, users and carts" value={form.desc} onChange={(e) => set({ desc: e.target.value })} /></label>
+        <label className="f" style={{ flex: 2, minWidth: 220 }}>API name<input className="martia-input" placeholder="Shipping Labels" value={form.title} onChange={(e) => set({ title: e.target.value })} /></label>
+        <label className="f" style={{ width: 120 }}>Version<input className="martia-input mono" value={form.version} onChange={(e) => set({ version: e.target.value })} /></label>
+        <label className="f" style={{ flex: 3, minWidth: 240 }}>Description<input className="martia-input" placeholder="Manage products, users and carts" value={form.desc} onChange={(e) => set({ desc: e.target.value })} /></label>
       </div></Card>
 
       <Step n={2} title="Add what the API works with" hint={canGuide() ? 'Pick a pattern for each part: CRUD, async job, action, or custom requests written by hand.' : 'Describe each request and paste JSON examples to infer its models.'} />
@@ -180,8 +180,8 @@ function ResourceCard({ resource, index, canRemove, onChange, onRemove }: {
         {kind === 'custom' ? <div className="bld-sub"><Designer draft={{ title: '', version: '', desc: '', models: resource.models, endpoints: resource.endpoints }} setDraft={(d) => onChange({ models: d.models, endpoints: d.endpoints })} /></div> : <>
         <div className="bld-sub">
           <div className="row wrap" style={{ gap: 14, alignItems: 'flex-start' }}>
-            <label className="f" style={{ flex: 2, minWidth: 200 }}>{kind === 'crud' ? 'What resource will the API manage?' : kind === 'async_job' ? 'What kind of job is this?' : 'What entity does this action apply to?'}<input className="input" placeholder={kind === 'async_job' ? 'Report export' : kind === 'action' ? 'Order' : 'Products'} value={resource.resource} onChange={(e) => onChange({ resource: e.target.value })} /><span className="help">{kind === 'crud' ? 'For example, Products or Orders. The selected operations become endpoints for this resource.' : kind === 'async_job' ? 'For example, Report export. Mason creates endpoints to start the job and check its status.' : 'For example, Order. Mason creates an endpoint for the action you name below.'}</span></label>
-            {kind === 'action' && <label className="f" style={{ flex: 1, minWidth: 140 }}>Action<input className="input" placeholder="cancel" value={resource.verb} onChange={(e) => onChange({ verb: e.target.value })} /></label>}
+            <label className="f" style={{ flex: 2, minWidth: 200 }}>{kind === 'crud' ? 'What resource will the API manage?' : kind === 'async_job' ? 'What kind of job is this?' : 'What entity does this action apply to?'}<input className="martia-input" placeholder={kind === 'async_job' ? 'Report export' : kind === 'action' ? 'Order' : 'Products'} value={resource.resource} onChange={(e) => onChange({ resource: e.target.value })} /><span className="help">{kind === 'crud' ? 'For example, Products or Orders. The selected operations become endpoints for this resource.' : kind === 'async_job' ? 'For example, Report export. Mason creates endpoints to start the job and check its status.' : 'For example, Order. Mason creates an endpoint for the action you name below.'}</span></label>
+            {kind === 'action' && <label className="f" style={{ flex: 1, minWidth: 140 }}>Action<input className="martia-input" placeholder="cancel" value={resource.verb} onChange={(e) => onChange({ verb: e.target.value })} /></label>}
           </div>
         </div>
         {kind === 'crud' ? <>
