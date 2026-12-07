@@ -271,7 +271,7 @@ class VariableValueRow(Base):
 
 class AuditEventRow(Base):
     __tablename__ = "audit_event"
-    __table_args__ = {"info": {"audit_retention_index": True}}
+    __table_args__ = {"info": {"audit_retention_index": True}}  # noqa: RUF012  (SQLAlchemy declares it per instance)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

@@ -28,7 +28,12 @@ def upgrade() -> None:
     op.create_table(
         "discussion_message",
         sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("thread_id", sa.Uuid(), sa.ForeignKey("discussion_thread.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "thread_id",
+            sa.Uuid(),
+            sa.ForeignKey("discussion_thread.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("author", sa.String(length=255), nullable=False),
         sa.Column("author_name", sa.Text(), nullable=False),
         sa.Column("body", sa.Text(), nullable=False),
