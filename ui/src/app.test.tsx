@@ -32,7 +32,7 @@ describe('one layout for every tab of an API', () => {
       expect(heading).toBeInTheDocument()
       const nav = screen.getByRole('navigation', { name: 'API sections' })
       expect(within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/[\d/]+$/, ''))).toEqual(['Overview', 'Endpoints', 'Versions', 'Community', 'Settings'])
-      expect(document.querySelector('.nav.on .lbl')?.textContent).toBe('Catalog')
+      expect(document.querySelector('.martia-nav__item[aria-current="page"] .martia-nav__label')?.textContent).toBe('Catalog')
       expect(document.querySelector('.crumb')?.textContent).toMatch(/^Catalog\/Payments\//)
     })
   }

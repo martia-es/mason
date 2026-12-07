@@ -1,6 +1,7 @@
-import { Suspense, createContext, useContext, useState, type ReactNode } from 'react'
+import { Fragment, Suspense, createContext, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, NavLink, Outlet, useLocation, useMatch, useMatches, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useMatch, useMatches, useNavigate, type LinkProps } from 'react-router-dom'
+import { Sidebar, SidebarGroup, SidebarItem } from '@martia_es/react'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { OverlayHost } from '../components/overlay'
 import { Icon, cx } from '../components/ui'
@@ -49,26 +50,25 @@ const NAV: NavGroup[] = [
   ] },
 ]
 
+/** Router link that is "current" when its route matches or when the page belongs to it (`extra`). */
+function NavAnchor({ end, extra, ...rest }: LinkProps & { end?: boolean; extra?: boolean }) {
+  const match = useMatch({ path: String(rest.to), end: !!end })
+  return <Link {...rest} aria-current={match || extra ? 'page' : undefined} />
+}
+
 function NavItem({ item }: { item: NavEntry }) {
   // Catalog also owns every page inside an API and the workflows, so the menu never jumps.
   const { pathname } = useLocation()
   const extra = (item.match ?? []).some((m) => m.endsWith('/*') ? pathname.startsWith(m.slice(0, -1)) : pathname === m)
-  return (
-    <NavLink to={item.to} end={item.end} className={({ isActive }) => cx('nav', (isActive || extra) && 'on')}>
-      {Icon.nav(item.icon)}
-      <span className="lbl">{item.label}</span>
-    </NavLink>
-  )
+  return <SidebarItem as={NavAnchor} linkProps={{ to: item.to, end: item.end, extra }} label={item.label} icon={Icon.nav(item.icon)} />
 }
 
-function Foot({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+function CollapseButton({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   return (
-    <div className="foot">
-      <button className="collapse" onClick={onToggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-        {Icon.nav(collapsed ? <path d="M8 5l5 5-5 5" /> : <path d="M12 5l-5 5 5 5" />)}
-        <span className="lbl">Collapse</span>
-      </button>
-    </div>
+    <button className="collapse" onClick={onToggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+      {Icon.nav(collapsed ? <path d="M8 5l5 5-5 5" /> : <path d="M12 5l-5 5 5 5" />)}
+      <span className="lbl">Collapse</span>
+    </button>
   )
 }
 
@@ -134,16 +134,14 @@ export default function AppShell() {
   return (
     <CrumbSlot.Provider value={slot}>
       <div className="app">
-        <aside className={cx('side', collapsed && 'collapsed')}>
-          <Link className="brand" to="/catalog"><img src="/logo.png" alt="" /><span>Mason</span></Link>
+        <Sidebar brand="Mason" logo={<Link to="/catalog" aria-label="Mason catalog"><img src="/logo.png" alt="" /></Link>} soft rail collapsed={collapsed} aria-label="Main navigation" footer={<CollapseButton collapsed={collapsed} onToggle={toggle} />}>
           {NAV.map((g, i) => (
-            <div key={i} className="nav-group">
-              {g.title && <span className="nav-title lbl">{g.title}</span>}
+            <Fragment key={i}>
+              {g.title && <SidebarGroup label={g.title} />}
               {g.items.map((n) => <NavItem key={n.to} item={n} />)}
-            </div>
+            </Fragment>
           ))}
-          <Foot collapsed={collapsed} onToggle={toggle} />
-        </aside>
+        </Sidebar>
         <div className="main">
           <header className="top">
             <div className="crumb" ref={setSlot} />
