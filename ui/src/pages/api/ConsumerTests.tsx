@@ -31,7 +31,7 @@ export default function ConsumerTests() {
     return <Card title="Consumer tests"><div className="b"><Banner>Consumer tests need the catalog service. Run <span className="mono">make dev</span> instead of the mock.</Banner></div></Card>
   }
   if (!api.ops.length) {
-    return <Card title="Consumer tests"><div className="empty"><h3>Nothing to test yet</h3><p className="muted">This API has no operations in its contract.</p></div></Card>
+    return <Card title="Consumer tests"><div className="empty martia-empty"><h3>Nothing to test yet</h3><p className="muted">This API has no operations in its contract.</p></div></Card>
   }
   const back = () => setView({ kind: 'list' })
   if (view.kind === 'new') return <Editor api={api} seed={view.seed} onClose={back} />
@@ -105,9 +105,9 @@ function CaseList({ api, onNew, onDuplicate }: { api: Api; onNew: () => void; on
         )
         : <>
           <div className="b row wrap" style={{ gap: 12 }}>
-            <div className="seg" role="tablist" aria-label="Filter tests">
+            <div className="seg martia-seg" role="tablist" aria-label="Filter tests">
               {([['all', 'All', all.length], ['pending', 'To review', pending.length], ['approved', 'Approved', approved.length]] as const).map(([k, label, n]) => (
-                <button key={k} role="tab" aria-selected={filter === k} className={cx(filter === k && 'on')} style={{ height: 30 }} onClick={() => setFilter(k)}>
+                <button key={k} role="tab" aria-selected={filter === k} className={cx('martia-seg__item', filter === k && 'on')} style={{ height: 30 }} onClick={() => setFilter(k)}>
                   {label} <span className="faint">{n}</span>
                 </button>
               ))}
@@ -130,7 +130,7 @@ function CaseList({ api, onNew, onDuplicate }: { api: Api; onNew: () => void; on
             {isOwner && (
               <div className={cx('ct-bulkbar', selected.length > 0 && 'on')}>
                 <label className="row" style={{ gap: 8 }}>
-                  <input type="checkbox" aria-label="Select all shown tests" checked={allPicked} ref={(el) => { if (el) el.indeterminate = selected.length > 0 && !allPicked }}
+                  <input className="martia-check" type="checkbox" aria-label="Select all shown tests" checked={allPicked} ref={(el) => { if (el) el.indeterminate = selected.length > 0 && !allPicked }}
                     onChange={() => setPicked(allPicked ? new Set() : new Set(shown.map((t) => t.id)))} />
                   <span className="small">{selected.length ? `${selected.length} selected` : 'Select tests to approve or delete them together'}</span>
                 </label>
@@ -184,7 +184,7 @@ function CaseRow({ test, op, canApprove, canDelete, busy, onApprove, onDelete, o
   return (
     <div style={{ borderTop: '1px solid var(--line)' }}>
       <div className="tr" style={{ gridTemplateColumns: `${selected === undefined ? '' : 'auto '}minmax(0,1fr) auto auto`, borderTop: 0, padding: '8px 22px' }}>
-        {selected !== undefined && <input type="checkbox" aria-label={`Select ${test.method} ${test.path}`} checked={selected} onChange={onSelect} />}
+        {selected !== undefined && <input className="martia-check" type="checkbox" aria-label={`Select ${test.method} ${test.path}`} checked={selected} onChange={onSelect} />}
         <button className="row ct-plain" style={{ gap: 10, minWidth: 0 }} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <span className="faint" aria-hidden style={{ width: 10 }}>{open ? '▾' : '▸'}</span>
           <Method m={asMethod(test.method)} />
@@ -508,9 +508,9 @@ function BodyEditor({ label, text, rows, problem, hint, onChange }: {
         <span className="lbl">{label}</span>
         {hint && <span className="faint small">{hint}</span>}
         <span className="sp" />
-        <div className="seg" role="tablist" aria-label={`${label} editor`}>
-          <button type="button" role="tab" aria-selected={!asJson} className={cx(!asJson && 'on')} style={{ height: 26, fontSize: 12 }} disabled={!formable} onClick={() => setRaw(false)}>Form</button>
-          <button type="button" role="tab" aria-selected={asJson} className={cx(asJson && 'on')} style={{ height: 26, fontSize: 12 }} onClick={() => setRaw(true)}>JSON</button>
+        <div className="seg martia-seg" role="tablist" aria-label={`${label} editor`}>
+          <button type="button" role="tab" aria-selected={!asJson} className={cx('martia-seg__item', !asJson && 'on')} style={{ height: 26, fontSize: 12 }} disabled={!formable} onClick={() => setRaw(false)}>Form</button>
+          <button type="button" role="tab" aria-selected={asJson} className={cx('martia-seg__item', asJson && 'on')} style={{ height: 26, fontSize: 12 }} onClick={() => setRaw(true)}>JSON</button>
         </div>
       </div>
       {asJson ? (

@@ -30,8 +30,8 @@ export function OverlayHost() {
   return (
     <>
       {modal && (
-        <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && closeModal()}>
-          <div className="modal" role="dialog" aria-modal="true">{modal}</div>
+        <div className="overlay martia-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && closeModal()}>
+          <div className="modal martia-modal martia-modal--plain" role="dialog" aria-modal="true">{modal}</div>
         </div>
       )}
       <div className="martia-toast-region" aria-live="polite">

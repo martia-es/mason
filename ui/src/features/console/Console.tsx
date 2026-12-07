@@ -192,7 +192,7 @@ function ConsoleView({ slug }: { slug?: string }) {
             )}
           </>
         ) : (
-          <section className="ep-main"><div className="empty" style={{ margin: 'auto' }}><h3>No endpoint selected.</h3><p className="muted">Pick an endpoint on the left, or clear the search.</p><Link className={buttonClass({ variant: 'outline' })} to="/catalog">Back to the catalog</Link></div></section>
+          <section className="ep-main"><div className="empty martia-empty" style={{ margin: 'auto' }}><h3>No endpoint selected.</h3><p className="muted">Pick an endpoint on the left, or clear the search.</p><Link className={buttonClass({ variant: 'outline' })} to="/catalog">Back to the catalog</Link></div></section>
         )}
       </div>
     </>

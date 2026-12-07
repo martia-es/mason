@@ -42,9 +42,9 @@ export default function Inbox() {
       <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All messages <span>{threads.length}</span></button>
       <button className={filter === 'pending' ? 'on' : ''} onClick={() => setFilter('pending')}>Needs my reply <span>{threads.filter(pending).length}</span></button>
     </nav>
-    {failed && <div className="card pad muted">Some conversations could not be loaded. Try again in a moment.</div>}
-    {loading && <div className="card pad muted">Loading private conversations…</div>}
-    {!loading && !failed && visible.length === 0 && <div className="card"><Empty>{filter === 'pending' ? 'Nothing is waiting for your reply.' : 'No private messages yet. Start a conversation from an API overview.'}</Empty></div>}
+    {failed && <div className="card martia-card martia-card--flush pad muted">Some conversations could not be loaded. Try again in a moment.</div>}
+    {loading && <div className="card martia-card martia-card--flush pad muted">Loading private conversations…</div>}
+    {!loading && !failed && visible.length === 0 && <div className="card martia-card martia-card--flush"><Empty>{filter === 'pending' ? 'Nothing is waiting for your reply.' : 'No private messages yet. Start a conversation from an API overview.'}</Empty></div>}
     <div className="inbox-list">{visible.map((thread) => {
       const last = thread.messages.at(-1)!
       const needsReply = pending(thread)

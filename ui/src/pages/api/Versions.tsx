@@ -44,7 +44,7 @@ export default function Versions() {
           <p className="help" style={{ padding: '4px 2px' }}>Importing a contract with an existing version number is refused. Change <span className="mono">info.version</span> to add a new one.</p>
         </section>
         <section className="stack" style={{ gap: 14, minWidth: 0 }}>
-          <div className="card pad stack" style={{ gap: 14 }}>
+          <div className="card martia-card martia-card--flush pad stack" style={{ gap: 14 }}>
             <div className="row wrap">
               <h2 className="mono" style={{ fontSize: 22 }}>{sel.v}</h2>{!first && <StatusChip status={sel.status} />}<span className="sp" />
               <Link className={buttonClass({ variant: 'outline', size: 'sm' })} to={`${root}/try?v=${sel.v}`}>Preview endpoints</Link>

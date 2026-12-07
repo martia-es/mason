@@ -98,7 +98,7 @@ export function StatusDialog({ api, version }: { api: Api; version?: Version }) 
               const k = `${o.method} ${o.path}`
               return (
                 <label key={k} className="row" style={{ gap: 8 }}>
-                  <input type="checkbox" checked={covered.includes(k)} onChange={(e) => setCovered((c) => e.target.checked ? [...c, k] : c.filter((x) => x !== k))} />
+                  <input className="martia-check" type="checkbox" checked={covered.includes(k)} onChange={(e) => setCovered((c) => e.target.checked ? [...c, k] : c.filter((x) => x !== k))} />
                   <span className="mono">{k}</span>
                 </label>
               )
@@ -118,7 +118,7 @@ export function StatusDialog({ api, version }: { api: Api; version?: Version }) 
               <div className="f">Consumer tests run and passed *
                 {approvedCases.map((c) => (
                   <label key={c.id} className="row" style={{ gap: 8 }}>
-                    <input type="checkbox" checked={sampled.includes(c.id)} onChange={(e) => setSampled((s) => e.target.checked ? [...s, c.id] : s.filter((x) => x !== c.id))} />
+                    <input className="martia-check" type="checkbox" checked={sampled.includes(c.id)} onChange={(e) => setSampled((s) => e.target.checked ? [...s, c.id] : s.filter((x) => x !== c.id))} />
                     <span className="mono">{c.method.toUpperCase()} {c.path} → {c.expected_status}</span>
                   </label>
                 ))}

@@ -55,7 +55,7 @@ export const routes = [
       { path: '/migrations', ...lazyPage(() => import('./pages/Migrations')) },
       { path: '/audit', ...lazyPage(() => import('./pages/Audit')) },
       { path: '/me', ...lazyPage(() => import('./pages/Me')) },
-      { path: '*', element: <div className="card"><div className="empty"><h3>Page not found.</h3><Link className={buttonClass({ variant: 'primary' })} to="/catalog">Back to the catalog</Link></div></div> },
+      { path: '*', element: <div className="card martia-card martia-card--flush"><div className="empty martia-empty"><h3>Page not found.</h3><Link className={buttonClass({ variant: 'primary' })} to="/catalog">Back to the catalog</Link></div></div> },
     ],
   },
 ]

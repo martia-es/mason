@@ -114,7 +114,7 @@ export default function Teams() {
     <>
       <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Teams' }]} />
       <div className="ph wide"><div className="t"><h1>Teams</h1><div className="muted">Manage team membership and API ownership.</div></div><span className="sp" /><Chip>{teams.length} teams</Chip><Button  style={{ marginLeft: 8 }} onClick={() => openModal(<NewTeam />)}>New team</Button></div>
-      <div className="card">
+      <div className="card martia-card martia-card--flush">
         <div className="tr th" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px' }}><span>Team</span><span>Members</span><span>APIs</span></div>
         {teams.map((t) => (
           <div key={t.slug} className="tr" style={{ gridTemplateColumns: 'minmax(0,1.4fr) 120px 100px' }}>

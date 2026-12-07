@@ -58,7 +58,7 @@ export function VisualEditor({ doc, onChange, changes }: { doc: Doc; onChange: (
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px,250px) minmax(0,1fr)', gap: 14, alignItems: 'flex-start' }}>
-      <aside className="card">
+      <aside className="card martia-card martia-card--flush">
         <div className="h">Endpoints<span className="sp" /><span className="chip">{ops.length}</span></div>
         <div style={{ maxHeight: '58vh', overflow: 'auto' }}>
           {ops.map((o) => (
@@ -75,13 +75,13 @@ export function VisualEditor({ doc, onChange, changes }: { doc: Doc; onChange: (
         </div>
       </aside>
       {sel ? <OperationForm key={sel.key} doc={doc} k={sel.key} changes={changes} onChange={onChange} onRemoved={() => setPicked(undefined)} />
-        : <div className="card"><div className="empty"><h3>No endpoints yet.</h3><p className="muted">Add one on the left.</p></div></div>}
+        : <div className="card martia-card martia-card--flush"><div className="empty martia-empty"><h3>No endpoints yet.</h3><p className="muted">Add one on the left.</p></div></div>}
     </div>
   )
 }
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return <section className="card"><div className="h">{title}<span className="sp" />{action}</div><div className="b stack" style={{ gap: 10 }}>{children}</div></section>
+  return <section className="card martia-card martia-card--flush"><div className="h">{title}<span className="sp" />{action}</div><div className="b stack" style={{ gap: 10 }}>{children}</div></section>
 }
 
 function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: string; changes: ContractChange[]; onChange: (next: Doc) => void; onRemoved: () => void }) {
@@ -99,7 +99,7 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
 
   return (
     <div className="stack" style={{ gap: 14, minWidth: 0 }}>
-      <section className="card">
+      <section className="card martia-card martia-card--flush">
         <div className="b stack" style={{ gap: 12, paddingTop: 18 }}>
           <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
             <Method m={method} big /><b className="mono" style={{ fontSize: 16 }}>{path}</b><Impact changes={changes} k={k} /><span className="sp" />
@@ -111,7 +111,7 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
           </label>
           <div className="row wrap" style={{ gap: 14 }}>
             <label className="f" style={{ flex: 1, minWidth: 200 }}>operationId<Txt className="martia-input mono" value={String(op.operationId ?? '')} onCommit={(v) => mutate((o) => setOpText(o, 'operationId', v.trim()))} /></label>
-            <label className="row" style={{ gap: 8, paddingTop: 20 }}><input type="checkbox" checked={!!op.deprecated} onChange={(e) => mutate((o) => setDeprecated(o, e.target.checked))} />Deprecated</label>
+            <label className="row" style={{ gap: 8, paddingTop: 20 }}><input className="martia-check" type="checkbox" checked={!!op.deprecated} onChange={(e) => mutate((o) => setDeprecated(o, e.target.checked))} />Deprecated</label>
           </div>
         </div>
       </section>
@@ -127,7 +127,7 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
                 <Select className="input" aria-label={`Where ${p.name} goes`} value={p.in} onChange={(e) => mutate((o) => setParam(o, p.index, { in: e.target.value }))}>{['query', 'header', 'path', 'cookie'].map((x) => <option key={x}>{x}</option>)}</Select>
                 <Txt className="martia-input mono" aria-label={`Name of parameter ${p.name}`} value={p.name} onCommit={(v) => v.trim() && mutate((o) => setParam(o, p.index, { name: v.trim() }))} />
                 <Select className="input" aria-label={`Type of ${p.name}`} value={p.type} onChange={(e) => mutate((o) => setParam(o, p.index, { type: e.target.value }))}>{[...new Set([...SCALARS, p.type])].map((x) => <option key={x}>{x}</option>)}</Select>
-                <label className="pr-check"><input type="checkbox" aria-label={`${p.name} is required`} checked={p.required} disabled={p.in === 'path'} onChange={(e) => mutate((o) => setParam(o, p.index, { required: e.target.checked }))} /></label>
+                <label className="pr-check"><input className="martia-check" type="checkbox" aria-label={`${p.name} is required`} checked={p.required} disabled={p.in === 'path'} onChange={(e) => mutate((o) => setParam(o, p.index, { required: e.target.checked }))} /></label>
                 <Txt className="martia-input" aria-label={`Description of ${p.name}`} value={p.description} onCommit={(v) => mutate((o) => setParam(o, p.index, { description: v }))} />
                 <Button variant="ghost" size="sm" className="danger" aria-label={`Remove parameter ${p.name}`} onClick={() => mutate((o) => removeParam(o, p.index))}>×</Button>
               </div>
@@ -143,7 +143,7 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
           <>
             <div className="row wrap" style={{ gap: 12 }}>
               <Chip cls="c-grey" mono>{body.media || 'no content'}</Chip>
-              <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={body.required} onChange={(e) => mutate((o, d) => setBodyRequired(d, o, e.target.checked))} />Required</label>
+              <label className="row" style={{ gap: 8 }}><input className="martia-check" type="checkbox" checked={body.required} onChange={(e) => mutate((o, d) => setBodyRequired(d, o, e.target.checked))} />Required</label>
             </div>
             <SchemaFields doc={doc} onChange={onChange} find={(d) => { const o = opAt(d, k); const b = o && bodyOf(d, o); return b?.holder.schema }} />
           </>

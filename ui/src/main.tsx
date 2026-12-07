@@ -17,7 +17,7 @@ const root = createRoot(document.getElementById('root')!)
 function SignInError({ message }: { message: string }) {
   return (
     <div className="page" style={{ padding: 56 }}>
-      <div className="card"><div className="empty">
+      <div className="card martia-card martia-card--flush"><div className="empty martia-empty">
         <h3>Couldn’t sign you in.</h3>
         <p className="muted">{message}</p>
         <Button  onClick={() => window.location.assign('/')}>Try again</Button>

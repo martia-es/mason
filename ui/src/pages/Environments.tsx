@@ -65,7 +65,7 @@ export default function Environments() {
       <>
         <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Environments' }]} />
         {head}
-        <Card><div className="empty"><h3>No environments yet.</h3><p className="muted">Create the first one, such as dev or prod.</p><Button  onClick={() => openModal(<AddEnvDialog />)}>Add environment</Button></div></Card>
+        <Card><div className="empty martia-empty"><h3>No environments yet.</h3><p className="muted">Create the first one, such as dev or prod.</p><Button  onClick={() => openModal(<AddEnvDialog />)}>Add environment</Button></div></Card>
       </>
     )
 
@@ -165,7 +165,7 @@ export default function Environments() {
                     <span className="faint small b">Example data</span>
                     <p className="help">Lets each API’s owner team share known-good request values (ids, filters, bodies) that anyone can load in Try API for {sel.name}. Keep it off for production: example data there would hand out real records.</p>
                     <label className="row" style={{ gap: 8 }}>
-                      <input type="checkbox" checked={sel.allowsExampleSets ?? false} onChange={(e) => update.mutate({ name: sel.name, patch: { allowsExampleSets: e.target.checked } })} />
+                      <input className="martia-check" type="checkbox" checked={sel.allowsExampleSets ?? false} onChange={(e) => update.mutate({ name: sel.name, patch: { allowsExampleSets: e.target.checked } })} />
                       Allow example data in {sel.name}
                     </label>
                   </div>
@@ -175,7 +175,7 @@ export default function Environments() {
                     <span className="faint small b">Promotion rules</span>
                     <p className="help">What a version needs before it can be deployed to {sel.name} (see “In force per environment” on an API’s Versions tab).</p>
                     <label className="row" style={{ gap: 8 }}>
-                      <input type="checkbox" checked={sel.requiresPublished ?? false} onChange={(e) => update.mutate({ name: sel.name, patch: { requiresPublished: e.target.checked } })} />
+                      <input className="martia-check" type="checkbox" checked={sel.requiresPublished ?? false} onChange={(e) => update.mutate({ name: sel.name, patch: { requiresPublished: e.target.checked } })} />
                       Only published or deprecated versions
                     </label>
                     <label className="f">Must have been deployed first in

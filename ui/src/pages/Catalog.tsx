@@ -42,7 +42,7 @@ function Facet({ title, options, picked, onToggle }: { title: string; options: {
       <legend>{title}</legend>
       {options.map((o) => (
         <label key={o.value} className="facet__opt">
-          <input type="checkbox" checked={picked.includes(o.value)} onChange={() => onToggle(o.value)} />
+          <input className="martia-check" type="checkbox" checked={picked.includes(o.value)} onChange={() => onToggle(o.value)} />
           <span className="grow ell">{o.label}</span><span className="faint small">{o.n}</span>
         </label>
       ))}
@@ -53,9 +53,9 @@ function Facet({ title, options, picked, onToggle }: { title: string; options: {
 function Trash() {
   const gone = useDeletedApis()
   const restore = useRestoreApi()
-  if (!gone.length) return <div className="card"><div className="empty"><h3>Nothing deleted.</h3><p className="muted">Deleted APIs show up here and can be restored.</p></div></div>
+  if (!gone.length) return <div className="card martia-card martia-card--flush"><div className="empty martia-empty"><h3>Nothing deleted.</h3><p className="muted">Deleted APIs show up here and can be restored.</p></div></div>
   return (
-    <div className="card">
+    <div className="card martia-card martia-card--flush">
       {gone.map((a) => (
         <div key={a.slug} className="tr" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
           <span className="stack" style={{ gap: 2, minWidth: 0 }}>
@@ -115,10 +115,10 @@ export default function Catalog() {
           <div><h1>Catalog</h1><p className="muted">Everything the organisation publishes, in one place.</p></div>
           <Link className={buttonClass({ variant: 'primary' })} to="/new">{Icon.plus()} New API</Link>
         </div>
-        <nav className="tabs catalog-tabs" aria-label="Catalog sections">
-          <NavLink to="/catalog" end className={({ isActive }) => cx(isActive && !trash && 'on')}>APIs<em>{apis.length}</em></NavLink>
-          <NavLink to="/endpoints" className={({ isActive }) => cx(isActive && 'on')}>Operations<em>{apis.reduce((n, a) => n + a.ops.length, 0)}</em></NavLink>
-          <NavLink to="/workflows" className={({ isActive }) => cx(isActive && 'on')}>Workflows</NavLink>
+        <nav className="tabs catalog-tabs martia-tabs martia-tabs--underline" aria-label="Catalog sections">
+          <NavLink to="/catalog" end className={({ isActive }) => cx('martia-tab', isActive && !trash && 'on')}>APIs<em>{apis.length}</em></NavLink>
+          <NavLink to="/endpoints" className={({ isActive }) => cx('martia-tab', isActive && 'on')}>Operations<em>{apis.reduce((n, a) => n + a.ops.length, 0)}</em></NavLink>
+          <NavLink to="/workflows" className={({ isActive }) => cx('martia-tab', isActive && 'on')}>Workflows</NavLink>
         </nav>
         <label className="bigsearch">
           {Icon.search()}
@@ -141,9 +141,9 @@ export default function Catalog() {
                 <div className="cat__summary">
                   <span className="row">
                     <span className="muted">{results.length} {results.length === 1 ? 'API' : 'APIs'}</span>
-                    <span className="seg seg--soft" role="group" aria-label="Scope">
-                      <button className={cx(!onlyMine && 'on')} aria-pressed={!onlyMine} onClick={() => patch('mine', '')}>All</button>
-                      <button className={cx(onlyMine && 'on')} aria-pressed={onlyMine} onClick={() => patch('mine', '1')}>My teams</button>
+                    <span className="seg martia-seg seg--soft martia-seg martia-seg--sm" role="group" aria-label="Scope">
+                      <button className={cx('martia-seg__item', !onlyMine && 'on')} aria-pressed={!onlyMine} onClick={() => patch('mine', '')}>All</button>
+                      <button className={cx('martia-seg__item', onlyMine && 'on')} aria-pressed={onlyMine} onClick={() => patch('mine', '1')}>My teams</button>
                     </span>
                   </span>
                   {anyFilter && <Button variant="ghost" size="sm" onClick={() => setParams(q ? { q } : {}, { replace: true })}>Clear filters</Button>}
@@ -151,7 +151,7 @@ export default function Catalog() {
                 {results.length ? (
                   <div className="cgrid">{results.map((a) => <ApiCard key={a.slug} a={a} team={bySlug.get(a.owner)} usedBy={usedBy[a.slug] ?? 0} />)}</div>
                 ) : (
-                  <div className="card"><div className="empty">
+                  <div className="card martia-card martia-card--flush"><div className="empty martia-empty">
                     <h3>No APIs match your filters.</h3>
                     <p className="muted">Try another status or team, or clear the search.</p>
                     <div className="row">

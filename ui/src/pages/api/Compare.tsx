@@ -96,7 +96,7 @@ export default function Compare() {
         <div className="t"><h2>Contract comparison</h2><div className="muted">Review the semantic changes between two imported versions.</div></div>
         <span className="sp" /><Link className={buttonClass({ variant: 'outline' })} to={`/apis/${a.slug}/versions`}>Back to versions</Link>
       </div>
-      <section className="card pad">
+      <section className="card martia-card martia-card--flush pad">
         <div className="row wrap" style={{ gap: 12 }}>
           <label className="f" style={{ minWidth: 190 }}>From{select('from', from)}</label>
           <span className="faint" style={{ paddingTop: 22 }}>→</span>

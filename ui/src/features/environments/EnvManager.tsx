@@ -69,7 +69,7 @@ export default function EnvManager({ api, sel, onSel, compact }: { api: Api; sel
 
   if (!envs.length)
     return (
-      <Card><div className="empty"><h3>No environments defined.</h3><p className="muted">Environments are shared by the whole platform. An administrator defines them first.</p><Link className={buttonClass({ variant: 'primary' })} to="/environments">Open Environments</Link></div></Card>
+      <Card><div className="empty martia-empty"><h3>No environments defined.</h3><p className="muted">Environments are shared by the whole platform. An administrator defines them first.</p><Link className={buttonClass({ variant: 'primary' })} to="/environments">Open Environments</Link></div></Card>
     )
 
   const env = envs.find((g) => g.name === sel) ?? envs.find((g) => bindings.some((b) => b.name === g.name)) ?? envs[0]

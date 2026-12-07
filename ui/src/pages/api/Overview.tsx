@@ -17,7 +17,7 @@ function Environments({ a }: { a: Api }) {
   const tracked = canEvolve()
   const base = `/apis/${a.slug}`
   return (
-    <section className="card">
+    <section className="card martia-card martia-card--flush">
       <div className="h">Where it runs<span className="sp" /><Link className="link" to={tracked ? `${base}/versions` : `${base}/environments`}>{tracked ? 'Deployment history' : 'Connect environments'}</Link></div>
       {envs.length === 0 ? <div className="pad muted top-line">No environments are set up yet.</div> : (
         <div className="env-strip">
@@ -67,7 +67,7 @@ export default function Overview() {
         {a.desc && <div className="lead"><Markdown text={a.desc} /></div>}
         <Environments a={a} />
 
-        <section className="card">
+        <section className="card martia-card martia-card--flush">
           <div className="h">Can I rely on it?<span className="sp" />{ev?.run_url && <a className="link" href={ev.run_url} target="_blank" rel="noreferrer">Open CI run</a>}</div>
           <div className="trust">
             {trust.map((t) => (
@@ -80,7 +80,7 @@ export default function Overview() {
           </div>
         </section>
 
-        <section className="card">
+        <section className="card martia-card martia-card--flush">
           <div className="h">Operations<span className="chip">{a.ops.length}</span><span className="sp" /><Link className="link" to={`${base}/try`}>All endpoints</Link></div>
           {a.ops.slice(0, 5).map((o, i) => (
             <Link key={o.method + o.path} className="op-row" to={`${base}/try?sel=${a.slug}:${i}`}>
@@ -94,7 +94,7 @@ export default function Overview() {
       </div>
 
       <aside className="ov__side">
-        <section className="card">
+        <section className="card martia-card martia-card--flush">
           <div className="h">Contact</div>
           <div className="side-list">
             {people.length === 0 && <span className="muted">{team?.name ?? DEPT[a.owner] ?? a.owner} has no members listed.</span>}
@@ -111,7 +111,7 @@ export default function Overview() {
           </div>
         </section>
 
-        <section className="card">
+        <section className="card martia-card martia-card--flush">
           <div className="h">Details</div>
           <dl className="kv">
             <dt>Team</dt><dd><Link to={`/teams/${a.owner}`}>{team?.name ?? DEPT[a.owner] ?? a.owner}</Link></dd>
@@ -122,7 +122,7 @@ export default function Overview() {
           </dl>
         </section>
 
-        <section className="card">
+        <section className="card martia-card martia-card--flush">
           <div className="h">Relations<span className="sp" /><Link className="link" to={`${base}/dependencies`}>Manage</Link></div>
           <dl className="kv">
             <dt>Used by</dt><dd>{usedBy.length ? usedBy.map((d) => <Link key={d.api} to={`/apis/${d.api}`}>{nameOf(d.api)}</Link>).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, ', ', el] : [el]), []) : <span className="faint">Nobody yet</span>}</dd>

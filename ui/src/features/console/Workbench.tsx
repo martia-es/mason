@@ -206,7 +206,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
     pane = (
       <div className="stack" style={{ gap: 18, maxWidth: 640 }}>
         {by('header').length > 0 && <div className="stack" style={{ gap: 12 }}>{by('header').map(field)}</div>}
-        <div className="card">
+        <div className="card martia-card martia-card--flush">
           <div className="tr th" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><span>Header</span><span>Value</span></div>
           <div className="tr hov" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><span className="mono">Accept</span><span className="mono muted">application/json (automatic)</span></div>
           {hasBody(o) && <div className="tr hov" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><span className="mono">Content-Type</span><span className="mono muted">set from the body type (automatic)</span></div>}
@@ -264,9 +264,9 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
       <div className="stack" style={{ gap: 12, maxWidth: 860 }}>
         <div className="row">
           {fits ? (
-            <div className="seg" role="group" aria-label="Body editor">
-              <button className={cx(draft.kind === 'fields' && 'on')} aria-pressed={draft.kind === 'fields'} onClick={toFields}>Fields</button>
-              <button className={cx(draft.kind !== 'fields' && 'on')} aria-pressed={draft.kind !== 'fields'} onClick={toCode}>Code</button>
+            <div className="seg martia-seg" role="group" aria-label="Body editor">
+              <button className={cx('martia-seg__item', draft.kind === 'fields' && 'on')} aria-pressed={draft.kind === 'fields'} onClick={toFields}>Fields</button>
+              <button className={cx('martia-seg__item', draft.kind !== 'fields' && 'on')} aria-pressed={draft.kind !== 'fields'} onClick={toCode}>Code</button>
             </div>
           ) : <span className="muted small">This operation takes {o.doc?.body?.mediaType ?? 'a raw body'}.</span>}
           <span className="sp" />
@@ -309,7 +309,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
     pane = (
       <div className="stack" style={{ gap: 14, maxWidth: 640 }}>
         <p className="muted">Mason adds the credentials for you. You never see or type them.</p>
-        <div className="card">
+        <div className="card martia-card martia-card--flush">
           {a.auth.map((sc) => {
             const ref = env?.creds[sc]
             return (
@@ -382,7 +382,7 @@ function ResponsePane({ h, run, left, onHide }: { h: Hit; run: ReturnType<typeof
   }
   if (tab === 'headers')
     body = ok ? (
-      <div className="card">
+      <div className="card martia-card martia-card--flush">
         <div className="tr th" style={{ gridTemplateColumns: '200px minmax(0,1fr)' }}><span>Header</span><span>Value</span></div>
         {(ok.headers ? Object.entries(ok.headers) : [['content-type', 'application/json'], ['x-request-id', 'req_8f3a91c2'], ['cache-control', 'no-store'], ['x-ratelimit-remaining', String(left)]]).map(([k, x]) => (
           <div key={k} className="tr hov" style={{ gridTemplateColumns: '200px minmax(0,1fr)' }}><span className="mono">{k}</span><span className="mono muted">{x}</span></div>
@@ -402,7 +402,7 @@ function ResponsePane({ h, run, left, onHide }: { h: Hit; run: ReturnType<typeof
   if (tab === 'history')
     body = history.length ? (
       <>
-        <div className="card">
+        <div className="card martia-card martia-card--flush">
           {history.map((e, i) => (
             <div key={i} className="tr hov" style={{ gridTemplateColumns: '80px 130px minmax(0,1fr) 60px 70px' }}>
               <span className="mono">{e.t}</span><span className={cx('chip st', OUT[e.outcome][1])}>{OUT[e.outcome][0]}</span>

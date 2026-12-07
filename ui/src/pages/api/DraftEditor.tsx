@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { Banner, Card, Chip, Empty } from '../../components/ui'
+import { Banner, Card, Chip, Empty, cx } from '../../components/ui'
 import { ModalActions, closeModal, openModal } from '../../components/overlay'
 import { useDiscardDraft, useDraft, usePublishDraft, useSaveDraft } from '../../data/queries'
 import { compareVersions, countBySeverity, declaredVersion, withVersion } from '../../domain/drafts'
@@ -134,15 +134,15 @@ function Editor({ api: a, id, initial }: { api: Api; id: string; initial: DraftD
       </div>
       <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: 'minmax(0,1.7fr) minmax(300px,1fr)' }}>
         <div className="stack" style={{ gap: 10, minWidth: 0 }}>
-          <div className="seg" role="tablist" aria-label="How to edit" style={{ alignSelf: 'flex-start' }}>
-            <button role="tab" aria-selected={mode === 'visual'} className={mode === 'visual' ? 'on' : ''} onClick={() => setMode('visual')}>Visual</button>
-            <button role="tab" aria-selected={mode === 'code'} className={mode === 'code' ? 'on' : ''} onClick={() => setMode('code')}>Code</button>
+          <div className="seg martia-seg" role="tablist" aria-label="How to edit" style={{ alignSelf: 'flex-start' }}>
+            <button role="tab" aria-selected={mode === 'visual'} className={cx('martia-seg__item', mode === 'visual' && 'on')} onClick={() => setMode('visual')}>Visual</button>
+            <button role="tab" aria-selected={mode === 'code'} className={cx('martia-seg__item', mode === 'code' && 'on')} onClick={() => setMode('code')}>Code</button>
           </div>
           {mode === 'visual' ? (
             doc ? <VisualEditor doc={doc} changes={analysis.changes} onChange={(next) => edit(stringify(next))} />
               : <Banner kind="info">The visual editor needs the contract as JSON. It is YAML or isn’t valid yet: fix it in the <b>Code</b> tab.</Banner>
           ) : (
-            <section className="card">
+            <section className="card martia-card martia-card--flush">
               <textarea className="martia-textarea mono" aria-label="Contract (JSON or YAML)" value={text} spellCheck={false} wrap="off"
                 onChange={(e) => edit(e.target.value)}
                 style={{ width: '100%', minHeight: '70vh', border: 0, resize: 'vertical', whiteSpace: 'pre', overflow: 'auto', fontSize: 13, lineHeight: 1.5 }} />

@@ -140,8 +140,8 @@ function Scalar({ value, row, onChange, label }: { value: Json; row?: FieldRow; 
   }
   if (t.startsWith('boolean') || typeof value === 'boolean') {
     return (
-      <div className="seg vf-bool" role="radiogroup" aria-label={label}>
-        {[true, false].map((b) => <button key={String(b)} type="button" role="radio" aria-checked={value === b} className={cx(value === b && 'on')} onClick={() => onChange(b)}>{String(b)}</button>)}
+      <div className="seg martia-seg vf-bool" role="radiogroup" aria-label={label}>
+        {[true, false].map((b) => <button key={String(b)} type="button" role="radio" aria-checked={value === b} className={cx('martia-seg__item', value === b && 'on')} onClick={() => onChange(b)}>{String(b)}</button>)}
       </div>
     )
   }

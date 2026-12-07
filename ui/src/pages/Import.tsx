@@ -175,12 +175,12 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
       {!embedded && <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Import' }]} />}
       {!embedded && <div className="ph"><div className="t"><h1>Import an API</h1><div className="muted">Add an OpenAPI 3.1 contract. You see what Mason found before anything is saved.</div></div></div>}
       <div className="imp">
-        <section className="card imp-form"><div className="b stack" style={{ gap: 26 }}>
+        <section className="card martia-card martia-card--flush imp-form"><div className="b stack" style={{ gap: 26 }}>
           <div className="stack" style={{ gap: 10 }}>
             <div className="lbl">1 · Contract</div>
             <div className="stack" style={{ gap: 10 }}>
-              <div className="seg" role="group" aria-label="Source">
-                {([['file', 'Upload a file'], ['url', 'From URL'], ['paste', 'Paste text']] as const).map(([k, l]) => <button key={k} className={cx(src === k && 'on')} onClick={() => setSrc(k)}>{l}</button>)}
+              <div className="seg martia-seg" role="group" aria-label="Source">
+                {([['file', 'Upload a file'], ['url', 'From URL'], ['paste', 'Paste text']] as const).map(([k, l]) => <button key={k} className={cx('martia-seg__item', src === k && 'on')} onClick={() => setSrc(k)}>{l}</button>)}
               </div>
               {src === 'url' ? (
                 <>

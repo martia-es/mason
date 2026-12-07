@@ -24,10 +24,10 @@ export default function Audit() {
       <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Audit' }]} />
       <div className="ph wide"><div className="t"><h1>Audit log</h1><div className="muted" style={{ maxWidth: 720 }}>Every request sent through the test console, including the ones that were refused. It records what happened, never what was sent: no bodies, headers, query values or secrets.</div></div></div>
       <div className="row wrap">
-        <div className="seg" role="group" aria-label="Result">{FILTERS.map(([k, l]) => <button key={k} className={cx(filter === k && 'on')} onClick={() => setFilter(k)}>{l}</button>)}</div>
+        <div className="seg martia-seg" role="group" aria-label="Result">{FILTERS.map(([k, l]) => <button key={k} className={cx('martia-seg__item', filter === k && 'on')} onClick={() => setFilter(k)}>{l}</button>)}</div>
         <span className="sp" /><span className="muted">{rows.length} events · newest first</span>
       </div>
-      <div className="card">
+      <div className="card martia-card martia-card--flush">
         <div className="tr th" style={{ gridTemplateColumns: cols }}><span>When</span><span>Result</span><span>Operation</span><span>API</span><span>Env</span><span>Status</span><span>Who</span></div>
         {rows.map((e, i) => (
           <div key={i} className="tr hov" style={{ gridTemplateColumns: cols }}>
@@ -38,7 +38,7 @@ export default function Audit() {
             <span className="mono">{e.env}</span><span className="mono">{e.status ?? '—'}</span><span className="mono faint">{e.who}</span>
           </div>
         ))}
-        {!rows.length && <div className="empty"><h3>No events.</h3></div>}
+        {!rows.length && <div className="empty martia-empty"><h3>No events.</h3></div>}
       </div>
       <Banner kind="info"><b>These are local mock events.</b> The service audit records the authenticated user. Paths are the contract’s templates, such as <span className="mono">/payments/{'{id}'}</span>, never the real values you sent.</Banner>
     </>

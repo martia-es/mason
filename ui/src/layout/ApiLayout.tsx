@@ -21,7 +21,7 @@ function Notice({ a }: { a: Api }) {
 
 export function NotFound({ what }: { what: string }) {
   return (
-    <div className="card"><div className="empty"><h3>No {what} found.</h3><Link className={buttonClass({ variant: 'primary' })} to="/catalog">Back to the catalog</Link></div></div>
+    <div className="card martia-card martia-card--flush"><div className="empty martia-empty"><h3>No {what} found.</h3><Link className={buttonClass({ variant: 'primary' })} to="/catalog">Back to the catalog</Link></div></div>
   )
 }
 
@@ -78,9 +78,9 @@ export default function ApiLayout() {
           {nx && <Button variant="outline" size="sm" onClick={() => openModal(<StatusDialog api={a} />)}>{NEXT_VERB[nx]}{a.status === 'draft' ? '' : ' API'}…</Button>}
           {a.status !== 'retired' && !within(`${base}/try`) && <Link className={buttonClass({ variant: 'primary', size: 'sm' })} to={`${base}/try`}>Try API</Link>}
         </div>
-        <nav className="tabs" aria-label="API sections">
+        <nav className="tabs martia-tabs martia-tabs--underline" aria-label="API sections">
           {sections.map((s) => (
-            <NavLink key={s.label} to={s.to} end={s.end} className={cx(isOn(s) && 'on')}>{s.label}</NavLink>
+            <NavLink key={s.label} to={s.to} end={s.end} className={cx('martia-tab', isOn(s) && 'on')}>{s.label}</NavLink>
           ))}
         </nav>
       </div>

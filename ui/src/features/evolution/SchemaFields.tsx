@@ -44,7 +44,7 @@ function FieldLine({ r, open, toggle, set, remove }: { r: FieldRow; open: boolea
           : <Select className="input" aria-label={`Type of ${r.name}`} value={r.type} onChange={(e) => set({ type: e.target.value })}>
               {[...SCALARS, 'object'].map((t) => <option key={t}>{t}</option>)}
             </Select>}
-        <label className="pr-check"><input type="checkbox" aria-label={`${r.name} is required`} checked={r.required} onChange={(e) => set({ required: e.target.checked })} /></label>
+        <label className="pr-check"><input className="martia-check" type="checkbox" aria-label={`${r.name} is required`} checked={r.required} onChange={(e) => set({ required: e.target.checked })} /></label>
         <Txt className="martia-input" aria-label={`Description of ${r.name}`} value={r.description} placeholder="What it is" onCommit={(v) => set({ description: v })} />
         <Button variant="ghost" size="sm" aria-expanded={open} onClick={toggle} title="Format, allowed values, limits">{open ? 'Less' : 'More'}</Button>
         <Button variant="ghost" size="sm" className="danger" aria-label={`Remove ${r.name}`} onClick={remove}>×</Button>

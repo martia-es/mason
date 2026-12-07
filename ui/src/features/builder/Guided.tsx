@@ -53,7 +53,7 @@ function FieldsEditor({ label, hint, fields, set, empty = 'No fields yet.' }: { 
           <input className="martia-input mono" style={{ width: 170 }} aria-label="Field name" placeholder="fieldName" value={f.name} onChange={(e) => upd(i, { name: e.target.value })} />
           <Select className="input" style={{ width: 120 }} aria-label="Field type" value={f.type} onChange={(e) => upd(i, { type: e.target.value as FieldType })}>{FIELD_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
           {f.type === 'enum' && <input className="martia-input mono" style={{ width: 200 }} aria-label="Allowed values" placeholder="a, b, c" value={f.values} onChange={(e) => upd(i, { values: e.target.value })} />}
-          <label className="pr-check"><input className="custom-check" type="checkbox" checked={f.required} onChange={(e) => upd(i, { required: e.target.checked })} /> required</label>
+          <label className="pr-check"><input className="martia-check" type="checkbox" checked={f.required} onChange={(e) => upd(i, { required: e.target.checked })} /> required</label>
           <Button type="button" variant="ghost" size="sm" aria-label="Remove field" onClick={() => set(fields.filter((_, j) => j !== i))}>✕</Button>
         </div>
       ))}
@@ -137,8 +137,8 @@ export default function Guided({ onReview }: { onReview: (contract: string) => v
       </div>
       <aside className="stack bld-preview" style={{ gap: 14 }}>
           <div className="bld-preview-heading"><Step n={3} title="Check the result" hint="Updates as you edit the API." /></div>
-          <div className="seg" role="group" aria-label="Preview">
-            {([['findings', 'Findings'], ['openapi', 'OpenAPI'], ['docs', 'Documentation']] as const).map(([k, label]) => <button key={k} className={cx(view === k && 'on')} onClick={() => setView(k)}>{label}</button>)}
+          <div className="seg martia-seg" role="group" aria-label="Preview">
+            {([['findings', 'Findings'], ['openapi', 'OpenAPI'], ['docs', 'Documentation']] as const).map(([k, label]) => <button key={k} className={cx('martia-seg__item', view === k && 'on')} onClick={() => setView(k)}>{label}</button>)}
           </div>
           {openapi && view === 'findings' && <LivePreview contract={openapi} />}
           {openapi && view === 'openapi' && <Card><pre className="mono bld-pre">{openapi}</pre></Card>}
@@ -170,7 +170,7 @@ function ResourceCard({ resource, index, canRemove, onChange, onRemove }: {
         {availablePatterns().length > 1 && <div className="bld-sub">
           <div className="bld-sub-h"><b>Pattern</b><span className="help">How callers interact with it.</span></div>
           <div className="bld-patterns" role="radiogroup" aria-label={`API pattern ${index + 1}`}>
-            {availablePatterns().map((pattern) => <button type="button" key={pattern.kind} role="radio" aria-checked={kind === pattern.kind} className={cx('card', kind === pattern.kind && 'on')} onClick={() => onChange({ pattern: pattern.kind })}>
+            {availablePatterns().map((pattern) => <button type="button" key={pattern.kind} role="radio" aria-checked={kind === pattern.kind} className={cx('card martia-card martia-card--flush', kind === pattern.kind && 'on')} onClick={() => onChange({ pattern: pattern.kind })}>
               <span className="bld-pattern-icon">{PATTERN_ICON[pattern.kind]}</span>
               <b>{pattern.title}</b><div className="help">{pattern.blurb}</div>
             </button>)}
@@ -191,7 +191,7 @@ function ResourceCard({ resource, index, canRemove, onChange, onRemove }: {
             <div className="bld-ops">
               {CRUD_OPS.map((o) => { const on = resource.ops.includes(o.op); return (
                 <label key={o.op} className={cx('bld-op', on && 'on')}>
-                  <input type="checkbox" checked={on} onChange={(e) => onChange({ ops: e.target.checked ? [...resource.ops, o.op] : resource.ops.filter((x) => x !== o.op) })} />
+                  <input className="martia-check" type="checkbox" checked={on} onChange={(e) => onChange({ ops: e.target.checked ? [...resource.ops, o.op] : resource.ops.filter((x) => x !== o.op) })} />
                   <MethodBadge m={CRUD_METHOD[o.op].m} /><span className="bld-op-l">{o.label}</span>
                 </label>
               ) })}
@@ -200,7 +200,7 @@ function ResourceCard({ resource, index, canRemove, onChange, onRemove }: {
         </> : <>
           <div className="bld-sub"><FieldsEditor label="Input" hint={kind === 'async_job' ? 'What the caller sends to start the job.' : 'What the caller sends with the action. Leave empty for none.'} empty={kind === 'async_job' ? 'No input: the job starts with an empty body.' : 'No input: the action takes no body.'} fields={resource.inputFields} set={(inputFields) => onChange({ inputFields })} /></div>
           <div className="bld-sub"><FieldsEditor label="Result" hint={kind === 'async_job' ? 'What the finished job returns.' : 'What the action returns. Leave empty to answer 204.'} empty={kind === 'async_job' ? 'No result fields yet.' : 'No result: the action answers 204 No Content.'} fields={resource.resultFields} set={(resultFields) => onChange({ resultFields })} />
-            {kind === 'async_job' && <label className="pr-check" style={{ marginTop: 10 }}><input className="custom-check" type="checkbox" checked={resource.cancellable} onChange={(e) => onChange({ cancellable: e.target.checked })} /> The caller can cancel the job</label>}
+            {kind === 'async_job' && <label className="pr-check" style={{ marginTop: 10 }}><input className="martia-check" type="checkbox" checked={resource.cancellable} onChange={(e) => onChange({ cancellable: e.target.checked })} /> The caller can cancel the job</label>}
           </div>
         </>}
         </>}

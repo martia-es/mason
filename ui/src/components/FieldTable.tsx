@@ -6,7 +6,7 @@ import type { FieldRow } from '../domain/types'
 export function FieldTable({ rows }: { rows: FieldRow[] }) {
   if (!rows.length) return null
   return (
-    <div className="card fields" role="table" aria-label="Fields">
+    <div className="card martia-card martia-card--flush fields" role="table" aria-label="Fields">
       <div className="tr th" role="row" style={{ gridTemplateColumns: 'minmax(120px,1.1fr) minmax(90px,.8fr) minmax(0,2fr)' }}><span>Field</span><span>Type</span><span>Description</span></div>
       {rows.map((f) => (
         <div key={f.path} className="tr" role="row" style={{ gridTemplateColumns: 'minmax(120px,1.1fr) minmax(90px,.8fr) minmax(0,2fr)', alignItems: 'start' }}>

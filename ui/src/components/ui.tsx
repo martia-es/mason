@@ -105,7 +105,7 @@ export function Banner({ kind, children }: { kind?: 'info' | 'ok' | 'warn' | 'ba
 
 export function Card({ title, count, action, children, className, style }: { title?: ReactNode; count?: ReactNode; action?: ReactNode; children?: ReactNode; className?: string; style?: CSSProperties }) {
   return (
-    <section className={cx('card', className)} style={style}>
+    <section className={cx('card martia-card martia-card--flush', className)} style={style}>
       {title !== undefined && (
         <div className="h">
           {title}
