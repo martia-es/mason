@@ -406,9 +406,7 @@ def generate_action(spec: ActionSpec) -> dict[str, Any]:
         }
     else:
         op["responses"]["204"] = {"description": f"{name} {verb} done"}
-    doc = _document(
-        spec.title, f"{name} API", spec.version, spec.description or f"{camel} {name}."
-    )
+    doc = _document(spec.title, f"{name} API", spec.version, spec.description or f"{camel} {name}.")
     doc.update(
         tags=[{"name": name}],
         paths={f"/{segment}/{{id}}:{verb}": {"post": op}},
