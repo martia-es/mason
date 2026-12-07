@@ -116,3 +116,31 @@ export function mergeContracts(contracts: Record<string, unknown>[], title: stri
   merged.tags = [...tags.values()]
   return `${JSON.stringify(merged, null, 2)}\n`
 }
+
+/**
+ * Add a generated resource to an existing contract. Existing definitions are never overwritten:
+ * a path may gain methods, but a repeated operation, operationId or a different schema is refused.
+ */
+export function addToContract(contract: Record<string, unknown>, generated: Record<string, unknown>): Record<string, unknown> {
+  const doc = structuredClone(contract) as Record<string, any>
+  const add = generated as Record<string, any>
+  const paths: Record<string, any> = (doc.paths ??= {})
+  const ids = new Set(Object.values<any>(paths).flatMap((item) => Object.values<any>(item).map((op) => op?.operationId).filter(Boolean)))
+  for (const [path, item] of Object.entries<any>(add.paths ?? {})) {
+    for (const [key, op] of Object.entries<any>(item)) {
+      if (key === 'parameters') continue
+      if (paths[path]?.[key]) throw new Error(`${key.toUpperCase()} ${path} already exists.`)
+      if (op?.operationId && ids.has(op.operationId)) throw new Error(`The operationId ${op.operationId} is already used.`)
+    }
+    paths[path] = { ...item, ...paths[path] }
+  }
+  for (const [name, schema] of Object.entries<any>(add.components?.schemas ?? {})) {
+    const schemas: Record<string, any> = ((doc.components ??= {}).schemas ??= {})
+    if (!schemas[name]) schemas[name] = schema
+    else if (name !== 'Error' && JSON.stringify(schemas[name]) !== JSON.stringify(schema)) throw new Error(`A different schema named ${name} already exists.`)
+  }
+  const tags: { name?: string }[] = add.tags ?? []
+  const fresh = tags.filter((tag) => !(doc.tags ?? []).some((t: { name?: string }) => t.name === tag.name))
+  if (fresh.length) doc.tags = [...(doc.tags ?? []), ...fresh]
+  return doc
+}

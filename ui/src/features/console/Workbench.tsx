@@ -9,9 +9,10 @@ import { ApiError } from '../../data/http/client'
 import { ENV_POLICY, envPolicy, resolveUrl, varsFor } from '../../domain/envs'
 import { OUT, SCENARIOS, STATUS_TEXT, consoleErrorOf, outcomeOf, type ConsoleError } from '../../domain/outcomes'
 import { STATUS, latestPub } from '../../domain/rules'
-import { bodyOf, curlOf, hasBody, paramsOf, respOf, type Param } from '../../domain/samples'
+import { curlOf, hasBody, paramsOf, respOf, type Param } from '../../domain/samples'
 import type { Binding } from '../../domain/types'
 import { highlightJson } from '../../lib/html'
+import { CodeArea } from '../../components/CodeArea'
 import { FieldsEditor, RowsEditor } from './BodyEditor'
 import { ENCODING, accepts, encodeFields, encodingFor, fieldRows, fieldsFrom, fieldsToJson, fitsFields, preview } from './fields'
 import { ExampleData } from './ExampleData'
@@ -181,7 +182,6 @@ export function useRun(h: Hit, env: Binding | undefined, url: string, curl: stri
 export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft; setDraft: (d: Draft) => void; env: Binding | undefined }) {
   const { a, o } = h
   const ps = paramsOf(a, o)
-  const body = bodyOf(a, o)
   const tabs: [string, string][] = [['params', 'Params'], ['headers', 'Headers'], ...(hasBody(o) ? [['body', 'Body'] as [string, string]] : []), ['auth', 'Auth']]
   const tab = tabs.some((t) => t[0] === draft.tab) ? draft.tab : hasBody(o) ? 'body' : 'params'
   const setVal = (k: string, v: string) => setDraft({ ...draft, vals: { ...draft.vals, [k]: v } })
@@ -220,23 +220,6 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
     const bodyFields = o.doc?.body?.fields ?? []
     const requiredNames = bodyFields.filter((f) => f.required && !/[.\[\]]/.test(f.path)).map((f) => f.path)
     const descriptions = Object.fromEntries(bodyFields.map((f) => [f.path, f.description]))
-    const setJsonBody = (text: string) => {
-      if (requiredNames.length) {
-        try {
-          const parsed = JSON.parse(text)
-          let prior: Record<string, unknown> = {}
-          try { prior = JSON.parse(jsonText(a, o, draft)) } catch { prior = body?.json && typeof body.json === 'object' && !Array.isArray(body.json) ? body.json as Record<string, unknown> : {} }
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            for (const name of requiredNames) {
-              if (!Object.prototype.hasOwnProperty.call(parsed, name)) parsed[name] = prior[name] ?? ''
-              else if (parsed[name] == null || parsed[name] === '') parsed[name] = prior[name] ?? ''
-            }
-            text = JSON.stringify(parsed, null, 2)
-          }
-        } catch { /* Let the user finish editing temporarily invalid JSON. */ }
-      }
-      setVal('body', text)
-    }
     const fits = fitsFields(a, o)
     const fields = fieldRows(a, o, draft.fields)
     const encoded = draft.kind === 'fields' ? encodeFields(o, fields) : null
@@ -266,7 +249,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
           {fits ? (
             <div className="seg martia-seg" role="group" aria-label="Body editor">
               <button className={cx('martia-seg__item', draft.kind === 'fields' && 'on')} aria-pressed={draft.kind === 'fields'} onClick={toFields}>Fields</button>
-              <button className={cx('martia-seg__item', draft.kind !== 'fields' && 'on')} aria-pressed={draft.kind !== 'fields'} onClick={toCode}>Code</button>
+              <button className={cx('martia-seg__item', draft.kind !== 'fields' && 'on')} aria-pressed={draft.kind !== 'fields'} onClick={toCode}>Raw</button>
             </div>
           ) : <span className="muted small">This operation takes {o.doc?.body?.mediaType ?? 'a raw body'}.</span>}
           <span className="sp" />
@@ -286,7 +269,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
           </>
         )}
         {draft.kind !== 'fields' && fits && codeError && <span className="small bad-text">{codeError}</span>}
-        {draft.kind === 'json' && <textarea className="martia-textarea mono" rows={9} value={jsonText(a, o, draft)} onChange={(e) => setJsonBody(e.target.value)} />}
+        {draft.kind === 'json' && <CodeArea json label="Request body" value={jsonText(a, o, draft)} onChange={(text) => setVal('body', text)} />}
         {draft.kind === 'form' && (
           <RowsEditor rows={formRows(a, o, draft)} requiredNames={requiredNames} descriptions={descriptions} onChange={(r) => setDraft({ ...draft, form: r as Row[] })}
             hint={<>Sent as <span className="mono">application/x-www-form-urlencoded</span>. Repeat a name to send several values.</>} />
@@ -298,7 +281,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
         {draft.kind === 'raw' && (
           <div className="stack" style={{ gap: 8 }}>
             <input className="martia-input mono" style={{ maxWidth: 320 }} value={rawType(o, draft)} aria-label="Content-Type" onChange={(e) => setDraft({ ...draft, rawType: e.target.value })} />
-            <textarea className="martia-textarea mono" rows={6} placeholder="Raw text" value={draft.raw ?? ''} onChange={(e) => setDraft({ ...draft, raw: e.target.value })} />
+            <CodeArea label="Raw body" placeholder="Raw text" value={draft.raw ?? ''} onChange={(raw) => setDraft({ ...draft, raw })} />
           </div>
         )}
         <span className="help">Use <span className="mono">{'{{KEY}}'}</span> in any value to fill it from the environment’s variables. Secret variables can’t be used here.</span>
@@ -456,6 +439,7 @@ export default function Workbench({ h, single, side, onSide, draft, setDraft }: 
 
   return (
     <section className="ep-main">
+      <div className="ep-split">
       <div className="ep-req">
         <div className="stack" style={{ gap: 16 }}>
           {!single && (
@@ -488,6 +472,7 @@ export default function Workbench({ h, single, side, onSide, draft, setDraft }: 
         <RequestPane h={h} draft={draft} setDraft={setDraft} env={env} />
       </div>
       {!hideResp && (run.busy || run.res || run.stream) && <div className="ep-resp"><ResponsePane h={h} run={run} left={session.left} onHide={() => setHideResp(true)} /></div>}
+      </div>
     </section>
   )
 }

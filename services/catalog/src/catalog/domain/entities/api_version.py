@@ -20,7 +20,7 @@ class LintFinding:
 
 @dataclass
 class ApiVersion:
-    """A version's contract is never modified after creation; only its lifecycle moves."""
+    """A published contract is immutable; draft contracts may be revised before publication."""
 
     api_slug: str
     version: str

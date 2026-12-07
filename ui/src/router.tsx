@@ -37,6 +37,7 @@ export const routes = [
           { path: 'discussions', ...lazyPage(() => import('./pages/api/Discussions')) , handle: { label: 'Discussions' } },
           { path: 'try', element: <Console />, handle: { label: 'Endpoints', raw: true } },
           { path: 'versions', element: <Versions />, handle: { label: 'Versions' } },
+          { path: 'versions/:version/edit', ...lazyPage(() => import('./pages/api/UnpublishedEditor')), handle: { label: 'Edit draft' } },
           { path: 'consumer-tests', ...lazyPage(() => import('./pages/api/ConsumerTests')), handle: { label: 'Consumer tests' } },
           { path: 'compare', element: <Compare />, handle: { label: 'Compare' } },
           { path: 'drafts/:id', element: <DraftEditor />, handle: { label: 'Edit contract' } },

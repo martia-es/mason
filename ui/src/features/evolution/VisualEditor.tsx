@@ -10,6 +10,7 @@ import { countBySeverity } from '../../domain/drafts'
 import type { ContractChange } from '../../domain/types'
 import { SchemaFields } from './SchemaFields'
 import { Txt } from './Txt'
+import AddResource from '../builder/AddResource'
 import { Button } from '@martia_es/react'
 
 const VERBS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
@@ -46,6 +47,13 @@ export function VisualEditor({ doc, onChange, changes }: { doc: Doc; onChange: (
   const sel = ops.find((o) => o.key === picked) ?? ops[0]
   const [verb, setVerb] = useState('GET')
   const [path, setPath] = useState('')
+  const [adding, setAdding] = useState(false)
+
+  const addGenerated = (next: Doc) => {
+    onChange(next)
+    setPicked(listOps(next).find((o) => !ops.some((old) => old.key === o.key))?.key)
+    setAdding(false)
+  }
 
   const add = () => {
     const p = path.trim()
@@ -54,29 +62,36 @@ export function VisualEditor({ doc, onChange, changes }: { doc: Doc; onChange: (
     onChange(edit(doc, (d) => { key = addOperation(d, verb, p) }))
     setPicked(key)
     setPath('')
+    setAdding(false)
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(200px,250px) minmax(0,1fr)', gap: 14, alignItems: 'flex-start' }}>
-      <aside className="card martia-card martia-card--flush">
+    <div className="ve"><div className="ve-grid">
+      <aside className="card martia-card martia-card--flush eplist">
         <div className="h">Endpoints<span className="sp" /><span className="chip">{ops.length}</span></div>
-        <div style={{ maxHeight: '58vh', overflow: 'auto' }}>
+        <div className="eplist-items">
           {ops.map((o) => (
-            <button key={o.key} className="tr" aria-pressed={o.key === sel?.key} onClick={() => setPicked(o.key)}
-              style={{ gridTemplateColumns: '54px minmax(0,1fr) auto', width: '100%', border: 0, borderTop: '1px solid var(--line)', background: o.key === sel?.key ? 'var(--accent-soft)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
+            <button key={o.key} className="tr" aria-pressed={!adding && o.key === sel?.key} onClick={() => { setPicked(o.key); setAdding(false) }}
+              style={{ gridTemplateColumns: '54px minmax(0,1fr) auto', width: '100%', border: 0, borderTop: '1px solid var(--line)', background: !adding && o.key === sel?.key ? 'var(--accent-soft)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
               <Method m={o.method} /><span className="mono ell" title={o.path} style={{ textDecoration: o.deprecated ? 'line-through' : undefined }}>{o.path}</span><Impact changes={changes} k={o.key} />
             </button>
           ))}
         </div>
-        <div className="b row" style={{ gap: 6, borderTop: '1px solid var(--line)' }}>
-          <Select className="input" aria-label="Method of the new endpoint" value={verb} onChange={(e) => setVerb(e.target.value)} style={{ width: 86 }}>{VERBS.map((v) => <option key={v}>{v}</option>)}</Select>
-          <input className="martia-input mono" aria-label="Path of the new endpoint" placeholder="/path" value={path} onChange={(e) => setPath(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} style={{ minWidth: 0 }} />
-          <Button variant="soft" size="sm" onClick={add} disabled={!path.trim()}>Add</Button>
+        <div className="epadd">
+          <div className="epadd-row">
+            <Select className="input" aria-label="Method of the new endpoint" value={verb} onChange={(e) => setVerb(e.target.value)}>{VERBS.map((v) => <option key={v}>{v}</option>)}</Select>
+            <input className="martia-input mono" aria-label="Path of the new endpoint" placeholder="/path" value={path} onChange={(e) => setPath(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+          </div>
+          <Button variant="soft" size="sm" onClick={add} disabled={!path.trim()}>Add endpoint</Button>
+          <span className="epadd-or">or</span>
+          <Button variant="outline" size="sm" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add resource</Button>
+          <span className="help">Generates several endpoints: CRUD, async job or action.</span>
         </div>
       </aside>
-      {sel ? <OperationForm key={sel.key} doc={doc} k={sel.key} changes={changes} onChange={onChange} onRemoved={() => setPicked(undefined)} />
-        : <div className="card martia-card martia-card--flush"><div className="empty martia-empty"><h3>No endpoints yet.</h3><p className="muted">Add one on the left.</p></div></div>}
-    </div>
+      {adding ? <AddResource doc={doc} onAdd={addGenerated} onClose={() => setAdding(false)} />
+        : sel ? <OperationForm key={sel.key} doc={doc} k={sel.key} changes={changes} onChange={onChange} onRemoved={() => setPicked(undefined)} />
+        : <div className="card martia-card martia-card--flush"><div className="empty martia-empty"><h3>No endpoints yet.</h3><p className="muted">Add one from the endpoint list.</p></div></div>}
+    </div></div>
   )
 }
 
@@ -121,7 +136,7 @@ function OperationForm({ doc, k, changes, onChange, onRemoved }: { doc: Doc; k: 
           <div className="pr-grid" style={{ gridTemplateColumns: '88px minmax(100px,1fr) 100px 58px minmax(100px,1.2fr) 28px' }}>
             <span className="pr-h">In</span><span className="pr-h">Name</span><span className="pr-h">Type</span><span className="pr-h">Required</span><span className="pr-h">Description</span><span />
             {params.map((p) => p.readonly ? (
-              <div key={p.index} className="pr-row"><span className="chip mono">{p.in}</span><span className="mono ell">{p.name}</span><span className="faint">{p.type}</span><span className="faint">{p.required ? 'yes' : 'no'}</span><span className="faint small">shared: edit in Code</span><span /></div>
+              <div key={p.index} className="pr-row"><span className="chip mono">{p.in}</span><span className="mono ell">{p.name}</span><span className="faint">{p.type}</span><span className="faint">{p.required ? 'yes' : 'no'}</span><span className="faint small">shared parameter</span><span /></div>
             ) : (
               <div key={p.index} className="pr-row">
                 <Select className="input" aria-label={`Where ${p.name} goes`} value={p.in} onChange={(e) => mutate((o) => setParam(o, p.index, { in: e.target.value }))}>{['query', 'header', 'path', 'cookie'].map((x) => <option key={x}>{x}</option>)}</Select>

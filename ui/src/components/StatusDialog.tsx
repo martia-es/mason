@@ -3,9 +3,8 @@ import { useAdvanceApi, useAdvanceVersion, useConsumerTests } from '../data/quer
 import { NEXT, NEXT_VERB } from '../domain/rules'
 import type { Api, Version } from '../domain/types'
 import type { TestEvidence } from '../data/repository'
-import { ModalActions, closeModal } from './overlay'
-import { Select } from './ui'
-import { Button } from '@martia_es/react'
+import { closeModal } from './overlay'
+import { Banner, Button, Checkbox, Field, Input, Modal, SelectMenu } from '@martia_es/react'
 
 const NOTES = (version: boolean): Record<string, string[]> => ({
   published: ['It becomes visible to everyone in the catalog.', version ? 'Its contract can’t be edited afterwards.' : 'Its endpoints appear in search for other teams.'],
@@ -79,84 +78,61 @@ export function StatusDialog({ api, version }: { api: Api; version?: Version }) 
     closeModal()
   }
 
+  const saving = advanceVersion.isPending || advanceApi.isPending
   return (
-    <>
-      <h3 style={{ fontSize: 16 }}>{NEXT_VERB[target]} {what}?</h3>
-      <ul className="muted" style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 5 }}>
-        {NOTES(!!version)[target].map((n) => <li key={n}>{n}</li>)}
-      </ul>
-      {draft && <p className="muted" style={{ margin: 0 }}>This publishes the API and its version <span className="mono">{draft.v}</span> ({api.ops.length} endpoints) together.</p>}
-      {target === 'published' && (version || draft) && (
-        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <legend style={{ fontWeight: 600, marginBottom: 4 }}>CI test report</legend>
-          <label className="f">Contract SHA-256 *
-            <input className="martia-input mono" required value={hash} onChange={(e) => setHash(e.target.value.trim())} placeholder="64 hex characters" spellCheck={false} />
-            <span className="help">From your CI run. Expected: <code className="mono">{publishVersion?.contractSha256}</code></span>
-          </label>
-          <div className="f">Covered operations *
-            {api.ops.map((o) => {
-              const k = `${o.method} ${o.path}`
-              return (
-                <label key={k} className="row" style={{ gap: 8 }}>
-                  <input className="martia-check" type="checkbox" checked={covered.includes(k)} onChange={(e) => setCovered((c) => e.target.checked ? [...c, k] : c.filter((x) => x !== k))} />
-                  <span className="mono">{k}</span>
-                </label>
-              )
-            })}
-            <span className="help">Every operation must be tested.</span>
-          </div>
-          <div className="row" style={{ gap: 12 }}>
-            <label className="f" style={{ flex: 1 }}>Owner tests run *
-              <input className="martia-input mono" type="number" min={opKeys.length} required value={ownerTotal} onChange={(e) => setOwnerTotal(e.target.value)} />
-            </label>
-            <label className="f" style={{ flex: 1 }}>Owner tests passed *
-              <input className="martia-input mono" type="number" min={0} required value={ownerPassed} onChange={(e) => setOwnerPassed(e.target.value)} />
-            </label>
-          </div>
-          {approvedCases.length > 0 && (
-            <>
-              <div className="f">Consumer tests run and passed *
-                {approvedCases.map((c) => (
-                  <label key={c.id} className="row" style={{ gap: 8 }}>
-                    <input className="martia-check" type="checkbox" checked={sampled.includes(c.id)} onChange={(e) => setSampled((s) => e.target.checked ? [...s, c.id] : s.filter((x) => x !== c.id))} />
-                    <span className="mono">{c.method.toUpperCase()} {c.path} → {c.expected_status}</span>
-                  </label>
-                ))}
-                <span className="help">The cases in the sample Mason returned for this contract.</span>
-              </div>
-              <label className="f">Consumer sample ID *
-                <input className="martia-input mono" value={sampleId} onChange={(e) => setSampleId(e.target.value)} spellCheck={false} />
-              </label>
-            </>
-          )}
-          <label className="f">Commit
-            <input className="martia-input mono" value={commit} onChange={(e) => setCommit(e.target.value)} maxLength={100} spellCheck={false} />
-          </label>
-          <label className="f">CI run URL
-            <input className="martia-input" type="url" value={runUrl} onChange={(e) => setRunUrl(e.target.value)} placeholder="https://…" />
-          </label>
-          {reportError && <span className="help" role="alert" style={{ color: 'var(--danger)' }}>{reportError}</span>}
-        </fieldset>
-      )}
-      {askPlan && (
-        <>
-          <label className="f">Sunset date
-            <input className="martia-input mono" type="date" value={sunset} onChange={(e) => setSunset(e.target.value)} />
-            <span className="help">Last date consumers can rely on this version.</span>
-          </label>
-          <label className="f">Successor version
-            <Select className="input" value={successor} onChange={(e) => setSuccessor(e.target.value)}>
-              <option value="">{api.versions.some((x) => x.status === 'published' && x.v !== version!.v) ? 'Choose a successor' : 'No other published version'}</option>
-              {api.versions.filter((x) => x.status === 'published' && x.v !== version!.v).map((x) => <option key={x.v} value={x.v}>{x.v}</option>)}
-            </Select>
-            <span className="help">A published version of this API that consumers should move to.</span>
-          </label>
-        </>
-      )}
-      <ModalActions>
+    <Modal open onClose={closeModal} title={`${NEXT_VERB[target]} ${what}?`} size={target === 'published' ? 'lg' : 'md'} variant="plain"
+      footer={<>
         <Button variant="ghost" onClick={closeModal}>Cancel</Button>
-        <Button  onClick={apply}>{NEXT_VERB[target]}</Button>
-      </ModalActions>
-    </>
+        <Button disabled={saving} loading={saving} onClick={apply}>{NEXT_VERB[target]}</Button>
+      </>}>
+      <div style={{ display: 'grid', gap: 20, minWidth: 0 }}>
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
+          {NOTES(!!version)[target].map((n) => <li key={n}>{n}</li>)}
+        </ul>
+        {draft && <p>This publishes the API and its version <span className="martia-mono">{draft.v}</span> ({api.ops.length} endpoints) together.</p>}
+        {target === 'published' && publishVersion && (
+          <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 16 }}>
+            <legend style={{ fontWeight: 600, marginBottom: 12 }}>CI test report</legend>
+            <Field label="Contract SHA-256 *" help={<>From your CI run. Expected: <code className="martia-mono" style={{ overflowWrap: 'anywhere' }}>{publishVersion.contractSha256}</code></>}>
+              <Input className="martia-mono" required value={hash} onChange={(e) => setHash(e.target.value.trim())} placeholder="64 hex characters" spellCheck={false} />
+            </Field>
+            <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 8 }}>
+              <legend style={{ marginBottom: 8 }}>Covered operations *</legend>
+              {api.ops.map((o) => {
+                const key = `${o.method} ${o.path}`
+                return <Checkbox key={key} label={<span className="martia-mono" style={{ overflowWrap: 'anywhere' }}>{key}</span>} checked={covered.includes(key)}
+                  onChange={(e) => setCovered((current) => e.target.checked ? [...current, key] : current.filter((x) => x !== key))} />
+              })}
+              <p>Every operation must be tested.</p>
+            </fieldset>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 16 }}>
+              <Field label="Owner tests run *"><Input className="martia-mono" type="number" min={opKeys.length} required value={ownerTotal} onChange={(e) => setOwnerTotal(e.target.value)} /></Field>
+              <Field label="Owner tests passed *"><Input className="martia-mono" type="number" min={0} required value={ownerPassed} onChange={(e) => setOwnerPassed(e.target.value)} /></Field>
+            </div>
+            {approvedCases.length > 0 && <>
+              <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 8 }}>
+                <legend style={{ marginBottom: 8 }}>Consumer tests run and passed *</legend>
+                {approvedCases.map((c) => <Checkbox key={c.id} label={<span className="martia-mono" style={{ overflowWrap: 'anywhere' }}>{c.method.toUpperCase()} {c.path} → {c.expected_status}</span>} checked={sampled.includes(c.id)}
+                  onChange={(e) => setSampled((current) => e.target.checked ? [...current, c.id] : current.filter((x) => x !== c.id))} />)}
+                <p>The cases in the sample Mason returned for this contract.</p>
+              </fieldset>
+              <Field label="Consumer sample ID *"><Input className="martia-mono" value={sampleId} onChange={(e) => setSampleId(e.target.value)} spellCheck={false} /></Field>
+            </>}
+            <Field label="Commit"><Input className="martia-mono" value={commit} onChange={(e) => setCommit(e.target.value)} maxLength={100} spellCheck={false} /></Field>
+            <Field label="CI run URL"><Input type="url" value={runUrl} onChange={(e) => setRunUrl(e.target.value)} placeholder="https://…" /></Field>
+            {reportError && <Banner tone="err">{reportError}</Banner>}
+          </fieldset>
+        )}
+        {askPlan && <>
+          <Field label="Sunset date" help="Last date consumers can rely on this version."><Input className="martia-mono" type="date" value={sunset} onChange={(e) => setSunset(e.target.value)} /></Field>
+          <Field label="Successor version" help="A published version of this API that consumers should move to.">
+            <SelectMenu aria-label="Successor version" value={successor} onChange={setSuccessor} options={[
+              { value: '', label: api.versions.some((x) => x.status === 'published' && x.v !== version!.v) ? 'Choose a successor' : 'No other published version' },
+              ...api.versions.filter((x) => x.status === 'published' && x.v !== version!.v).map((x) => ({ value: x.v, label: x.v })),
+            ]} />
+          </Field>
+        </>}
+      </div>
+    </Modal>
   )
 }

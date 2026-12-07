@@ -29,7 +29,7 @@ function fakeBackend() {
     open: vi.fn(async () => current),
     get: vi.fn(async () => current),
     save: vi.fn(async (_s: string, _id: string, t: string) => {
-      const broken = !t.trim().startsWith('{')
+      const broken = t.includes('/nope')
       const docsOnly = t.includes('Docs only')
       current = { ...current, text: t, analysis: broken ? analysis({ errors: ['<root>: not an object'], lintScore: null, suggestedVersion: '2.4.1' }) : docsOnly ? analysis({ modified: true }) : BREAKING }
       return current
@@ -65,30 +65,35 @@ beforeEach(() => {
   setRepository({ ...createMemoryRepository(), ...backend })
 })
 
+async function addEndpoint(user: ReturnType<typeof userEvent.setup>, path = '/extra') {
+  await user.type(await screen.findByRole('textbox', { name: 'Path of the new endpoint' }), path)
+  await user.click(screen.getByRole('button', { name: 'Add endpoint' }))
+}
+
 describe('evolving a contract', () => {
   it('is not offered when the backend cannot do it (the in-memory mock)', async () => {
     setRepository(createMemoryRepository())
     await open('/apis/payments/versions?v=2.4.0')
     await screen.findByRole('heading', { level: 2, name: '2.4.0' })
-    expect(screen.queryByRole('button', { name: /Edit contract/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
     expect(screen.queryByText('In force per environment')).toBeNull()
   })
 
   it('opens a draft from a published version and lands in the editor', async () => {
     const user = userEvent.setup()
     const router = await open('/apis/payments/versions?v=2.4.0')
-    await user.click(await screen.findByRole('button', { name: /Edit contract/ }))
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/apis/payments/drafts/d1'))
     expect(backend.drafts.open).toHaveBeenCalledWith('payments', '2.4.0')
     expect(await screen.findByRole('heading', { name: 'Editing a contract' })).toBeInTheDocument()
-    // the Versions tab stays highlighted while editing
-    expect(document.querySelector('.tabs a.on')?.textContent).toMatch(/^Versions/)
+    // editing takes the whole page: no section tabs
+    expect(screen.queryByRole('navigation', { name: 'API sections' })).not.toBeInTheDocument()
   })
 
   it('does not offer to edit a version that is not published', async () => {
     await open('/apis/payments/versions?v=2.5.0') // a draft version
     await screen.findByRole('heading', { level: 2, name: '2.5.0' })
-    expect(screen.queryByRole('button', { name: /Edit contract/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
   })
 
   it('edits visually by default, endpoint by endpoint', async () => {
@@ -165,25 +170,21 @@ describe('evolving a contract', () => {
     await waitFor(() => expect(within(row).getByTitle('Breaking changes in this endpoint')).toHaveTextContent('1'), { timeout: 3000 })
   })
 
-  it('asks for the Code tab when the text is not JSON', async () => {
+  it('adds the endpoints of a pasted contract and saves them', async () => {
     const user = userEvent.setup()
     await open('/apis/payments/drafts/d1')
-    await user.click(await screen.findByRole('tab', { name: 'Code' }))
-    const editor = screen.getByRole('textbox', { name: /Contract/ })
-    await user.clear(editor)
-    await user.type(editor, 'openapi: 3.1.0')
-    await user.click(screen.getByRole('tab', { name: 'Visual' }))
-    expect(await screen.findByText(/needs the contract as JSON/)).toBeInTheDocument()
+    await user.click(await screen.findByRole('radio', { name: 'Paste text' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'OpenAPI contract' }), { target: { value: 'openapi: 3.1.0\npaths:\n  /refunds:\n    get: {summary: List refunds}\n' } })
+    await user.click(await screen.findByRole('button', { name: 'Add to draft' }))
+    await waitFor(() => expect(backend.drafts.save).toHaveBeenCalled(), { timeout: 3000 })
+    expect(Object.keys(JSON.parse(backend.drafts.save.mock.calls[0][2]).paths)).toEqual(['/orders', '/refunds'])
   })
 
   it('saves what you type after a pause and shows what it does to clients', async () => {
     const user = userEvent.setup()
     await open('/apis/payments/drafts/d1')
-    await user.click(await screen.findByRole('tab', { name: 'Code' }))
-    const editor = await screen.findByRole('textbox', { name: /Contract/ })
-    expect(screen.getByText(/No change against 2.4.0/)).toBeInTheDocument()
-    await user.click(editor)
-    await user.type(editor, ' ')
+    expect(await screen.findByText(/No change against 2.4.0/)).toBeInTheDocument()
+    await addEndpoint(user)
     await waitFor(() => expect(backend.drafts.save).toHaveBeenCalledTimes(1), { timeout: 3000 })
     expect(backend.drafts.save.mock.calls[0][2]).toMatch(/^\{/)
     expect(await screen.findByText("property 'total' removed")).toBeInTheDocument()
@@ -194,10 +195,7 @@ describe('evolving a contract', () => {
   it('shows contract errors instead of changes, and blocks publishing', async () => {
     const user = userEvent.setup()
     await open('/apis/payments/drafts/d1')
-    await user.click(await screen.findByRole('tab', { name: 'Code' }))
-    const editor = await screen.findByRole('textbox', { name: /Contract/ })
-    await user.clear(editor)
-    await user.type(editor, 'nope')
+    await addEndpoint(user, '/nope')
     expect(await screen.findByText(/Not a valid OpenAPI 3.1 document yet/, undefined, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.getByText('Fix the errors to see what changes.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Publish/ })).toBeDisabled()
@@ -206,23 +204,19 @@ describe('evolving a contract', () => {
   it('will not publish the version it was based on, and offers the version the changes call for', async () => {
     const user = userEvent.setup()
     await open('/apis/payments/drafts/d1')
-    await user.click(await screen.findByRole('tab', { name: 'Code' }))
-    const editor = await screen.findByRole('textbox', { name: /Contract/ })
-    expect(screen.getByRole('button', { name: /^Publish/ })).toBeDisabled() // info.version is still 2.4.0
-    await user.type(editor, ' ') // the service now reports a breaking change
+    expect(await screen.findByRole('button', { name: /^Publish/ })).toBeDisabled() // info.version is still 2.4.0
+    await addEndpoint(user) // the service now reports a breaking change
     await screen.findByText("property 'total' removed", undefined, { timeout: 3000 })
     expect(screen.getByText(/already exists and can’t be replaced/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Use 3.0.0' }))
-    expect(JSON.parse((editor as HTMLTextAreaElement).value).info.version).toBe('3.0.0')
     await waitFor(() => expect(backend.drafts.save).toHaveBeenCalledTimes(2), { timeout: 3000 })
+    expect(JSON.parse(backend.drafts.save.mock.calls[1][2]).info.version).toBe('3.0.0')
   })
 
   it('publishes after confirming, then goes to the new version', async () => {
     const user = userEvent.setup()
     const router = await open('/apis/payments/drafts/d1')
-    await user.click(await screen.findByRole('tab', { name: 'Code' }))
-    const editor = await screen.findByRole('textbox', { name: /Contract/ })
-    await user.type(editor, ' ')
+    await addEndpoint(user)
     await screen.findByText("property 'total' removed", undefined, { timeout: 3000 })
     await user.click(screen.getByRole('button', { name: 'Use 3.0.0' }))
     const publish = await screen.findByRole('button', { name: 'Publish 3.0.0' }, { timeout: 3000 })
@@ -265,5 +259,67 @@ describe('what each environment serves', () => {
     const prod = within(card).getByText('prod').closest('.tr') as HTMLElement
     await user.click(within(prod).getByRole('button', { name: 'Deploy' }))
     expect(await screen.findByText(/must be deployed in 'staging' before 'prod'/)).toBeInTheDocument()
+  })
+})
+
+describe('editing an unpublished API', () => {
+  async function editableBackend() {
+    const memory = createMemoryRepository()
+    const original = (await memory.listApis())[0]
+    let api = { ...original, status: 'draft' as const, versions: [{ ...original.versions[0], v: '1.0.0', status: 'draft' as const, contractSha256: 'a'.repeat(64) }] }
+    let text = JSON.stringify({ openapi: '3.1.0', info: { title: api.name, version: '1.0.0' }, paths: { '/payments': { get: { summary: 'List payments', responses: { '200': { description: 'OK' } } } } } })
+    const update = vi.fn(async (_slug: string, _version: string, contract: string, _hash: string) => {
+      text = contract
+      api = { ...api, versions: [{ ...api.versions[0], contractSha256: 'b'.repeat(64) }] }
+    })
+    const versionContract = vi.fn(async () => text)
+    setRepository({ ...memory, listApis: async () => [api], versionContract, updateDraftVersion: update })
+    return { api, update, versionContract }
+  }
+
+  async function setSummary(user: ReturnType<typeof userEvent.setup>, value: string) {
+    const input = await screen.findByRole('textbox', { name: 'Summary' })
+    await user.clear(input)
+    await user.type(input, value)
+    await user.tab()
+  }
+
+  it('offers one Edit action in the header and saves the same version without publishing', async () => {
+    const backend = await editableBackend()
+    const user = userEvent.setup()
+    const router = await open(`/apis/${backend.api.slug}`)
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/apis/${backend.api.slug}/versions/1.0.0/edit`))
+    await setSummary(user, 'All bank payments')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/apis/${backend.api.slug}`))
+    expect(backend.update).toHaveBeenCalledWith(backend.api.slug, '1.0.0', expect.stringContaining('All bank payments'), 'a'.repeat(64))
+    expect(screen.getByText('This API is a draft.')).toBeInTheDocument()
+    // Reopening fetches the new hash's contract, rather than a cached version of the old draft.
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(await screen.findByDisplayValue('All bank payments')).toBeInTheDocument()
+    expect(backend.versionContract.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('adds a guided resource to the draft without touching what exists', async () => {
+    const backend = await editableBackend()
+    const user = userEvent.setup()
+    await open(`/apis/${backend.api.slug}/versions/1.0.0/edit`)
+    await user.click(await screen.findByRole('button', { name: 'Add resource' }))
+    await user.click(screen.getByRole('button', { name: 'Add to draft' }))
+    expect(screen.getByRole('region', { name: 'New resource' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled()
+  })
+
+  it('keeps unsaved text when the service rejects a conflicting save', async () => {
+    const backend = await editableBackend()
+    backend.update.mockRejectedValueOnce(new Error('The draft changed. Reload before saving'))
+    const user = userEvent.setup()
+    await open(`/apis/${backend.api.slug}/versions/1.0.0/edit`)
+    await setSummary(user, 'Unsaved changes')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await screen.findByText('The draft was not saved.')
+    expect(screen.getByDisplayValue('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled()
   })
 })

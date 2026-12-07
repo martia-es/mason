@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -18,8 +18,8 @@ from catalog.application.ports.outbound.consumer_test_case_repository import (
 from catalog.application.ports.outbound.contract_validator import ContractValidator
 from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
 from catalog.domain.entities.api import Api, Lifecycle
-from catalog.domain.entities.api_version import ApiVersion
-from catalog.domain.exceptions import InvalidDeprecation, TestEvidenceRequired
+from catalog.domain.entities.api_version import ApiVersion, LintFinding
+from catalog.domain.exceptions import InvalidDeprecation, InvalidDraft, TestEvidenceRequired
 from catalog.domain.services import compat, linter
 from catalog.domain.services.hashing import contract_sha256
 from catalog.domain.services.lint_policy import LintPolicies
@@ -71,8 +71,38 @@ def predecessor(existing: list[ApiVersion], new: SemVer) -> tuple[ApiVersion, Se
     return best[1], best[0]
 
 
+def validate_import_contract(
+    cmd: ImportOpenApiCommand, validator: ContractValidator, policies: LintPolicies | None
+) -> tuple[str, SemVer, list[LintFinding], int]:
+    errors = validator.validate(cmd.contract)
+    if errors:
+        raise InvalidContract(errors)
+    info = cmd.contract["info"]
+    version_label = str(info["version"])
+    semver = SemVer.parse(version_label)
+    if semver is None:
+        raise InvalidContract(
+            [f"info.version '{version_label}' must be semantic versioning (MAJOR.MINOR.PATCH)"]
+        )
+    findings = linter.lint(cmd.contract)
+    lint_score = linter.score(findings)
+    block_below: int | None = None
+    if policies is not None:
+        findings, lint_score, block_below = policies.evaluate(cmd.owner_team_id, findings)
+    if block_below is not None and lint_score < block_below:
+        raise InvalidContract(
+            [
+                (
+                    f"Lint score {lint_score} is below the organization policy threshold "
+                    f"of {block_below} for team '{cmd.owner_team_id}'"
+                )
+            ]
+        )
+    return version_label, semver, findings, lint_score
+
+
 class ImportOpenApi:
-    """Validate -> lint -> create the API if needed -> add an immutable version, atomically."""
+    """Validate -> lint -> create the API if needed -> add an unpublished version, atomically."""
 
     def __init__(
         self,
@@ -85,30 +115,10 @@ class ImportOpenApi:
         self._policies = policies
 
     def execute(self, cmd: ImportOpenApiCommand) -> ImportResult:
-        errors = self._validator.validate(cmd.contract)
-        if errors:
-            raise InvalidContract(errors)
+        version_label, semver, findings, lint_score = validate_import_contract(
+            cmd, self._validator, self._policies
+        )
         info = cmd.contract["info"]
-        version_label = str(info["version"])
-        semver = SemVer.parse(version_label)
-        if semver is None:
-            raise InvalidContract(
-                [f"info.version '{version_label}' must be semantic versioning (MAJOR.MINOR.PATCH)"]
-            )
-        findings = linter.lint(cmd.contract)
-        lint_score = linter.score(findings)
-        block_below: int | None = None
-        if self._policies is not None:
-            findings, lint_score, block_below = self._policies.evaluate(cmd.owner_team_id, findings)
-        if block_below is not None and lint_score < block_below:
-            raise InvalidContract(
-                [
-                    (
-                        f"Lint score {lint_score} is below the organization policy threshold "
-                        f"of {block_below} for team '{cmd.owner_team_id}'"
-                    )
-                ]
-            )
 
         with self._uow_factory() as uow:
             if uow.versions.get(cmd.slug, version_label):
@@ -151,6 +161,68 @@ class ImportOpenApi:
 def _tag_names(contract: dict[str, Any]) -> list[str]:
     names = [t["name"] for t in contract.get("tags") or [] if isinstance(t, dict) and t.get("name")]
     return sorted({str(n) for n in names})
+
+
+class UpdateDraftVersion:
+    """Edit an unpublished version without creating a new number; invalidate its CI evidence."""
+
+    def __init__(
+        self,
+        uow_factory: UnitOfWorkFactory,
+        validator: ContractValidator,
+        policies: LintPolicies | None = None,
+    ) -> None:
+        self._uow_factory = uow_factory
+        self._validator = validator
+        self._policies = policies
+
+    def execute(
+        self, slug: str, version: str, contract: dict[str, Any], expected_sha256: str
+    ) -> ApiVersion:
+        with self._uow_factory() as uow:
+            api = uow.apis.get_by_slug(slug)
+            if api is None:
+                raise ApiNotFound(slug)
+            current = uow.versions.get(slug, version)
+            if current is None:
+                raise VersionNotFound(f"{slug}@{version}")
+            if current.lifecycle is not Lifecycle.DRAFT or api.lifecycle is Lifecycle.RETIRED:
+                raise InvalidDraft("Only an unpublished draft version can be edited")
+            if current.contract_sha256 != expected_sha256:
+                raise InvalidDraft("The draft changed since you opened it. Reload before saving")
+            label, semver, findings, score = validate_import_contract(
+                ImportOpenApiCommand(slug, api.owner_team_id, contract),
+                self._validator,
+                self._policies,
+            )
+            if label != version:
+                raise InvalidDraft("Keep info.version unchanged while editing this draft")
+            before = predecessor(uow.versions.list(slug), semver)
+            if before is not None:
+                previous, previous_semver = before
+                changes = compat.breaking(compat.diff(previous.contract, contract))
+                if changes and not semver.allows_breaking_over(previous_semver):
+                    raise BreakingChange(previous.version, version, changes)
+            changed = replace(
+                current,
+                contract=contract,
+                contract_sha256=contract_sha256(contract),
+                lint_findings=findings,
+                lint_score=score,
+                test_evidence=None,
+            )
+            uow.versions.save_draft(changed, expected_sha256)
+            versions = uow.versions.list(slug)
+            if api.lifecycle is Lifecycle.DRAFT and versions[-1].version == version:
+                api = replace(
+                    api,
+                    name=str(contract["info"]["title"]),
+                    description=str(contract["info"].get("description", "")),
+                    tags=_tag_names(contract),
+                )
+                uow.apis.save(api)
+            uow.commit()
+            return changed
 
 
 class ListVersions:
@@ -214,7 +286,10 @@ class TransitionVersion:
         elif target is Lifecycle.RETIRED:
             found.retire(today=self._today(), force=options.force)
         else:
-            if target is Lifecycle.PUBLISHED and found.test_evidence is None:
+            if target is Lifecycle.PUBLISHED and (
+                found.test_evidence is None
+                or found.test_evidence.get("contract_sha256") != found.contract_sha256
+            ):
                 raise TestEvidenceRequired(
                     "CI test evidence is required before publishing this version"
                 )
@@ -282,7 +357,7 @@ def validated_test_evidence(
 
 
 class RecordTestEvidence:
-    """Record an authenticated CI attestation for the exact immutable contract."""
+    """Record an authenticated CI attestation for the exact contract hash."""
 
     def __init__(
         self, versions: ApiVersionRepository, consumer_cases: ConsumerTestCaseRepository

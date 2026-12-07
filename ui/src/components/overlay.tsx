@@ -6,8 +6,9 @@ interface ToastItem { id: number; msg: string }
 interface UiState {
   toasts: ToastItem[]
   modal: ReactNode | null
+  standalone: boolean
 }
-const useUi = create<UiState>(() => ({ toasts: [], modal: null }))
+const useUi = create<UiState>(() => ({ toasts: [], modal: null, standalone: false }))
 
 let seq = 0
 /** Callable from anywhere, including outside React (query error handlers). */
@@ -16,24 +17,24 @@ export function toast(msg: string) {
   useUi.setState((s) => ({ toasts: [...s.toasts, { id, msg }] }))
   setTimeout(() => useUi.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 2600)
 }
-export const openModal = (node: ReactNode) => useUi.setState({ modal: node })
-export const closeModal = () => useUi.setState({ modal: null })
+export const openModal = (node: ReactNode, options?: { standalone?: boolean }) => useUi.setState({ modal: node, standalone: options?.standalone ?? false })
+export const closeModal = () => useUi.setState({ modal: null, standalone: false })
 
 export function OverlayHost() {
-  const { toasts, modal } = useUi()
+  const { toasts, modal, standalone } = useUi()
   useEffect(() => {
-    if (!modal) return
+    if (!modal || standalone) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeModal()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [modal])
+  }, [modal, standalone])
   return (
     <>
-      {modal && (
+      {modal && (standalone ? modal : (
         <div className="overlay martia-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && closeModal()}>
           <div className="modal martia-modal martia-modal--plain" role="dialog" aria-modal="true">{modal}</div>
         </div>
-      )}
+      ))}
       <div className="martia-toast-region" aria-live="polite">
         {toasts.map((t) => <Toast key={t.id} title={t.msg} />)}
       </div>

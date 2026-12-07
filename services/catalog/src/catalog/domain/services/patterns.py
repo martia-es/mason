@@ -43,24 +43,16 @@ def _words(text: str) -> list[str]:
     return [w for w in re.split(r"[^A-Za-z0-9]+", text.strip()) if w]
 
 
-def _plural(word: str) -> str:
-    low = word.lower()
-    if low.endswith("y") and len(low) > 1 and low[-2] not in "aeiou":
-        return word[:-1] + "ies"
-    if low.endswith(("s", "x", "z", "ch", "sh")):
-        return word + "es"
-    return word + "s"
+def _names(resource: str) -> tuple[str, str]:
+    """-> (SchemaName, path-segment), e.g. ShippingLabels, shipping-labels.
 
-
-def _names(resource: str) -> tuple[str, str, str]:
-    """-> (SchemaName, path-segment, PluralSchemaName), e.g. ShippingLabel, shipping-labels."""
+    The name is used as typed: guessing plurals turned "Payments" into "paymentses".
+    """
     words = _words(resource)
     if not words:
         raise InvalidPattern("resource name is required")
-    singular = "".join(w[:1].upper() + w[1:] for w in words)
-    plural_words = words[:-1] + [_plural(words[-1])]
-    plural = "".join(w[:1].upper() + w[1:] for w in plural_words)
-    return singular, "-".join(w.lower() for w in plural_words), plural
+    name = "".join(w[:1].upper() + w[1:] for w in words)
+    return name, "-".join(w.lower() for w in words)
 
 
 def _field_schema(f: FieldSpec) -> dict[str, Any]:
@@ -106,12 +98,12 @@ def generate_crud(spec: CrudSpec) -> dict[str, Any]:
     if "id" in names:
         raise InvalidPattern("'id' is added automatically; remove it from the fields")
 
-    singular, segment, plural = _names(spec.resource)
-    ref = {"$ref": f"#/components/schemas/{singular}"}
+    name, segment = _names(spec.resource)
+    ref = {"$ref": f"#/components/schemas/{name}"}
     props: dict[str, Any] = {"id": {"type": "string", "readOnly": True}}
     props.update({f.name: _field_schema(f) for f in spec.fields})
     required = ["id", *[f.name for f in spec.fields if f.required]]
-    tag = spec.tag or plural
+    tag = spec.tag or name
     ops = set(spec.operations)
     id_param = {
         "name": "id",
@@ -125,8 +117,8 @@ def generate_crud(spec: CrudSpec) -> dict[str, Any]:
     collection: dict[str, Any] = {}
     if "list" in ops:
         collection["get"] = {
-            "operationId": f"list{plural}",
-            "summary": f"List {plural}",
+            "operationId": f"list{name}",
+            "summary": f"List {name}",
             "tags": [tag],
             "parameters": [
                 {
@@ -142,20 +134,20 @@ def generate_crud(spec: CrudSpec) -> dict[str, Any]:
             ],
             "responses": {
                 "200": {
-                    "description": f"A page of {plural}",
-                    "content": _json({"$ref": f"#/components/schemas/{singular}Page"}),
+                    "description": f"A page of {name}",
+                    "content": _json({"$ref": f"#/components/schemas/{name}Page"}),
                 },
                 "400": _error_response("Invalid pagination parameters"),
             },
         }
     if "create" in ops:
         collection["post"] = {
-            "operationId": f"create{singular}",
-            "summary": f"Create a {singular}",
+            "operationId": f"create{name}",
+            "summary": f"Create {name}",
             "tags": [tag],
             "requestBody": body,
             "responses": {
-                "201": {"description": f"{singular} created", "content": _json(ref)},
+                "201": {"description": f"{name} created", "content": _json(ref)},
                 "400": _error_response("Invalid request"),
             },
         }
@@ -167,41 +159,41 @@ def generate_crud(spec: CrudSpec) -> dict[str, Any]:
         item["parameters"] = [id_param]
     if "get" in ops:
         item["get"] = {
-            "operationId": f"get{singular}",
-            "summary": f"Get a {singular}",
+            "operationId": f"get{name}",
+            "summary": f"Get {name} by id",
             "tags": [tag],
             "responses": {
-                "200": {"description": singular, "content": _json(ref)},
-                "404": _error_response(f"{singular} not found"),
+                "200": {"description": name, "content": _json(ref)},
+                "404": _error_response(f"{name} not found"),
             },
         }
     if "update" in ops:
         item["put"] = {
-            "operationId": f"update{singular}",
-            "summary": f"Replace a {singular}",
+            "operationId": f"update{name}",
+            "summary": f"Replace {name}",
             "tags": [tag],
             "requestBody": body,
             "responses": {
-                "200": {"description": f"{singular} updated", "content": _json(ref)},
+                "200": {"description": f"{name} updated", "content": _json(ref)},
                 "400": _error_response("Invalid request"),
-                "404": _error_response(f"{singular} not found"),
+                "404": _error_response(f"{name} not found"),
             },
         }
     if "delete" in ops:
         item["delete"] = {
-            "operationId": f"delete{singular}",
-            "summary": f"Delete a {singular}",
+            "operationId": f"delete{name}",
+            "summary": f"Delete {name}",
             "tags": [tag],
             "responses": {
-                "204": {"description": f"{singular} deleted"},
-                "404": _error_response(f"{singular} not found"),
+                "204": {"description": f"{name} deleted"},
+                "404": _error_response(f"{name} not found"),
             },
         }
     if ops & {"get", "update", "delete"}:
         paths[f"/{segment}/{{id}}"] = item
 
     schemas: dict[str, Any] = {
-        singular: {"type": "object", "required": required, "properties": props},
+        name: {"type": "object", "required": required, "properties": props},
         "Error": {
             "type": "object",
             "required": ["code", "message"],
@@ -209,7 +201,7 @@ def generate_crud(spec: CrudSpec) -> dict[str, Any]:
         },
     }
     if "list" in ops:
-        schemas[f"{singular}Page"] = {
+        schemas[f"{name}Page"] = {
             "type": "object",
             "required": ["items", "total", "limit", "offset"],
             "properties": {
@@ -223,9 +215,9 @@ def generate_crud(spec: CrudSpec) -> dict[str, Any]:
     return {
         "openapi": "3.1.0",
         "info": {
-            "title": spec.title or f"{singular} API",
+            "title": spec.title or f"{name} API",
             "version": spec.version,
-            "description": spec.description or f"Manage {plural}.",
+            "description": spec.description or f"Manage {name}.",
         },
         "tags": [{"name": tag}],
         "paths": paths,
@@ -285,22 +277,22 @@ class AsyncJobSpec:
 
 def generate_async_job(spec: AsyncJobSpec) -> dict[str, Any]:
     """Submit (`202` + `Location`) / poll status / optionally cancel."""
-    singular, segment, plural = _names(spec.resource)
-    job = {"$ref": f"#/components/schemas/{singular}"}
-    result = {"$ref": f"#/components/schemas/{singular}Result"}
-    input_ref = {"$ref": f"#/components/schemas/{singular}Input"}
+    name, segment = _names(spec.resource)
+    job = {"$ref": f"#/components/schemas/{name}"}
+    result = {"$ref": f"#/components/schemas/{name}Result"}
+    input_ref = {"$ref": f"#/components/schemas/{name}Input"}
     id_param = {"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}
     has_input = bool(spec.input_fields)
     submit: dict[str, Any] = {
-        "operationId": f"submit{singular}",
-        "summary": f"Start a {singular}",
-        "tags": [plural],
+        "operationId": f"submit{name}",
+        "summary": f"Start {name}",
+        "tags": [name],
         "responses": {
             "202": {
-                "description": f"{singular} accepted; poll the Location URL for its status",
+                "description": f"{name} accepted; poll the Location URL for its status",
                 "headers": {
                     "Location": {
-                        "description": f"URL of the {singular} status",
+                        "description": f"URL of the {name} status",
                         "schema": {"type": "string"},
                     }
                 },
@@ -314,28 +306,28 @@ def generate_async_job(spec: AsyncJobSpec) -> dict[str, Any]:
     item: dict[str, Any] = {
         "parameters": [id_param],
         "get": {
-            "operationId": f"get{singular}",
-            "summary": f"Get the status of a {singular}",
-            "tags": [plural],
+            "operationId": f"get{name}",
+            "summary": f"Get the status of {name}",
+            "tags": [name],
             "responses": {
-                "200": {"description": singular, "content": _json(job)},
-                "404": _error_response(f"{singular} not found"),
+                "200": {"description": name, "content": _json(job)},
+                "404": _error_response(f"{name} not found"),
             },
         },
     }
     if spec.cancellable:
         item["delete"] = {
-            "operationId": f"cancel{singular}",
-            "summary": f"Cancel a {singular}",
-            "tags": [plural],
+            "operationId": f"cancel{name}",
+            "summary": f"Cancel {name}",
+            "tags": [name],
             "responses": {
-                "204": {"description": f"{singular} cancelled"},
-                "404": _error_response(f"{singular} not found"),
-                "409": _error_response(f"{singular} already finished"),
+                "204": {"description": f"{name} cancelled"},
+                "404": _error_response(f"{name} not found"),
+                "409": _error_response(f"{name} already finished"),
             },
         }
     schemas: dict[str, Any] = {
-        singular: {
+        name: {
             "type": "object",
             "required": ["id", "status"],
             "properties": {
@@ -349,19 +341,19 @@ def generate_async_job(spec: AsyncJobSpec) -> dict[str, Any]:
                 "error": {"$ref": "#/components/schemas/Error"},
             },
         },
-        f"{singular}Result": _object_schema(spec.result_fields),
+        f"{name}Result": _object_schema(spec.result_fields),
         "Error": _ERROR_SCHEMA,
     }
     if has_input:
-        schemas[f"{singular}Input"] = _object_schema(spec.input_fields)
+        schemas[f"{name}Input"] = _object_schema(spec.input_fields)
     doc = _document(
         spec.title,
-        f"{singular} API",
+        f"{name} API",
         spec.version,
-        spec.description or f"Run {plural} asynchronously.",
+        spec.description or f"Run {name} asynchronously.",
     )
     doc.update(
-        tags=[{"name": plural}],
+        tags=[{"name": name}],
         paths={f"/{segment}": {"post": submit}, f"/{segment}/{{id}}": item},
         components={"schemas": schemas},
     )
@@ -381,7 +373,7 @@ class ActionSpec:
 
 def generate_action(spec: ActionSpec) -> dict[str, Any]:
     """`POST /{resource}/{id}:{verb}` for an operation that is not plain CRUD."""
-    singular, segment, plural = _names(spec.resource)
+    name, segment = _names(spec.resource)
     verb_words = _words(spec.verb)
     if not verb_words or not re.fullmatch(r"[A-Za-z][A-Za-z0-9 -]*", spec.verb.strip()):
         raise InvalidPattern(
@@ -389,36 +381,36 @@ def generate_action(spec: ActionSpec) -> dict[str, Any]:
         )
     verb = "-".join(w.lower() for w in verb_words)
     camel = "".join(w[:1].upper() + w[1:] for w in verb_words)
-    op_id = verb_words[0].lower() + camel[len(verb_words[0]) :] + singular
+    op_id = verb_words[0].lower() + camel[len(verb_words[0]) :] + name
     id_param = {"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}
     op: dict[str, Any] = {
         "operationId": op_id,
-        "summary": f"{camel} a {singular}",
-        "tags": [plural],
+        "summary": f"{camel} {name}",
+        "tags": [name],
         "parameters": [id_param],
-        "responses": {"404": _error_response(f"{singular} not found")},
+        "responses": {"404": _error_response(f"{name} not found")},
     }
     schemas: dict[str, Any] = {"Error": _ERROR_SCHEMA}
     if spec.input_fields:
-        schemas[f"{camel}{singular}Input"] = _object_schema(spec.input_fields)
+        schemas[f"{camel}{name}Input"] = _object_schema(spec.input_fields)
         op["requestBody"] = {
             "required": True,
-            "content": _json({"$ref": f"#/components/schemas/{camel}{singular}Input"}),
+            "content": _json({"$ref": f"#/components/schemas/{camel}{name}Input"}),
         }
         op["responses"]["400"] = _error_response("Invalid request")
     if spec.result_fields:
-        schemas[f"{camel}{singular}Result"] = _object_schema(spec.result_fields)
+        schemas[f"{camel}{name}Result"] = _object_schema(spec.result_fields)
         op["responses"]["200"] = {
-            "description": f"{singular} {verb} done",
-            "content": _json({"$ref": f"#/components/schemas/{camel}{singular}Result"}),
+            "description": f"{name} {verb} done",
+            "content": _json({"$ref": f"#/components/schemas/{camel}{name}Result"}),
         }
     else:
-        op["responses"]["204"] = {"description": f"{singular} {verb} done"}
+        op["responses"]["204"] = {"description": f"{name} {verb} done"}
     doc = _document(
-        spec.title, f"{singular} API", spec.version, spec.description or f"{camel} a {singular}."
+        spec.title, f"{name} API", spec.version, spec.description or f"{camel} {name}."
     )
     doc.update(
-        tags=[{"name": plural}],
+        tags=[{"name": name}],
         paths={f"/{segment}/{{id}}:{verb}": {"post": op}},
         components={"schemas": schemas},
     )

@@ -77,6 +77,7 @@ from catalog.application.use_cases.versions import (
     ListVersions,
     RecordTestEvidence,
     TransitionVersion,
+    UpdateDraftVersion,
 )
 from catalog.application.use_cases.web_sessions import WebSessions
 from catalog.application.use_cases.workflow_runs import WorkflowRuns
@@ -99,6 +100,7 @@ class UseCases(Protocol):
     rate_limiter: RateLimiter
     contract_fetch_rate_limit: int
     list_versions: ListVersions
+    update_draft_version: UpdateDraftVersion
     get_version: GetVersion
     transition_version: TransitionVersion
     compare_versions: CompareVersions

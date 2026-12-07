@@ -170,6 +170,8 @@ export interface Repository {
   fetchContract(url: string): Promise<{ sourceUrl: string; text: string }>
   /** A version's stored contract as canonical JSON text (sorted keys), for line diffs. Absent in the in-memory mock. */
   versionContract?(slug: string, v: string): Promise<string>
+  /** Replace only an unpublished draft; expected hash prevents overwriting another edit. */
+  updateDraftVersion?(slug: string, v: string, contract: string, expectedHash: string): Promise<void>
   /** Semantic changes from one version to another, as the service classifies them. Absent in the in-memory mock. */
   versionDiff?(slug: string, from: string, to: string): Promise<VersionDiff>
 

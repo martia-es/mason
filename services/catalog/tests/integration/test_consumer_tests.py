@@ -66,9 +66,10 @@ def test_ci_requires_complete_coverage_and_one_use_consumer_sample(client: TestC
         "/apis/orders/versions/1.0.0/test-results", json=evidence(first, operations)
     )
     assert owner_report.status_code == 200, owner_report.text
-    assert c.post(
-        "/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"}
-    ).status_code == 200
+    assert (
+        c.post("/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"}).status_code
+        == 200
+    )
 
     op = next(
         (method.upper(), path)
@@ -109,9 +110,10 @@ def test_ci_requires_complete_coverage_and_one_use_consumer_sample(client: TestC
         consumer_sample_id=sample["sample_id"],
     )
     assert c.put("/apis/orders/versions/1.1.0/test-results", json=report).status_code == 200
-    assert c.post(
-        "/apis/orders/versions/1.1.0/lifecycle", json={"target": "published"}
-    ).status_code == 200
+    assert (
+        c.post("/apis/orders/versions/1.1.0/lifecycle", json={"target": "published"}).status_code
+        == 200
+    )
 
 
 def test_publishing_is_blocked_without_ci_evidence(client: TestClient) -> None:
