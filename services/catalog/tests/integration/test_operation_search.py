@@ -26,7 +26,6 @@ def _import(c: TestClient, contract: dict[str, Any], slug: str, publish: bool = 
     assert r.status_code == 201, r.text
     if publish:
         version = contract["info"]["version"]
-        imported = r.json()["version"]
         operations = [
             f"{method.upper()} {path}"
             for path, path_item in contract["paths"].items()
