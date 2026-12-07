@@ -1,98 +1,135 @@
 import { Link, useOutletContext } from 'react-router-dom'
-import { Card, Empty, Method, Score, StatusChip, Chip } from '../../components/ui'
-import { useBindings, useDeps, useApis } from '../../data/queries'
-import { DEPT, PEOPLE } from '../../data/seed'
-import { sha, tone } from '../../domain/format'
-import { bindingStatus } from '../../domain/envs'
-import { findings, score, shown } from '../../domain/rules'
+import { Method, cx } from '../../components/ui'
+import { canEvolve, useDeployments, useDeps, useEnvs, useAllBindings, useApis, useTeams } from '../../data/queries'
+import { Markdown } from '../../lib/Markdown'
+import { DEPT } from '../../data/seed'
+import { ENV_POLICY } from '../../domain/envs'
+import { initials } from '../../domain/format'
+import { score, shown } from '../../domain/rules'
 import type { Api } from '../../domain/types'
+import { buttonClass } from '@martia_es/react'
 
-const cols = '56px minmax(0,1.4fr) minmax(0,1.6fr) 90px'
+/** Which version runs in each environment (or, without deployment records, whether it is connected). */
+function Environments({ a }: { a: Api }) {
+  const envs = useEnvs()
+  const bindings = useAllBindings()[a.slug] ?? []
+  const deployments = useDeployments(a.slug).data ?? []
+  const tracked = canEvolve()
+  const base = `/apis/${a.slug}`
+  return (
+    <section className="card martia-card martia-card--flush">
+      <div className="h">Where it runs<span className="sp" /><Link className="link" to={tracked ? `${base}/versions` : `${base}/environments`}>{tracked ? 'Deployment history' : 'Connect environments'}</Link></div>
+      {envs.length === 0 ? <div className="pad muted top-line">No environments are set up yet.</div> : (
+        <div className="env-strip">
+          {envs.map((e) => {
+            const dep = deployments.find((d) => d.env === e.name)
+            const bound = bindings.some((b) => b.name === e.name)
+            return (
+              <div key={e.name} className="env-strip__cell">
+                <span className="muted">{e.name}</span>
+                <span className={cx('env-strip__v', dep && 'mono', !(dep || bound) && 'faint')}>{tracked ? dep?.version ?? 'Not deployed' : bound ? 'Connected' : 'Not set up'}</span>
+                {dep && <span className="small faint">{dep.by} · {new Date(dep.at).toLocaleDateString()}</span>}
+                <span className={cx('small b', `pol-${e.policy}`)}>{ENV_POLICY[e.policy].label}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
 
 export default function Overview() {
   const a = useOutletContext<Api>()
+  const teams = useTeams()
+  const deps = useDeps()
   const apis = useApis()
-  const deps = useDeps().filter((d) => d.api === a.slug)
-  const bindings = useBindings(a.slug)
   const v = shown(a)
-  const fs = findings(a, v)
   const base = `/apis/${a.slug}`
-  const fp = sha(a.slug, v.v)
+  const team = teams.find((item) => item.slug === a.owner)
+  const people = [...(team?.members ?? [])].sort((x, y) => Number(y.role === 'owner') - Number(x.role === 'owner'))
+  const ev = v.testEvidence
+  const usedBy = deps.filter((d) => d.target === a.slug)
+  const dependsOn = deps.filter((d) => d.api === a.slug)
+  const nameOf = (slug: string) => apis.find((x) => x.slug === slug)?.name ?? slug
+  const published = a.versions.filter((x) => x.status !== 'draft').length
+
+  const trust = [
+    { label: 'Owner tests', value: ev ? `${ev.owner_tests_passed}/${ev.owner_tests_total}` : '—', note: ev?.commit ? `${v.v} · commit ${ev.commit.slice(0, 7)}` : 'No CI evidence for this version', bad: !!ev && ev.owner_tests_passed < ev.owner_tests_total },
+    { label: 'Consumer tests', value: ev ? `${ev.consumer_tests_passed}/${ev.consumer_tests_total}` : '—', note: ev ? (ev.consumer_tests_passed < ev.consumer_tests_total ? `${ev.consumer_tests_total - ev.consumer_tests_passed} failing` : 'All passing') : 'Written by the teams that use it', bad: !!ev && ev.consumer_tests_passed < ev.consumer_tests_total },
+    { label: 'Design quality', value: `${score(v)}/100`, note: v.fin.length ? `${v.fin.length} ${v.fin.length === 1 ? 'finding' : 'findings'}` : 'No findings', bad: score(v) < 75 },
+    { label: 'Versions', value: String(published), note: `Latest ${v.v} · ${v.age}`, bad: false },
+  ]
 
   return (
-    <>
-      <p className="lead">{a.desc}</p>
-      <section className="card api-start" aria-label="Start here">
-        <Link to={`${base}/docs`}><span className="step">01 · UNDERSTAND</span><b>Read the docs →</b><small>Review operations, parameters and response examples.</small></Link>
-        <Link to={`${base}/try`}><span className="step">02 · TRY</span><b>Try an endpoint →</b><small>Choose an environment, configure inputs and send a request.</small></Link>
-        <Link to={`${base}/versions`}><span className="step">03 · TRACK</span><b>Review versions →</b><small>Check lifecycle status, quality and contract changes.</small></Link>
-      </section>
-      <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px' }}>
-        <div className="stack" style={{ gap: 14, minWidth: 0 }}>
-          <Card title="Operations" count={a.ops.length} action={<Link className="btn ghost sm" to={`${base}/try`}>See all operations →</Link>}>
-            <div className="tr th" style={{ gridTemplateColumns: cols }}><span>Method</span><span>Path</span><span>Summary</span><span>Auth</span></div>
-            {a.ops.slice(0, 4).map((o, i) => (
-              <Link key={i} className="tr" to={`${base}/try?sel=${a.slug}:${i}`} style={{ gridTemplateColumns: cols }}>
-                <Method m={o.method} />
-                <span className="mono ell">{o.path}</span>
-                <span className="ell">{o.summary || <span className="faint">No summary</span>}{o.stream && <> <Chip cls="c-sky">stream</Chip></>}</span>
-                <span className="row" style={{ gap: 4 }}>{a.auth.map((x) => <Chip key={x} cls="c-grey" mono>{x}</Chip>)}</span>
-              </Link>
-            ))}
-          </Card>
-          <Card
-            title="Design findings"
-            className={fs.length ? 'findings' : undefined}
-            count={fs.length ? `${fs.length} to review` : 'none'}
-            action={<span className="faint small" style={{ fontWeight: 500 }}>linter, version {v.v}</span>}
-          >
-            {fs.length ? fs.map((f, i) => (
-              <div key={i} className="tr" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}>
-                <Chip cls="bad" mono>{f.rule}</Chip><span className="ell">{f.text}</span>
-              </div>
-            )) : <Empty>No findings. This contract follows every design rule.</Empty>}
-          </Card>
-        </div>
-        <aside className="stack" style={{ gap: 14 }}>
-          <Card title="Details">
-            <div className="b">
-              <dl className="kv">
-                <dt>Department</dt><dd>{DEPT[a.owner] ?? a.owner}</dd>
-                <dt>People</dt><dd>{(PEOPLE[a.slug] ?? []).join(', ') || '—'}</dd>
-                <dt>Owner team</dt><dd className="mono"><Link to={`/teams/${a.owner}`} style={{ textDecoration: 'underline' }}>{a.owner}</Link></dd>
-                <dt>Repository</dt><dd className="ell">{a.repoUrl ? <a href={a.repoUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>{a.repoUrl}</a> : '—'}</dd>
-                <dt>Slug</dt><dd className="mono">{a.slug}</dd>
-                <dt>Version shown</dt><dd><span className="mono">{v.v}</span> <StatusChip status={v.status} /></dd>
-                <dt>Fingerprint</dt><dd className="mono">{fp.slice(0, 8)}…{fp.slice(-4)}</dd>
-                <dt>Design score</dt><dd><Score n={score(v)} /></dd>
-              </dl>
-            </div>
-          </Card>
-          <Card title="Environments" action={<Link className="btn ghost sm" to={`${base}/environments`}>Manage</Link>}>
-            {bindings.length ? bindings.map((e) => (
-              <div key={e.name} className="tr hov" style={{ gridTemplateColumns: '62px minmax(0,1fr) auto' }}>
-                <b className="mono">{e.name}</b>
-                <span className="mono ell muted">{e.url.replace(/^https?:\/\//, '')}</span>
-                {bindingStatus(a, e).k === 'gap' ? <span className="chip dot c-rose">No credentials</span> : <span className="chip dot c-mint">Ready</span>}
-              </div>
-            )) : <Empty>No environments yet. Set one up to test this API.</Empty>}
-          </Card>
-          <Card title="Versions" action={<Link className="btn ghost sm" to={`${base}/versions`}>All</Link>}>
-            {a.versions.map((x) => (
-              <div key={x.v} className="tr hov" style={{ gridTemplateColumns: '60px minmax(0,1fr) auto' }}>
-                <b className="mono">{x.v}</b><StatusChip status={x.status} /><span className="faint">{x.age}</span>
+    <div className="ov">
+      <div className="ov__main">
+        {a.desc && <div className="lead"><Markdown text={a.desc} /></div>}
+        <Environments a={a} />
+
+        <section className="card martia-card martia-card--flush">
+          <div className="h">Can I rely on it?<span className="sp" />{ev?.run_url && <a className="link" href={ev.run_url} target="_blank" rel="noreferrer">Open CI run</a>}</div>
+          <div className="trust">
+            {trust.map((t) => (
+              <div key={t.label} className="trust__tile">
+                <span className="small muted">{t.label}</span>
+                <span className={cx('trust__value', t.bad && 'bad-text')}>{t.value}</span>
+                <span className="small faint">{t.note}</span>
               </div>
             ))}
-          </Card>
-          <Card title="Dependencies" action={<Link className="btn ghost sm" to={`${base}/dependencies`}>Manage</Link>}>
-            {deps.length ? deps.map((d) => (
-              <Link key={d.target} className="tr hov" to={`/apis/${d.target}`} style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
-                <span>{apis.find((x) => x.slug === d.target)?.name ?? d.target}</span><span className="faint">depends on →</span>
-              </Link>
-            )) : <Empty>No dependencies declared.</Empty>}
-          </Card>
-        </aside>
+          </div>
+        </section>
+
+        <section className="card martia-card martia-card--flush">
+          <div className="h">Operations<span className="chip">{a.ops.length}</span><span className="sp" /><Link className="link" to={`${base}/try`}>All endpoints</Link></div>
+          {a.ops.slice(0, 5).map((o, i) => (
+            <Link key={o.method + o.path} className="op-row" to={`${base}/try?sel=${a.slug}:${i}`}>
+              <Method m={o.method} />
+              <span className="b grow ell">{o.summary || o.path}</span>
+              <span className="mono faint ell">{o.path}</span>
+            </Link>
+          ))}
+          {a.ops.length === 0 && <div className="pad muted top-line">The contract has no operations yet.</div>}
+        </section>
       </div>
-    </>
+
+      <aside className="ov__side">
+        <section className="card martia-card martia-card--flush">
+          <div className="h">Contact</div>
+          <div className="side-list">
+            {people.length === 0 && <span className="muted">{team?.name ?? DEPT[a.owner] ?? a.owner} has no members listed.</span>}
+            {people.slice(0, 4).map((m) => (
+              <div key={m.name} className="person">
+                <span className="person__av">{initials(m.name)}</span>
+                <div><div className="b">{m.name}</div><div className="small faint">{m.role === 'owner' ? 'Owner' : 'Member'} · {team?.name ?? a.owner}</div></div>
+              </div>
+            ))}
+            <div className="row" style={{ gap: 8 }}>
+              <Link className={buttonClass({ variant: 'outline', size: 'sm', className: 'grow' })} to={`/inbox?api=${a.slug}`}>Private message</Link>
+              <Link className={buttonClass({ variant: 'outline', size: 'sm', className: 'grow' })} to={`${base}/discussions`}>Ask publicly</Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="card martia-card martia-card--flush">
+          <div className="h">Details</div>
+          <dl className="kv">
+            <dt>Team</dt><dd><Link to={`/teams/${a.owner}`}>{team?.name ?? DEPT[a.owner] ?? a.owner}</Link></dd>
+            <dt>Authentication</dt><dd>{a.auth.length ? a.auth.join(', ') : 'None'}</dd>
+            {a.tags.length > 0 && <><dt>Tags</dt><dd>{a.tags.join(', ')}</dd></>}
+            {a.repoUrl && <><dt>Repository</dt><dd><a href={a.repoUrl} target="_blank" rel="noreferrer">Open</a></dd></>}
+            <dt>Contract</dt><dd className="mono">{v.v}</dd>
+          </dl>
+        </section>
+
+        <section className="card martia-card martia-card--flush">
+          <div className="h">Relations<span className="sp" /><Link className="link" to={`${base}/dependencies`}>Manage</Link></div>
+          <dl className="kv">
+            <dt>Used by</dt><dd>{usedBy.length ? usedBy.map((d) => <Link key={d.api} to={`/apis/${d.api}`}>{nameOf(d.api)}</Link>).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, ', ', el] : [el]), []) : <span className="faint">Nobody yet</span>}</dd>
+            <dt>Depends on</dt><dd>{dependsOn.length ? dependsOn.map((d) => <Link key={d.target} to={`/apis/${d.target}`}>{nameOf(d.target)}</Link>).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, ', ', el] : [el]), []) : <span className="faint">Nothing declared</span>}</dd>
+          </dl>
+        </section>
+      </aside>
+    </div>
   )
 }

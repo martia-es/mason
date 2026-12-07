@@ -93,6 +93,16 @@ def test_search_filters_combine(repo: ApiRepository) -> None:
     ]
 
 
+def test_deprecated_filter_matches_only_apis_with_deprecated_lifecycle(repo: ApiRepository) -> None:
+    api = _api()
+    api.transition_to(Lifecycle.PUBLISHED)
+    repo.add(api)
+    assert _slugs(repo, lifecycle=Lifecycle.DEPRECATED) == []
+    api.transition_to(Lifecycle.DEPRECATED)
+    repo.save(api)
+    assert _slugs(repo, lifecycle=Lifecycle.DEPRECATED) == ["payments"]
+
+
 def test_search_pagination_reports_total_before_limit(repo: ApiRepository) -> None:
     _seed(repo)
     page = repo.search(ApiQuery(limit=2, offset=1))

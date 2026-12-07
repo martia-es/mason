@@ -191,6 +191,8 @@ def test_environment_validation() -> None:
 def test_settings_defaults_are_safe_and_invalid_values_fail_fast() -> None:
     s = load_proxy_settings({})
     assert s.policy.enabled is False and s.allowed_networks == []
+    assert s.policy.rate_per_contract_fetch_per_minute == 10
+    assert s.audit_retention_days is None
     assert ProxyPolicy().enabled is False  # el valor por defecto del propio modelo también
     for off in ("", "false", "0", "no", "maybe"):
         assert load_proxy_settings({"MASON_PROXY_ENABLED": off}).policy.enabled is False
@@ -199,11 +201,17 @@ def test_settings_defaults_are_safe_and_invalid_values_fail_fast() -> None:
             "MASON_PROXY_ENABLED": "true",
             "MASON_PROXY_ALLOWED_NETWORKS": "10.0.0.0/8",
             "MASON_PROXY_RATE_PER_CLIENT": "5",
+            "MASON_CONTRACT_FETCH_RATE_PER_MINUTE": "7",
         }
     )
     assert on.policy.enabled and on.policy.rate_per_client_per_minute == 5
+    assert on.policy.rate_per_contract_fetch_per_minute == 7
     assert len(on.allowed_networks) == 1
+    assert load_proxy_settings({"MASON_AUDIT_RETENTION_DAYS": "90"}).audit_retention_days == 90
     for bad in [{"MASON_PROXY_RATE_PER_API": "x"}, {"MASON_PROXY_TIMEOUT_S": "0"},
-                {"MASON_PROXY_ALLOWED_NETWORKS": "oops"}]:  # fmt: skip
+                {"MASON_PROXY_ALLOWED_NETWORKS": "oops"},
+                {"MASON_AUDIT_RETENTION_DAYS": "0"},
+                {"MASON_AUDIT_RETENTION_DAYS": "abc"},
+                {"MASON_CONTRACT_FETCH_RATE_PER_MINUTE": "0"}]:  # fmt: skip
         with pytest.raises(ValueError):
             load_proxy_settings(bad)

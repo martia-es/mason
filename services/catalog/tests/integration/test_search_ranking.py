@@ -7,6 +7,7 @@ from sqlalchemy import Engine, text
 from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container, build_sql_container
 from tests.contracts import good
+from tests.publishing import report_ci_success
 
 
 @pytest.fixture(params=["memory", "sql"])
@@ -119,6 +120,7 @@ def test_operation_ranking_tiers(c: TestClient) -> None:
         json={"slug": "shop", "owner_team_id": "t", "contract": contract("1.0.0", paths)},
     )
     assert r.status_code == 201, r.text
+    report_ci_success(c, "shop", "1.0.0")
     c.post("/apis/shop/versions/1.0.0/lifecycle", json={"target": "published"})
     hits = c.get("/operations", params={"q": "orders"}).json()["items"]
     # exact operationId > path contains (ties by path) > operationId contains > summary > tags > description

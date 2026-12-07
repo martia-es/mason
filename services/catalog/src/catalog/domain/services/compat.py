@@ -250,6 +250,7 @@ def _responses(out: list[Change], loc: str, old: dict[str, Any], new: dict[str, 
         )
     for code in sorted(old.keys() & new.keys(), key=str):
         here = f"{loc} > response {code}"
+        _headers(out, here, old[code], new[code])
         o_c, n_c = _content(old[code]), _content(new[code])
         for media in sorted(o_c.keys() - n_c.keys()):
             out.append(
@@ -268,6 +269,44 @@ def _responses(out: list[Change], loc: str, old: dict[str, Any], new: dict[str, 
                 (n_c[media] or {}).get("schema"),
                 "response",
             )
+
+
+def _header_map(response: Any) -> dict[str, dict[str, Any]]:
+    headers = response.get("headers") if isinstance(response, dict) else None
+    if not isinstance(headers, dict):
+        return {}
+    # header names are case-insensitive; Content-Type is described by `content`, not here
+    return {
+        str(k).lower(): (v if isinstance(v, dict) else {})
+        for k, v in headers.items()
+        if str(k).lower() != "content-type"
+    }
+
+
+def _headers(out: list[Change], loc: str, old: Any, new: Any) -> None:
+    o_h, n_h = _header_map(old), _header_map(new)
+    for name in sorted(o_h.keys() - n_h.keys()):
+        out.append(
+            Change(
+                "response-header-removed", Severity.BREAKING, loc, f"header '{name}' no longer sent"
+            )
+        )
+    for name in sorted(n_h.keys() - o_h.keys()):
+        out.append(
+            Change("response-header-added", Severity.NON_BREAKING, loc, f"header '{name}' added")
+        )
+    for name in sorted(o_h.keys() & n_h.keys()):
+        o, n = o_h[name], n_h[name]
+        if o.get("required") and not n.get("required"):
+            out.append(
+                Change(
+                    "response-header-became-optional",
+                    Severity.BREAKING,
+                    loc,
+                    f"header '{name}' may now be absent",
+                )
+            )
+        _schema(out, f"{loc} > header '{name}'", o.get("schema"), n.get("schema"), "response")
 
 
 # ---------------------------------------------------------------- schemas
@@ -295,6 +334,15 @@ def _schema(
     """`direction` is who PRODUCES the data: 'request' (client) or 'response' (server)."""
     if not isinstance(old, dict) or not isinstance(new, dict) or depth > 12:
         return
+    if old.get("discriminator") != new.get("discriminator"):
+        out.append(
+            Change(
+                "discriminator-changed",
+                Severity.WARNING,
+                loc,
+                "discriminator changed: review how clients pick the subtype",
+            )
+        )
     if any(k in old or k in new for k in _COMPOSITION):
         if {k: old.get(k) for k in _COMPOSITION} != {k: new.get(k) for k in _COMPOSITION}:
             out.append(
@@ -327,6 +375,8 @@ def _schema(
         return
 
     _enum(out, loc, old.get("enum"), new.get("enum"), direction)
+    _constraints(out, loc, old, new, direction)
+    _additional_properties(out, loc, old, new, direction, depth)
 
     if _types(new) == {"array"} or "items" in new:
         _schema(out, f"{loc} > items", old.get("items"), new.get("items"), direction, depth + 1)
@@ -458,3 +508,111 @@ def _enum(out: list[Change], loc: str, old: Any, new: Any, direction: str) -> No
                     "values no longer restricted: clients may meet unknown ones",
                 )
             )
+
+
+# Numeric bounds: a larger lower bound (or a smaller upper bound) is a stricter schema.
+_LOWER_BOUNDS = ("minLength", "minimum", "exclusiveMinimum", "minItems", "minProperties")
+_UPPER_BOUNDS = ("maxLength", "maximum", "exclusiveMaximum", "maxItems", "maxProperties")
+# Constraints that cannot be compared (two regexes, two formats): only presence is judged.
+_OPAQUE = ("pattern", "format", "multipleOf")
+
+
+def _number(value: Any) -> float | None:
+    ok = isinstance(value, int | float) and not isinstance(value, bool)
+    return value if ok else None
+
+
+def _shown(value: Any) -> str:
+    return "none" if value is None else str(value)
+
+
+def _constraints(
+    out: list[Change], loc: str, old: dict[str, Any], new: dict[str, Any], direction: str
+) -> None:
+    """Value constraints. The side that validates is the consumer of the data: the server for
+    requests (stricter = breaking), the client for responses (looser = clients may be surprised).
+    """
+    for key in (*_LOWER_BOUNDS, *_UPPER_BOUNDS):
+        o, n = _number(old.get(key)), _number(new.get(key))
+        if o == n:
+            continue
+        if o is None or n is None:
+            stricter = n is not None  # added = stricter, removed = looser
+        else:
+            stricter = n > o if key in _LOWER_BOUNDS else n < o
+        text = f"{key}: {_shown(o)} -> {_shown(n)}"
+        if direction == "request":
+            rule, sev = (
+                ("request-constraint-tightened", Severity.BREAKING)
+                if stricter
+                else ("request-constraint-relaxed", Severity.NON_BREAKING)
+            )
+        else:
+            rule, sev = (
+                ("response-constraint-tightened", Severity.NON_BREAKING)
+                if stricter
+                else ("response-constraint-relaxed", Severity.WARNING)
+            )
+        out.append(Change(rule, sev, loc, text))
+
+    for key in _OPAQUE:
+        o, n = old.get(key), new.get(key)
+        if o == n:
+            continue
+        kind = "added" if o is None else "removed" if n is None else "changed"
+        text = f"{key}: {_shown(o)} -> {_shown(n)}"
+        if direction == "request":
+            sev = (
+                Severity.BREAKING
+                if kind == "added"
+                else Severity.NON_BREAKING
+                if kind == "removed"
+                else Severity.WARNING  # two different patterns: cannot tell which is stricter
+            )
+        else:
+            sev = Severity.NON_BREAKING if kind == "added" else Severity.WARNING
+        out.append(Change(f"{direction}-{key}-{kind}", sev, loc, text))
+
+
+def _additional_properties(
+    out: list[Change],
+    loc: str,
+    old: dict[str, Any],
+    new: dict[str, Any],
+    direction: str,
+    depth: int,
+) -> None:
+    o, n = old.get("additionalProperties"), new.get("additionalProperties")
+    if direction == "request":
+        if n is False and o is not False:
+            out.append(
+                Change(
+                    "request-additional-properties-closed",
+                    Severity.BREAKING,
+                    loc,
+                    "properties other than the declared ones are no longer accepted",
+                )
+            )
+            return
+        if o is False and n is not False:
+            out.append(
+                Change(
+                    "request-additional-properties-opened",
+                    Severity.NON_BREAKING,
+                    loc,
+                    "additional properties are now accepted",
+                )
+            )
+            return
+        if isinstance(n, dict) and o in (None, True):
+            out.append(
+                Change(
+                    "request-additional-properties-restricted",
+                    Severity.WARNING,
+                    loc,
+                    "additional properties must now match a schema",
+                )
+            )
+            return
+    if isinstance(o, dict) and isinstance(n, dict):  # values of a map
+        _schema(out, f"{loc} > additionalProperties", o, n, direction, depth + 1)

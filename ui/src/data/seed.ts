@@ -23,12 +23,6 @@ export const DEPT: Record<string, string> = {
   'team-payments': 'Payments', 'team-orders': 'Orders', 'team-crm': 'Customer Platform', 'team-billing': 'Billing',
   'team-logistics': 'Logistics', 'team-risk': 'Risk', 'team-treasury': 'Treasury',
 }
-export const PEOPLE: Record<string, string[]> = {
-  payments: ['Lena Fischer', 'Omar Malik'], 'payment-refunds': ['Omar Malik'], 'payment-reconciliation': ['Elena Petrova'],
-  'payment-methods': ['Lena Fischer'], 'payment-disputes': ['Marc Dubois'], orders: ['Ana Ruiz', 'Noah Brandt'],
-  customers: ['Sofia Marin', 'Daniel Roy'], invoices: ['Julia Sousa'], shipping: ['Tom Keller', 'Ines Costa'],
-  stock: ['Tom Keller'], 'legacy-payment-gateway': ['Lena Fischer'], 'old-checkout': ['Ana Ruiz'],
-}
 
 export interface SeedState {
   apis: Api[]

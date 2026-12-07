@@ -14,6 +14,7 @@ class ProxySettings:
     policy: ProxyPolicy
     allowed_networks: list[IPNetwork]
     redis_url: str | None = None
+    audit_retention_days: int | None = None
 
 
 def _int(env: Mapping[str, str], name: str, default: int, minimum: int = 1) -> int:
@@ -40,6 +41,7 @@ def load_proxy_settings(env: Mapping[str, str] | None = None) -> ProxySettings:
         enabled=enabled,
         rate_per_api_per_minute=_int(env, "MASON_PROXY_RATE_PER_API", 60),
         rate_per_client_per_minute=_int(env, "MASON_PROXY_RATE_PER_CLIENT", 30),
+        rate_per_contract_fetch_per_minute=_int(env, "MASON_CONTRACT_FETCH_RATE_PER_MINUTE", 10),
         timeout_s=float(_int(env, "MASON_PROXY_TIMEOUT_S", 10)),
         max_response_bytes=_int(env, "MASON_PROXY_MAX_RESPONSE_BYTES", 1_048_576),
         max_request_bytes=_int(env, "MASON_PROXY_MAX_REQUEST_BYTES", 262_144),
@@ -49,7 +51,9 @@ def load_proxy_settings(env: Mapping[str, str] | None = None) -> ProxySettings:
     redis_url = env.get("MASON_REDIS_URL", "").strip() or None
     if redis_url and not redis_url.startswith(("redis://", "rediss://", "unix://")):
         raise ValueError("MASON_REDIS_URL must start with redis://, rediss:// or unix://")
-    return ProxySettings(policy, networks, redis_url)
+    retention_raw = env.get("MASON_AUDIT_RETENTION_DAYS", "").strip()
+    retention_days = _int(env, "MASON_AUDIT_RETENTION_DAYS", 0) if retention_raw else None
+    return ProxySettings(policy, networks, redis_url, retention_days)
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,31 @@ class AuthSettings:
     domain_claim: str = (
         ""  # claim that holds the account's domain ("hd" on Google); empty = email domain
     )
+    browser: "BrowserSignIn | None" = None  # None: only bearer tokens (scripts, CI)
+
+
+@dataclass(frozen=True)
+class BrowserSignIn:
+    """Mason as Backend for Frontend: a confidential client that keeps tokens off the browser."""
+
+    client_id: str
+    client_secret: str
+    redirect_uri: str  # https://<mason>/api/auth/callback, registered in the IdP
+    scope: str
+    principal_token: str  # "access" or "id": which token says who the user is
+    session_idle_minutes: int = 60
+    session_max_hours: int = 8
+    extra_params: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def secure_cookie(self) -> bool:
+        return self.redirect_uri.startswith("https://")
+
+    @property
+    def app_origin(self) -> str:
+        """Where the UI lives: the redirect URI's scheme and host."""
+        scheme, _, rest = self.redirect_uri.partition("://")
+        return f"{scheme}://{rest.split('/', 1)[0]}"
 
 
 PROVIDERS = ("generic", "keycloak", "entra", "okta", "google")
@@ -160,6 +189,7 @@ def load_auth_settings(env: Mapping[str, str] | None = None) -> AuthSettings:
             "MASON_OIDC_PROVIDER=google requires MASON_OIDC_ALLOWED_DOMAINS (your Workspace domain)"
         )
     aliases = defaults.get("issuer_aliases", ())
+    browser = _browser_sign_in(env, provider, values["audience"], insecure_ok)
     return AuthSettings(
         enabled=True,
         admin_role=env.get("MASON_OIDC_ADMIN_ROLE", "").strip(),
@@ -169,7 +199,43 @@ def load_auth_settings(env: Mapping[str, str] | None = None) -> AuthSettings:
         admin_emails=_csv(env.get("MASON_OIDC_ADMIN_EMAILS", "")),
         allowed_domains=allowed_domains,
         domain_claim=str(defaults.get("domain_claim", "")),
+        browser=browser,
         **values,
+    )
+
+
+def _browser_sign_in(
+    env: Mapping[str, str], provider: str, audience: str, insecure_ok: bool
+) -> BrowserSignIn | None:
+    """All three of client id, secret and redirect URI, or none (bearer tokens only)."""
+    given = {
+        "MASON_OIDC_CLIENT_ID": env.get("MASON_OIDC_CLIENT_ID", "").strip(),
+        "MASON_OIDC_CLIENT_SECRET": env.get("MASON_OIDC_CLIENT_SECRET", "").strip(),
+        "MASON_OIDC_REDIRECT_URI": env.get("MASON_OIDC_REDIRECT_URI", "").strip(),
+    }
+    if not any(given.values()):
+        return None
+    missing = [k for k, v in given.items() if not v]
+    if missing:
+        raise ValueError("Browser sign-in also needs " + ", ".join(missing))
+    redirect = given["MASON_OIDC_REDIRECT_URI"]
+    local = redirect.startswith(("http://localhost", "http://127.0.0.1"))
+    if not (redirect.startswith("https://") or local or insecure_ok):
+        raise ValueError(
+            "MASON_OIDC_REDIRECT_URI must be https (http only for localhost or MASON_INSECURE_DEV): "
+            "the session cookie is only Secure over https"
+        )
+    scope = "openid profile email"
+    if provider == "entra":  # the API scope is what makes Entra issue an access token for Mason
+        scope += f" api://{audience}/access_as_user"
+    return BrowserSignIn(
+        client_id=given["MASON_OIDC_CLIENT_ID"],
+        client_secret=given["MASON_OIDC_CLIENT_SECRET"],
+        redirect_uri=redirect,
+        scope=env.get("MASON_OIDC_SCOPE", "").strip() or scope,
+        principal_token="id" if provider == "google" else "access",
+        session_idle_minutes=_int(env, "MASON_SESSION_IDLE_MINUTES", 60),
+        session_max_hours=_int(env, "MASON_SESSION_MAX_HOURS", 8),
     )
 
 

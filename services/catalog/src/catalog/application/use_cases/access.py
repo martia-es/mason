@@ -5,7 +5,7 @@ from catalog.application.ports.outbound.team_repository import TeamRepository
 from catalog.domain.entities.api import Api
 from catalog.domain.entities.api_version import ApiVersion
 from catalog.domain.entities.principal import Principal
-from catalog.domain.entities.team import TeamRole
+from catalog.domain.entities.team import Member, TeamRole
 from catalog.domain.services.visibility import SEES_EVERYTHING, Visibility
 
 
@@ -66,6 +66,16 @@ class AccessPolicy:
         if self._teams.role_of(team_slug, who.subject) is None:
             raise Forbidden(f"You are not a member of team '{team_slug}'")
 
+    def is_team_member(self, who: Principal, team_slug: str) -> bool:
+        return (
+            not self.enabled
+            or who.is_admin
+            or self._teams.role_of(team_slug, who.subject) is not None
+        )
+
+    def team_members(self, team_slug: str) -> list[Member]:
+        return self._teams.members(team_slug)
+
     def require_team_owner(self, who: Principal, team_slug: str) -> None:
         if not self.enabled or who.is_admin:
             return
@@ -75,6 +85,12 @@ class AccessPolicy:
     def require_api_writer(self, who: Principal, api_slug: str) -> None:
         api = self.require_api_visible(who, api_slug)  # a hidden draft is a 404, not a 403
         self.require_team_writer(who, api.owner_team_id)
+
+    def require_api_team_member(self, who: Principal, api_slug: str) -> Api:
+        """Require membership in the owner team before exposing environment configuration."""
+        api = self.require_api_visible(who, api_slug)
+        self.require_team_writer(who, api.owner_team_id)
+        return api
 
     def authorize_publish(self, who: Principal, api_slug: str, owner_team_id: str) -> None:
         """Import a contract: onto an existing API (its team decides) or as a new one."""

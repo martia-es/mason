@@ -151,3 +151,56 @@ def test_keycloak_profile_derives_jwks_and_explicit_values_win() -> None:
 def test_unknown_provider_is_rejected() -> None:
     with pytest.raises(ValueError, match="MASON_OIDC_PROVIDER"):
         load_auth_settings({**OIDC, "MASON_OIDC_PROVIDER": "auth1"})
+
+
+BROWSER = {
+    "MASON_OIDC_CLIENT_ID": "mason-portal",
+    "MASON_OIDC_CLIENT_SECRET": "s3cret",
+    "MASON_OIDC_REDIRECT_URI": "https://mason.example.com/api/auth/callback",
+}
+
+
+def test_browser_sign_in_is_optional() -> None:
+    assert load_auth_settings(OIDC).browser is None
+
+
+def test_browser_sign_in_settings_load() -> None:
+    b = load_auth_settings({**OIDC, **BROWSER, "MASON_SESSION_IDLE_MINUTES": "30"}).browser
+    assert b is not None and b.client_id == "mason-portal" and b.secure_cookie
+    assert b.app_origin == "https://mason.example.com" and b.session_idle_minutes == 30
+    assert b.scope == "openid profile email" and b.principal_token == "access"
+
+
+@pytest.mark.parametrize("missing", list(BROWSER))
+def test_browser_sign_in_needs_all_three(missing: str) -> None:
+    env = {**OIDC, **{k: v for k, v in BROWSER.items() if k != missing}}
+    with pytest.raises(ValueError, match=missing):
+        load_auth_settings(env)
+
+
+def test_browser_redirect_must_be_https_except_localhost() -> None:
+    plain = {**BROWSER, "MASON_OIDC_REDIRECT_URI": "http://mason.example.com/api/auth/callback"}
+    with pytest.raises(ValueError, match="https"):
+        load_auth_settings({**OIDC, **plain})
+    local = {**BROWSER, "MASON_OIDC_REDIRECT_URI": "http://localhost:5173/api/auth/callback"}
+    b = load_auth_settings({**OIDC, **local}).browser
+    assert b is not None and not b.secure_cookie
+
+
+def test_entra_asks_for_the_api_scope_and_google_uses_the_id_token() -> None:
+    entra = {
+        "MASON_AUTH_MODE": "oidc",
+        "MASON_OIDC_PROVIDER": "entra",
+        "MASON_OIDC_TENANT": "acme.onmicrosoft.com",
+        "MASON_OIDC_AUDIENCE": "abc-123",
+    }
+    b = load_auth_settings({**entra, **BROWSER}).browser
+    assert b is not None and b.scope.endswith("api://abc-123/access_as_user")
+    google = {
+        "MASON_AUTH_MODE": "oidc",
+        "MASON_OIDC_PROVIDER": "google",
+        "MASON_OIDC_AUDIENCE": "x.apps.googleusercontent.com",
+        "MASON_OIDC_ALLOWED_DOMAINS": "acme.com",
+    }
+    b = load_auth_settings({**google, **BROWSER}).browser
+    assert b is not None and b.principal_token == "id"

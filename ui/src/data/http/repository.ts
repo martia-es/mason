@@ -1,13 +1,34 @@
 import { varsFor } from '../../domain/envs'
-import type { Api, AuditEvent, Binding, Dependency, GlobalEnv, Member, Person, Policy, PolicyState, RulePolicy, Team, VarRow, VarScope } from '../../domain/types'
-import { createMemoryRepository, type Repository, type TryInput } from '../repository'
+import { canonicalJson } from '../../domain/textDiff'
+import type { Api, AuditEvent, ContractChange, Binding, Deployment, Dependency, DiscussionAudience, DiscussionThread, Draft, DraftAnalysis, DraftDetail, GlobalEnv, Member, NotificationInbox, Person, Policy, PolicyState, RulePolicy, Team, VarRow, VarScope } from '../../domain/types'
+import { createMemoryRepository, type ConsumerTestCase, type ExampleSet, type Repository, type TryInput, type Workflow, type WorkflowRun } from '../repository'
 import { createSeed, type SeedState } from '../seed'
 import type { Client } from './client'
-import { toApi, toAuditEvent, type ApiDto, type AuditDto, type ContractDto, type VersionDto } from './mappers'
+import { toApi, toAuditEvent, type ApiDto, type AuditDto, type ContractDto, type DocsDto, type VersionDto } from './mappers'
 
 interface Page<T> { items: T[]; total: number }
 interface EnvDto { name: string; base_url: string; credentials: Record<string, string> }
-interface GlobalEnvDto { name: string; description: string; console_rule: Policy }
+interface GlobalEnvDto { name: string; description: string; console_rule: Policy; requires_published?: boolean; requires_deployed_in?: string | null; allows_example_sets?: boolean }
+interface DraftDto { id: string; base_version: string; author: string; updated_at: string }
+interface DraftDetailDto extends DraftDto {
+  contract: unknown
+  contract_sha256: string
+  analysis: {
+    errors: string[]; lint_score: number | null; lint_findings: DraftAnalysis['lint']; breaking: number; warnings: number
+    changes: DraftAnalysis['changes']; suggested_version: string; modified?: boolean
+  }
+}
+interface DeploymentDto { environment: string; version: string; by: string; at: string }
+const toDraft = (d: DraftDto): Draft => ({ id: d.id, base: d.base_version, author: d.author, updatedAt: d.updated_at })
+const toDraftDetail = (d: DraftDetailDto): DraftDetail => ({
+  ...toDraft(d),
+  contractSha256: d.contract_sha256,
+  text: JSON.stringify(d.contract, null, 2),
+  analysis: {
+    errors: d.analysis.errors, lintScore: d.analysis.lint_score, lint: d.analysis.lint_findings, breaking: d.analysis.breaking,
+    warnings: d.analysis.warnings, changes: d.analysis.changes, suggestedVersion: d.analysis.suggested_version, modified: d.analysis.modified ?? false,
+  },
+})
 interface VarDto { key: string; is_secret: boolean; values: Record<string, string> }
 interface PolicyDto { block_below: number | null; rules: Record<string, { enabled: boolean | null; severity: RulePolicy['severity'] | null }> }
 interface TryDto {
@@ -17,11 +38,34 @@ interface TryDto {
 const tryBody = (i: TryInput) => ({
   environment: i.env, method: i.method, path: i.path, path_params: i.pathParams, query: i.query, headers: i.headers,
   ...(i.body !== undefined && { body: i.body }),
+  ...(i.form && { form: i.form }),
+  ...(i.multipart && { multipart: i.multipart }),
 })
 const tryPath = (i: TryInput) => `/apis/${i.slug}/versions/${i.version}/try`
 interface UserDto { subject: string; email: string; name: string }
 interface MemberDto { subject: string; role: Member['role']; name: string; email: string }
 interface DependencyDto { api_slug: string; depends_on_slug: string; note: string }
+interface DiscussionDto {
+  id: string; api_slug: string; audience: DiscussionAudience; title: string; created_by: string
+  created_by_name: string; created_at: string
+  messages: { id: string; author: string; author_name: string; body: string; created_at: string }[]
+}
+interface NotificationDto {
+  id: string; kind: 'discussion' | 'consumer_test'; api_slug: string; thread_id: string; audience: DiscussionAudience
+  actor: string; title: string; body: string; created_at: string; read_at: string | null
+}
+interface NotificationListDto { items: NotificationDto[]; unread_count: number }
+const toDiscussion = (d: DiscussionDto): DiscussionThread => ({
+  id: d.id, apiSlug: d.api_slug, audience: d.audience, title: d.title, createdBy: d.created_by,
+  createdByName: d.created_by_name, createdAt: d.created_at,
+  messages: d.messages.map((m) => ({ id: m.id, author: m.author, authorName: m.author_name, body: m.body, createdAt: m.created_at })),
+})
+
+const envBody = (e: GlobalEnv) => ({
+  description: e.desc, console_rule: e.policy,
+  requires_published: e.requiresPublished ?? false, requires_deployed_in: e.requiresDeployedIn ?? null,
+  allows_example_sets: e.allowsExampleSets ?? false,
+})
 
 const PLACEHOLDER = /\{\{([A-Z][A-Z0-9_]*)\}\}/g
 
@@ -56,6 +100,7 @@ function localState(storage: Storage | undefined) {
 export function createHttpRepository(client: Client, storage: Storage | undefined = globalThis.localStorage, local: Repository = localState(storage)): Repository {
   // Contracts are immutable per (api, version, hash), so each is downloaded once.
   const contracts = new Map<string, Promise<ContractDto>>()
+  const docs = new Map<string, Promise<DocsDto | undefined>>()
 
   async function allApiDtos(): Promise<ApiDto[]> {
     const out: ApiDto[] = []
@@ -76,7 +121,14 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       if (!contracts.has(key)) contracts.set(key, client.get<{ contract: ContractDto }>(`/apis/${dto.slug}/versions/${shown.version}`).then((d) => d.contract))
       contract = contracts.get(key)
     }
-    return toApi(dto, versions, await contract)
+    let doc: Promise<DocsDto | undefined> | undefined
+    if (shown) {
+      const key = `${dto.slug}@${shown.version}#${shown.contract_sha256}`
+      // the docs are derived from the contract, so they follow its cache; failing to get them only costs detail
+      if (!docs.has(key)) docs.set(key, client.get<DocsDto>(`/apis/${dto.slug}/versions/${shown.version}/docs`).catch(() => undefined))
+      doc = docs.get(key)
+    }
+    return toApi(dto, versions, await contract, await doc)
   }
   const loadOne = async (slug: string) => load(await client.get<ApiDto>(`/apis/${slug}`))
 
@@ -114,7 +166,8 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       await client.post(`/apis/${slug}/lifecycle`, { target })
       return loadOne(slug)
     },
-    async advanceVersion(slug, v, target, meta) {
+    async advanceVersion(slug, v, target, meta, evidence) {
+      if (target === 'published' && evidence) await client.put(`/apis/${slug}/versions/${v}/test-results`, evidence)
       await client.post(`/apis/${slug}/versions/${v}/lifecycle`, {
         target,
         ...(meta?.sunset && { sunset: meta.sunset }),
@@ -133,14 +186,18 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
 
     async listEnvs() {
       const list = await client.get<GlobalEnvDto[]>('/environments')
-      return list.map((e): GlobalEnv => ({ name: e.name, desc: e.description, policy: e.console_rule }))
+      return list.map((e): GlobalEnv => ({
+        name: e.name, desc: e.description, policy: e.console_rule,
+        requiresPublished: e.requires_published ?? false, ...(e.requires_deployed_in ? { requiresDeployedIn: e.requires_deployed_in } : {}),
+        ...(e.allows_example_sets ? { allowsExampleSets: true } : {}),
+      }))
     },
-    async createEnv(env) { await client.put(`/environments/${env.name}`, { description: env.desc, console_rule: env.policy }) },
+    async createEnv(env) { await client.put(`/environments/${env.name}`, envBody(env)) },
     async updateEnv(name, patch) {
       const cur = (await self.listEnvs()).find((e) => e.name === name)
       if (!cur) throw new Error(`No environment called “${name}”.`)
       const next = { ...cur, ...patch }
-      await client.put(`/environments/${name}`, { description: next.desc, console_rule: next.policy })
+      await client.put(`/environments/${name}`, envBody(next)) // a PUT replaces the whole environment: keep its promotion rules
     },
     async deleteEnv(name) { await client.del(`/environments/${name}`) }, // the service refuses while an API uses it
 
@@ -202,8 +259,83 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       const lists = await Promise.all(slugs.map((s) => client.get<DependencyDto[]>(`/apis/${s}/dependencies`)))
       return lists.flat().map((d): Dependency => ({ api: d.api_slug, target: d.depends_on_slug, note: d.note }))
     },
+    async listDiscussions(slug, audience) {
+      return (await client.get<DiscussionDto[]>(`/apis/${slug}/discussions?audience=${audience}`)).map(toDiscussion)
+    },
+    async createDiscussion(slug, audience, title, body) {
+      return toDiscussion(await client.post<DiscussionDto>(`/apis/${slug}/discussions`, { audience, title, body }))
+    },
+    async replyDiscussion(slug, threadId, body) {
+      return toDiscussion(await client.post<DiscussionDto>(`/apis/${slug}/discussions/${threadId}/messages`, { body }))
+    },
+    async listNotifications(): Promise<NotificationInbox> {
+      const result = await client.get<NotificationListDto>('/notifications')
+      return {
+        unreadCount: result.unread_count,
+        items: result.items.map((item) => ({
+          id: item.id, kind: item.kind, apiSlug: item.api_slug, threadId: item.thread_id,
+          audience: item.audience, actor: item.actor, title: item.title, body: item.body,
+          createdAt: item.created_at, readAt: item.read_at,
+        })),
+      }
+    },
+    async markNotificationRead(id) { await client.post(`/notifications/${id}/read`) },
     async addDep(d) { await client.put(`/apis/${d.api}/dependencies/${d.target}`, { note: d.note }) },
     async removeDep(api, target) { await client.del(`/apis/${api}/dependencies/${target}`) },
+
+    designer: {
+      async generate(request) {
+        const r = await client.post<{ contract: Record<string, unknown> }>('/designer/generate', request)
+        return JSON.stringify(r.contract, null, 2)
+      },
+    },
+    async versionContract(slug, v) {
+      return canonicalJson((await client.get<{ contract: unknown }>(`/apis/${slug}/versions/${encodeURIComponent(v)}`)).contract)
+    },
+    async versionDiff(slug, from, to) {
+      const q = new URLSearchParams({ from, to })
+      const r = await client.get<{ breaking: number; warnings: number; changes: ContractChange[] }>(`/apis/${slug}/diff?${q}`)
+      return { breaking: r.breaking, warnings: r.warnings, changes: r.changes }
+    },
+    drafts: {
+      async list(slug) { return (await client.get<DraftDto[]>(`/apis/${slug}/drafts`)).map(toDraft) },
+      async open(slug, base) { return toDraftDetail(await client.post<DraftDetailDto>(`/apis/${slug}/drafts`, { base_version: base })) },
+      async get(slug, id) { return toDraftDetail(await client.get<DraftDetailDto>(`/apis/${slug}/drafts/${id}`)) },
+      async save(slug, id, text) { return toDraftDetail(await client.put<DraftDetailDto>(`/apis/${slug}/drafts/${id}`, { contract_yaml: text })) },
+      async discard(slug, id) { await client.del(`/apis/${slug}/drafts/${id}`) },
+      async publish(slug, id, evidence) { await client.post(`/apis/${slug}/drafts/${id}/publish`, evidence ?? {}) },
+    },
+    exampleSets: {
+      async list(slug) { return client.get<ExampleSet[]>(`/apis/${slug}/example-sets`) },
+      async create(slug, input) { return client.post<ExampleSet>(`/apis/${slug}/example-sets`, input) },
+      async update(slug, id, input) { return client.put<ExampleSet>(`/apis/${slug}/example-sets/${id}`, input) },
+      async remove(slug, id) { await client.del(`/apis/${slug}/example-sets/${id}`) },
+    },
+    consumerTests: {
+      async list(slug) { return client.get<ConsumerTestCase[]>(`/apis/${slug}/consumer-tests`) },
+      async submit(slug, input) { return client.post<ConsumerTestCase>(`/apis/${slug}/consumer-tests`, input) },
+      async approve(slug, id) { return client.post<ConsumerTestCase>(`/apis/${slug}/consumer-tests/${id}/approve`, {}) },
+      async remove(slug, id) { await client.del(`/apis/${slug}/consumer-tests/${id}`) },
+    },
+    deployments: {
+      async current(slug) {
+        return (await client.get<DeploymentDto[]>(`/apis/${slug}/deployments`)).map((d): Deployment => ({ env: d.environment, version: d.version, by: d.by, at: d.at }))
+      },
+      async promote(slug, env, version) {
+        const r = await client.post<{ changed: boolean; previous: string | null }>(`/apis/${slug}/environments/${env}/deployments`, { version })
+        return { changed: r.changed, ...(r.previous ? { previous: r.previous } : {}) }
+      },
+    },
+    workflows: {
+      async list() { return client.get<Workflow[]>('/workflows') },
+      async save(workflow) {
+        const body = { name: workflow.name, description: workflow.description, steps: workflow.steps, ...(workflow.id ? {} : { owner_team_id: workflow.owner_team_id }) }
+        return workflow.id ? client.put<Workflow>(`/workflows/${workflow.id}`, body) : client.post<Workflow>('/workflows', body)
+      },
+      async remove(id) { await client.del(`/workflows/${id}`) },
+      async run(id, environment, inputs) { return client.post<WorkflowRun>(`/workflows/${id}/runs`, { environment, inputs }) },
+      async getRun(id, runId) { return client.get<WorkflowRun>(`/workflows/${id}/runs/${runId}`) },
+    },
 
     async tryOperation(i) {
       const r = await client.post<TryDto>(tryPath(i), tryBody(i))
@@ -219,8 +351,6 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       }, signal)
     },
 
-    // Policies are versioned as code (lint-policies.yaml): the UI shows the ones in force.
-    policiesReadOnly: true,
     async listPolicies() {
       const dto = await client.get<{ default: PolicyDto; organizations: Record<string, PolicyDto> }>('/lint-policies')
       const state = (p: PolicyDto): PolicyState => ({
@@ -229,7 +359,6 @@ export function createHttpRepository(client: Client, storage: Storage | undefine
       })
       return { default: state(dto.default), ...Object.fromEntries(Object.entries(dto.organizations).map(([k, v]) => [k, state(v)])) }
     },
-    async savePolicy() { throw new Error('Policies are managed as code: edit lint-policies.yaml and redeploy.') },
 
     // Real calls recorded by the service, after the simulated ones made from this browser.
     async listAudit(): Promise<AuditEvent[]> {

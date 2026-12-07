@@ -1,5 +1,5 @@
 import type {
-  Api, AuditEvent, Binding, Dependency, GlobalEnv, Person, Policy, PolicyState, Status, Team, VarRow, VarScope,
+  Api, AuditEvent, Binding, ContractChange, Deployment, Dependency, DiscussionAudience, DiscussionThread, Draft, DraftDetail, GlobalEnv, NotificationInbox, Person, Policy, PolicyState, Status, Team, VarRow, VarScope,
 } from '../domain/types'
 import { NEXT } from '../domain/rules'
 import { createSeed, type SeedState } from './seed'
@@ -14,7 +14,12 @@ export interface TryInput {
   pathParams: Record<string, string>
   query: Record<string, string>
   headers: Record<string, string>
+  /** JSON, or a string sent as plain text. At most one of `body`, `form` and `multipart`. */
   body?: unknown
+  /** application/x-www-form-urlencoded */
+  form?: Record<string, string | string[]>
+  /** multipart/form-data: text parts, or files as base64. */
+  multipart?: ({ name: string; value: string } | { name: string; content_base64: string; filename: string; content_type?: string })[]
 }
 export interface TryOutput {
   status: number
@@ -47,12 +52,110 @@ export interface ImportInput {
   contract: string
 }
 
+/** Evolving a contract: editable working copies of a published version. Only with the catalog service. */
+export interface DraftsApi {
+  list(slug: string): Promise<Draft[]>
+  /** Opens a working copy of `base` (a published or deprecated version). */
+  open(slug: string, base: string): Promise<DraftDetail>
+  get(slug: string, id: string): Promise<DraftDetail>
+  /** Saves the text (JSON or YAML) even if it is not a valid contract yet; the analysis says why. */
+  save(slug: string, id: string, text: string): Promise<DraftDetail>
+  discard(slug: string, id: string): Promise<void>
+  /** Creates the version from the draft, publishes it and discards the draft. */
+  publish(slug: string, id: string, evidence?: TestEvidence): Promise<void>
+}
+
+export interface TestEvidence {
+  contract_sha256: string
+  covered_operations: string[]
+  owner_tests_total: number
+  owner_tests_passed: number
+  consumer_tests_total?: number
+  consumer_tests_passed?: number
+  consumer_test_ids_sampled?: string[]
+  consumer_test_ids_passed?: string[]
+  consumer_sample_id?: string
+  commit?: string
+  run_url?: string
+}
+
+/** Which version each environment serves. Only with the catalog service. */
+export interface DeploymentsApi {
+  current(slug: string): Promise<Deployment[]>
+  /** Makes `version` the one in force in `env`; the service refuses it when the environment's rules do. */
+  promote(slug: string, env: string, version: string): Promise<{ changed: boolean; previous?: string }>
+}
+
+export interface ConsumerTestCase {
+  id: string
+  submitted_by: string
+  method: string
+  path: string
+  request: { path_params: Record<string, string>; query: Record<string, string | string[]>; body: unknown }
+  expected_status: number
+  expected_body: unknown
+  approved: boolean
+  created_at: string | null
+}
+export interface ConsumerTestInput {
+  method: string
+  path: string
+  path_params: Record<string, string>
+  query: Record<string, string | string[]>
+  body: unknown
+  expected_status: number
+  expected_body: unknown
+}
+export interface ConsumerTestsApi {
+  list(slug: string): Promise<ConsumerTestCase[]>
+  submit(slug: string, input: ConsumerTestInput): Promise<ConsumerTestCase>
+  approve(slug: string, id: string): Promise<ConsumerTestCase>
+  remove(slug: string, id: string): Promise<void>
+}
+
+/** Known-good request values for one operation in one environment, curated by the API's owner team. */
+export interface ExampleSet {
+  id: string
+  environment: string
+  method: string
+  /** Contract template, e.g. /orders/{id}. */
+  path: string
+  name: string
+  description: string
+  path_params: Record<string, string>
+  query: Record<string, string>
+  headers: Record<string, string>
+  body: unknown
+  updated_by: string
+  updated_at: string | null
+}
+export type ExampleSetInput = Omit<ExampleSet, 'id' | 'updated_by' | 'updated_at'>
+export interface ExampleSetsApi {
+  /** Only sets of environments that allow them: the service hides the rest. */
+  list(slug: string): Promise<ExampleSet[]>
+  create(slug: string, input: ExampleSetInput): Promise<ExampleSet>
+  update(slug: string, id: string, input: ExampleSetInput): Promise<ExampleSet>
+  remove(slug: string, id: string): Promise<void>
+}
+
+/** What undoes a step when a later one fails and the failing step says `compensate`. */
+export interface StepCompensation { api_slug: string; version?: string | null; operation_id: string; input_mapping: Record<string, unknown> }
+export interface WorkflowStep { id: string; api_slug: string; version?: string; operation_id: string; name: string; input_mapping: Record<string, unknown>; on_error: 'fail' | 'continue' | 'compensate'; compensation?: StepCompensation | null }
+export interface WorkflowStepResult { step_id: string; name: string; kind: 'step' | 'compensation'; status: 'succeeded' | 'failed' | 'skipped'; api_slug: string; version: string; operation_id: string; http_status: number | null; duration_ms: number; error: string | null }
+export type WorkflowRunStatus = 'running' | 'succeeded' | 'failed' | 'partial' | 'compensated' | 'interrupted'
+export interface WorkflowRun { id: string; workflow_id: string; workflow_name: string; environment: string; status: WorkflowRunStatus; started_by: string; started_at: string; finished_at: string | null; input_keys: string[]; results: WorkflowStepResult[] }
+export interface Workflow { id: string; name: string; description: string; steps: WorkflowStep[]; status: 'draft' | 'active'; owner_team_id?: string; can_edit?: boolean }
+
 /**
  * Everything the UI needs from the backend. The in-memory implementation below
  * mirrors the mock; an HTTP implementation against `services/catalog` can replace
  * it without touching a single component.
  */
+export interface VersionDiff { breaking: number; warnings: number; changes: ContractChange[] }
+
 export interface Repository {
+  consumerTests?: ConsumerTestsApi
+  exampleSets?: ExampleSetsApi
   listApis(): Promise<Api[]>
   updateApi(slug: string, patch: ApiPatch): Promise<Api>
   advanceApi(slug: string, target: Status): Promise<Api>
@@ -60,15 +163,19 @@ export interface Repository {
   deleteApi(slug: string): Promise<void>
   restoreApi(slug: string): Promise<void>
   listDeletedApis(): Promise<Api[]>
-  advanceVersion(slug: string, v: string, target: Status, meta?: { sunset: string; successor: string }): Promise<Api>
+  advanceVersion(slug: string, v: string, target: Status, meta?: { sunset: string; successor: string }, evidence?: TestEvidence): Promise<Api>
   /** `contract` is the original OpenAPI text; the rest is what the UI already parsed from it. */
   importVersion(input: ImportInput): Promise<Api>
   /** Downloads an OpenAPI document from a public URL (or its docs page) as text, without saving anything. */
   fetchContract(url: string): Promise<{ sourceUrl: string; text: string }>
+  /** A version's stored contract as canonical JSON text (sorted keys), for line diffs. Absent in the in-memory mock. */
+  versionContract?(slug: string, v: string): Promise<string>
+  /** Semantic changes from one version to another, as the service classifies them. Absent in the in-memory mock. */
+  versionDiff?(slug: string, from: string, to: string): Promise<VersionDiff>
 
   listEnvs(): Promise<GlobalEnv[]>
   createEnv(env: GlobalEnv): Promise<void>
-  updateEnv(name: string, patch: Partial<Pick<GlobalEnv, 'desc' | 'policy'>>): Promise<void>
+  updateEnv(name: string, patch: Partial<Pick<GlobalEnv, 'desc' | 'policy' | 'requiresPublished' | 'requiresDeployedIn' | 'allowsExampleSets'>>): Promise<void>
   deleteEnv(name: string): Promise<void>
 
   listBindings(): Promise<Record<string, Binding[]>>
@@ -89,6 +196,11 @@ export interface Repository {
   removeMember(team: string, index: number): Promise<void>
 
   listDeps(): Promise<Dependency[]>
+  listDiscussions(slug: string, audience: DiscussionAudience): Promise<DiscussionThread[]>
+  createDiscussion(slug: string, audience: DiscussionAudience, title: string, body: string): Promise<DiscussionThread>
+  replyDiscussion(slug: string, threadId: string, body: string): Promise<DiscussionThread>
+  listNotifications(): Promise<NotificationInbox>
+  markNotificationRead(id: string): Promise<void>
   addDep(d: Dependency): Promise<void>
   removeDep(api: string, target: string): Promise<void>
 
@@ -99,10 +211,18 @@ export interface Repository {
   tryOperation?(input: TryInput): Promise<TryOutput>
   streamOperation?(input: TryInput, on: (e: TryStreamEvent) => void, signal: AbortSignal): Promise<void>
 
-  /** True when policies are managed as code in the service and cannot be edited from the UI. */
-  readonly policiesReadOnly?: boolean
+  /** Absent in the in-memory mock: the UI hides contract evolution there. */
+  drafts?: DraftsApi
+  /** Expands a design pattern into an OpenAPI contract (JSON text). Absent in the in-memory mock. */
+  designer?: { generate(request: Record<string, unknown>): Promise<string> }
+  deployments?: DeploymentsApi
+  workflows?: { list(): Promise<Workflow[]>; save(workflow: Omit<Workflow, 'id'> & { id?: string }): Promise<Workflow>; remove(id: string): Promise<void>
+    /** Execution happens in the service; absent in the in-memory mock. */
+    run?(id: string, environment: string, inputs: Record<string, unknown>): Promise<WorkflowRun>
+    getRun?(id: string, runId: string): Promise<WorkflowRun>
+  }
+
   listPolicies(): Promise<Record<string, PolicyState>>
-  savePolicy(scope: string, p: PolicyState): Promise<void>
 }
 
 const wait = () => new Promise((r) => setTimeout(r, 25))
@@ -110,6 +230,10 @@ const clone = <T>(x: T): T => structuredClone(x)
 
 export function createMemoryRepository(seed: SeedState = createSeed(), opts: { onChange?: (state: SeedState) => void } = {}): Repository {
   const s = seed
+  const discussionRows: DiscussionThread[] = []
+  const workflowRows: Workflow[] = (() => { try { return JSON.parse(globalThis.localStorage?.getItem('mason.workflows.v1') ?? '[]') as Workflow[] } catch { return [] } })()
+  const saveWorkflowRows = () => { try { globalThis.localStorage?.setItem('mason.workflows.v1', JSON.stringify(workflowRows)) } catch { /* local storage unavailable */ } }
+  const makeId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
   const api = (slug: string) => {
     const a = s.apis.find((x) => x.slug === slug)
     if (!a) throw new Error(`No API called “${slug}”.`)
@@ -218,6 +342,28 @@ export function createMemoryRepository(seed: SeedState = createSeed(), opts: { o
     async removeMember(team, index) { await wait(); s.teams.find((x) => x.slug === team)!.members.splice(index, 1) },
 
     async listDeps() { await wait(); return clone(s.deps) },
+    async listDiscussions(slug, audience) {
+      await wait(); return clone(discussionRows.filter((thread) => thread.apiSlug === slug && thread.audience === audience))
+    },
+    async createDiscussion(slug, audience, title, body) {
+      await wait()
+      const now = new Date().toISOString()
+      const thread: DiscussionThread = {
+        id: makeId(), apiSlug: slug, audience, title, createdBy: 'you', createdByName: 'You', createdAt: now,
+        messages: [{ id: makeId(), author: 'you', authorName: 'You', body, createdAt: now }],
+      }
+      discussionRows.unshift(thread)
+      return clone(thread)
+    },
+    async replyDiscussion(slug, threadId, body) {
+      await wait()
+      const thread = discussionRows.find((item) => item.apiSlug === slug && item.id === threadId)
+      if (!thread) throw new Error('Discussion not found.')
+      thread.messages.push({ id: makeId(), author: 'you', authorName: 'You', body, createdAt: new Date().toISOString() })
+      return clone(thread)
+    },
+    async listNotifications(): Promise<NotificationInbox> { await wait(); return { items: [], unreadCount: 0 } },
+    async markNotificationRead(_id: string) { await wait() },
     async addDep(d) { await wait(); s.deps.push(d) },
     async removeDep(a, target) { await wait(); s.deps = s.deps.filter((d) => !(d.api === a && d.target === target)) },
 
@@ -227,7 +373,18 @@ export function createMemoryRepository(seed: SeedState = createSeed(), opts: { o
     },
 
     async listPolicies() { await wait(); return clone(s.policies) },
-    async savePolicy(scope, p) { await wait(); s.policies[scope] = clone(p) },
+    workflows: {
+      async list() { await wait(); return clone(workflowRows) },
+      async save(w) {
+        await wait()
+        const row = { ...clone(w), id: w.id ?? makeId(), status: w.status ?? 'draft' as const }
+        const index = workflowRows.findIndex((x) => x.id === row.id)
+        if (index >= 0) workflowRows[index] = row; else workflowRows.unshift(row)
+        saveWorkflowRows()
+        return clone(row)
+      },
+      async remove(id) { await wait(); const index = workflowRows.findIndex((x) => x.id === id); if (index >= 0) workflowRows.splice(index, 1); saveWorkflowRows() },
+    },
   }
   if (!opts.onChange) return repo
   // Tell the caller after every write so it can persist the state.

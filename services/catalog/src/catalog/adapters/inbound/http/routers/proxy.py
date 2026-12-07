@@ -16,6 +16,7 @@ from catalog.adapters.inbound.http.schemas import (
 from catalog.adapters.inbound.http.sse import SessionSseResponse
 from catalog.application.errors import (
     ApiNotFound,
+    AuditUnavailable,
     DestinationBlocked,
     EnvironmentNotFound,
     Forbidden,
@@ -59,6 +60,8 @@ def _proxy_errors() -> Iterator[None]:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     except DestinationBlocked as e:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(e)) from e
+    except AuditUnavailable as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Audit trail unavailable") from e
     except RateLimiterUnavailable as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Rate limiter unavailable") from e
     except SecretUnavailable as e:
@@ -82,7 +85,14 @@ def _command(
         actor=who.subject if _c(request).access.enabled else "",
         path_params=body.path_params,
         query=body.query,
-        headers=body.headers,
+        headers={
+            **body.headers,
+            **(
+                {"Cookie": "; ".join(f"{k}={v}" for k, v in body.cookies.items())}
+                if body.cookies
+                else {}
+            ),
+        },
         body=body.body,
         form=body.form,
         multipart=(

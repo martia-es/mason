@@ -26,8 +26,10 @@ DEV_ENV  := MASON_PROXY_ENABLED=true MASON_INSECURE_DEV=true MASON_PROXY_ALLOWED
 AUTH     ?= oidc
 ifeq ($(AUTH),oidc)
 KC_ISSUER := http://localhost:$(KC_PORT)/realms/mason
-AUTH_ENV  := MASON_AUTH_MODE=oidc MASON_OIDC_ISSUER=$(KC_ISSUER) MASON_OIDC_AUDIENCE=mason MASON_OIDC_JWKS_URL=$(KC_ISSUER)/protocol/openid-connect/certs MASON_OIDC_ADMIN_ROLE=mason-admin
-UI_ENV    := VITE_AUTH=oidc VITE_OIDC_AUTHORITY=$(KC_ISSUER)
+# The service is the OIDC client (Backend for Frontend): the browser only gets an HttpOnly cookie.
+AUTH_ENV  := MASON_AUTH_MODE=oidc MASON_OIDC_ISSUER=$(KC_ISSUER) MASON_OIDC_AUDIENCE=mason MASON_OIDC_JWKS_URL=$(KC_ISSUER)/protocol/openid-connect/certs MASON_OIDC_ADMIN_ROLE=mason-admin \
+             MASON_OIDC_CLIENT_ID=mason-portal MASON_OIDC_CLIENT_SECRET=mason-portal-dev-secret MASON_OIDC_REDIRECT_URI=http://localhost:$(UI_PORT)/api/auth/callback
+UI_ENV    := VITE_AUTH=oidc
 # Keycloak takes ~20 s: without waiting, the UI would load before the IdP responds.
 KC_START  := $(COMPOSE) up -d keycloak && printf "Esperando a Keycloak " && for i in $$(seq 1 120); do curl -sf $(KC_ISSUER)/.well-known/openid-configuration >/dev/null && break; printf "."; sleep 1; done; curl -sf $(KC_ISSUER)/.well-known/openid-configuration >/dev/null && echo " listo ($(KC_ISSUER))" || { echo " Keycloak no responde"; exit 1; }
 else
@@ -54,7 +56,8 @@ install: ui/node_modules services/catalog/.venv ## Install UI and backend depend
 
 # ---------- run ----------
 db: ## Start Postgres in Docker (persistent volume)
-	$(COMPOSE) up -d --wait postgres
+	$(COMPOSE) up -d postgres
+	@printf "Esperando a Postgres "; for i in $$(seq 1 60); do nc -z localhost $(PG_PORT) 2>/dev/null && break; printf "."; sleep 1; done; nc -z localhost $(PG_PORT) && echo " listo" || { echo " Postgres no responde"; exit 1; }
 
 db-reset: ## Delete the local database (including its volume)
 	$(COMPOSE) down -v

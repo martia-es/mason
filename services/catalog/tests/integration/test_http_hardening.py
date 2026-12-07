@@ -9,6 +9,7 @@ from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container
 from catalog.bootstrap.settings import HttpSettings
 from tests.proxy_support import CREDENTIALS, PROXY_CONTRACT, Upstream, running_upstream, wiring
+from tests.publishing import report_ci_success
 
 
 @pytest.fixture(scope="module")
@@ -28,6 +29,7 @@ def app(*, max_body: int = 2_000, hops: int = 0, **policy: Any) -> TestClient:
 def setup_orders(c: TestClient, upstream: Upstream) -> None:
     imp = {"slug": "orders", "owner_team_id": "t", "contract": PROXY_CONTRACT}
     assert c.post("/apis/import", json=imp).status_code == 201
+    report_ci_success(c, "orders", "1.0.0")
     c.post("/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"})
     env = {"base_url": upstream.base_url, "credentials": CREDENTIALS}
     assert c.put("/apis/orders/environments/dev", json=env).status_code == 200

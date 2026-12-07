@@ -5,10 +5,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from catalog.domain.services.schema_tools import (
+    FieldRow,
     describe_schema,
     example_for,
     has_explicit_example,
     resolve_refs,
+    schema_fields,
 )
 
 METHOD_ORDER = ["get", "post", "put", "patch", "delete", "head", "options", "trace"]
@@ -33,6 +35,7 @@ class BodyDoc:
     schema: Any
     example: Any
     example_source: str  # "contract" | "generated"
+    fields: list[FieldRow] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,7 @@ class ResponseDoc:
     schema: Any
     example: Any
     example_source: str | None
+    fields: list[FieldRow] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -228,6 +232,7 @@ def _request_body(body: Any) -> BodyDoc | None:
         schema=media.get("schema"),
         example=example,
         example_source=source,
+        fields=schema_fields(media.get("schema")),
     )
 
 
@@ -253,6 +258,7 @@ def _responses(responses: dict[str, Any]) -> list[ResponseDoc]:
                 media.get("schema"),
                 example,
                 source,
+                schema_fields(media.get("schema")),
             )
         )
     return docs

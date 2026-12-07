@@ -304,6 +304,68 @@ CASES: list[tuple[str, Mutation, str, Severity]] = [
         "schema-composition-changed",
         Severity.WARNING,
     ),
+    (
+        "request minLength tightened",
+        lambda c: schemas(c)["NewOrder"]["properties"]["sku"].update(minLength=3),
+        "request-constraint-tightened",
+        Severity.BREAKING,
+    ),
+    (
+        "request maximum lowered",
+        lambda c: schemas(c)["NewOrder"]["properties"]["qty"].update(maximum=10),
+        "request-constraint-tightened",
+        Severity.BREAKING,
+    ),
+    (
+        "request pattern added",
+        lambda c: schemas(c)["NewOrder"]["properties"]["sku"].update(pattern="^[A-Z]+$"),
+        "request-pattern-added",
+        Severity.BREAKING,
+    ),
+    (
+        "request format added",
+        lambda c: schemas(c)["NewOrder"]["properties"]["sku"].update(format="uuid"),
+        "request-format-added",
+        Severity.BREAKING,
+    ),
+    (
+        "request body closed to extra properties",
+        lambda c: schemas(c)["NewOrder"].update(additionalProperties=False),
+        "request-additional-properties-closed",
+        Severity.BREAKING,
+    ),
+    (
+        "request extra properties restricted to a schema",
+        lambda c: schemas(c)["NewOrder"].update(additionalProperties={"type": "string"}),
+        "request-additional-properties-restricted",
+        Severity.WARNING,
+    ),
+    (
+        "response maxLength added",
+        lambda c: schemas(c)["Order"]["properties"]["id"].update(maxLength=20),
+        "response-constraint-tightened",
+        Severity.NON_BREAKING,
+    ),
+    (
+        "response format added",
+        lambda c: schemas(c)["Order"]["properties"]["id"].update(format="uuid"),
+        "response-format-added",
+        Severity.NON_BREAKING,
+    ),
+    (
+        "discriminator changed",
+        lambda c: schemas(c)["Order"].update(discriminator={"propertyName": "status"}),
+        "discriminator-changed",
+        Severity.WARNING,
+    ),
+    (
+        "response header added",
+        lambda c: get_op(c)["responses"]["200"].update(
+            headers={"X-Total": {"schema": {"type": "integer"}}}
+        ),
+        "response-header-added",
+        Severity.NON_BREAKING,
+    ),
 ]
 
 
@@ -441,3 +503,120 @@ def test_breaking_changes_are_listed_first() -> None:
 def test_empty_or_odd_contracts_do_not_crash() -> None:
     assert diff({}, {}) == []
     assert diff({"paths": None}, {"paths": {"/x": "not a dict"}}) == []
+
+
+def with_bounds(**bounds: Any) -> dict[str, Any]:
+    c = copy.deepcopy(BASE)
+    schemas(c)["NewOrder"]["properties"]["sku"].update(bounds)
+    schemas(c)["Order"]["properties"]["id"].update(bounds)
+    return c
+
+
+def rules(old: dict[str, Any], new: dict[str, Any]) -> set[tuple[str, Severity]]:
+    return {(c.rule, c.severity) for c in diff(old, new)}
+
+
+def test_bounds_are_judged_by_direction_and_by_which_way_they_move() -> None:
+    tight, loose = with_bounds(maxLength=10), with_bounds(maxLength=20)
+    # request: the server validates, so a lower maximum rejects what clients used to send
+    assert ("request-constraint-tightened", Severity.BREAKING) in rules(loose, tight)
+    assert ("request-constraint-relaxed", Severity.NON_BREAKING) in rules(tight, loose)
+    # response: the client relies on the promise, so a looser one deserves a human look
+    assert ("response-constraint-relaxed", Severity.WARNING) in rules(tight, loose)
+    assert ("response-constraint-tightened", Severity.NON_BREAKING) in rules(loose, tight)
+    # a lower bound moves the other way
+    assert ("request-constraint-tightened", Severity.BREAKING) in rules(
+        with_bounds(minLength=1), with_bounds(minLength=5)
+    )
+    assert ("request-constraint-relaxed", Severity.NON_BREAKING) in rules(
+        with_bounds(minLength=5), with_bounds(minLength=1)
+    )
+
+
+def test_removing_a_bound_relaxes_it_and_adding_one_tightens_it() -> None:
+    assert ("request-constraint-tightened", Severity.BREAKING) in rules(
+        BASE, with_bounds(maxLength=10)
+    )
+    assert ("request-constraint-relaxed", Severity.NON_BREAKING) in rules(
+        with_bounds(maxLength=10), BASE
+    )
+
+
+def test_two_different_patterns_cannot_be_ranked_so_they_are_a_warning() -> None:
+    a, b = with_bounds(pattern="^a"), with_bounds(pattern="^b")
+    assert ("request-pattern-changed", Severity.WARNING) in rules(a, b)
+    assert ("response-pattern-changed", Severity.WARNING) in rules(a, b)
+    assert ("request-pattern-removed", Severity.NON_BREAKING) in rules(a, BASE)
+    assert ("response-pattern-removed", Severity.WARNING) in rules(a, BASE)
+
+
+def test_non_numeric_bounds_are_ignored_rather_than_crashing() -> None:
+    assert diff(with_bounds(maxLength="ten"), with_bounds(maxLength=True)) == []
+
+
+def test_additional_properties_closing_is_breaking_only_for_requests() -> None:
+    def closed(schema: str) -> dict[str, Any]:
+        c = copy.deepcopy(BASE)
+        schemas(c)[schema]["additionalProperties"] = False
+        return c
+
+    assert ("request-additional-properties-closed", Severity.BREAKING) in rules(
+        BASE, closed("NewOrder")
+    )
+    assert ("request-additional-properties-opened", Severity.NON_BREAKING) in rules(
+        closed("NewOrder"), BASE
+    )
+    assert rules(BASE, closed("Order")) == set()  # a response that promises less is not breaking
+
+
+def test_a_map_value_schema_is_compared() -> None:
+    def tags(value_type: str) -> dict[str, Any]:
+        c = copy.deepcopy(BASE)
+        schemas(c)["Order"]["properties"]["tags"] = {
+            "type": "object",
+            "additionalProperties": {"type": value_type},
+        }
+        return c
+
+    assert ("type-changed", Severity.BREAKING) in rules(tags("string"), tags("number"))
+
+
+def _with_headers(headers: dict[str, Any]) -> dict[str, Any]:
+    c = copy.deepcopy(BASE)
+    get_op(c)["responses"]["200"]["headers"] = headers
+    return c
+
+
+def test_response_headers_are_compared_case_insensitively() -> None:
+    total = {"X-Total": {"required": True, "schema": {"type": "integer"}}}
+    lowered = {"x-total": {"required": True, "schema": {"type": "integer"}}}
+    assert diff(_with_headers(total), _with_headers(lowered)) == []
+    assert ("response-header-removed", Severity.BREAKING) in rules(_with_headers(total), BASE)
+    assert ("response-header-added", Severity.NON_BREAKING) in rules(BASE, _with_headers(total))
+    optional = {"X-Total": {"schema": {"type": "integer"}}}
+    assert ("response-header-became-optional", Severity.BREAKING) in rules(
+        _with_headers(total), _with_headers(optional)
+    )
+    retyped = {"X-Total": {"required": True, "schema": {"type": "string"}}}
+    assert ("type-changed", Severity.BREAKING) in rules(
+        _with_headers(total), _with_headers(retyped)
+    )
+
+
+def test_content_type_is_not_a_header_to_compare() -> None:
+    with_ct = _with_headers({"Content-Type": {"schema": {"type": "string"}}})
+    assert diff(with_ct, BASE) == []
+
+
+def test_discriminator_is_compared_even_when_the_composition_is_unchanged() -> None:
+    def pets(mapping: dict[str, str]) -> dict[str, Any]:
+        c = copy.deepcopy(BASE)
+        schemas(c)["Order"]["properties"]["pet"] = {
+            "oneOf": [{"type": "object"}],
+            "discriminator": {"propertyName": "kind", "mapping": mapping},
+        }
+        return c
+
+    assert rules(pets({"a": "#/A"}), pets({"a": "#/B"})) == {
+        ("discriminator-changed", Severity.WARNING)
+    }

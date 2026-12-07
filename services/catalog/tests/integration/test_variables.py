@@ -153,3 +153,64 @@ def test_only_admins_write_global_variables_and_team_members_write_api_ones() ->
     c.post("/apis", json={"slug": "x", "name": "X", "owner_team_id": "pay"}, headers=bob)
     assert c.put("/apis/x/variables/K", json={}, headers=bob).status_code == 200
     assert c.put("/apis/x/variables/K", json={}, headers=eve).status_code == 404  # draft: hidden
+
+
+def _echo(env: Env, **kw: Any) -> Any:
+    return env.client.post(
+        "/apis/orders/versions/1.0.0/try",
+        json={"environment": "dev", "method": "POST", "path": "/echo/{id}", **kw},
+    )
+
+
+def test_variables_expand_in_path_query_headers_and_body(env: Env) -> None:
+    _base(env, f"http://127.0.0.1:{env.up.port}")
+    _var(env, "ITEM", {"dev": "42"})
+    _var(env, "TRACE", {"dev": "t-1"})
+    _var(env, "NAME", {"dev": "Ada"}, api=True)
+    r = _echo(
+        env,
+        path_params={"id": "{{ITEM}}"},
+        query={"q": "{{NAME}}", "many": ["{{ITEM}}", "x"]},
+        headers={"X-Trace": "id-{{TRACE}}"},
+        body={"who": "{{NAME}}", "nested": [{"n": "{{ITEM}}"}], "{{KEEP}}": 1},
+    )
+    assert r.status_code == 200, r.text
+    seen = env.up.requests[0]
+    assert seen["path"] == "/echo/42"
+    assert seen["query"] == "q=Ada&many=42&many=x"
+    assert seen["headers"]["x-trace"] == "id-t-1"
+    assert (
+        seen["body"] == '{"who": "Ada", "nested": [{"n": "42"}], "{{KEEP}}": 1}'
+    )  # keys untouched
+
+
+def test_variables_expand_in_form_and_text_parts(env: Env) -> None:
+    _base(env, f"http://127.0.0.1:{env.up.port}")
+    _var(env, "NAME", {"dev": "Ada"})
+    r = _echo(env, path_params={"id": "1"}, form={"who": "{{NAME}}"})
+    assert r.status_code == 200 and env.up.requests[0]["body"] == "who=Ada"
+    r = _echo(env, path_params={"id": "1"}, multipart=[{"name": "n", "value": "{{NAME}}"}])
+    assert r.status_code == 200 and "Ada" in env.up.requests[1]["body"]
+
+
+def test_missing_variable_in_a_request_is_a_409_and_sends_nothing(env: Env) -> None:
+    _base(env, f"http://127.0.0.1:{env.up.port}")
+    _var(env, "EMPTY", {})
+    r = _echo(env, path_params={"id": "1"}, query={"q": "{{EMPTY}}", "z": "{{NOPE}}"})
+    assert r.status_code == 409 and "EMPTY" in r.json()["detail"] and "NOPE" in r.json()["detail"]
+    assert env.up.requests == []
+
+
+def test_secret_variables_are_refused_in_request_fields(env: Env) -> None:
+    _base(env, f"http://127.0.0.1:{env.up.port}")
+    _var(env, "SHARED", {"dev": "env://MASON_SECRET_KEY"}, is_secret=True)
+    r = _echo(env, path_params={"id": "1"}, headers={"X-Leak": "{{SHARED}}"})
+    assert r.status_code == 422 and "SHARED" in r.json()["detail"]
+    assert SECRET_KEY not in r.text and env.up.requests == []
+
+
+def test_an_expanded_value_cannot_inject_a_header_or_overflow_the_body(env: Env) -> None:
+    _base(env, f"http://127.0.0.1:{env.up.port}")
+    _var(env, "NAME", {"dev": "Ada"})
+    r = _echo(env, path_params={"id": "../{{NAME}}"})
+    assert r.status_code == 200 and env.up.requests[0]["raw_path"] == "/echo/..%2FAda"

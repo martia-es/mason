@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Card, Chip, Icon, Method, Score, cx } from '../components/ui'
+import { Link, useNavigate } from 'react-router-dom'
+import { Banner, Card, Chip, Icon, Method, Score, Select, cx } from '../components/ui'
 import { toast } from '../components/overlay'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { useApis, useEnvs, useFetchContract, useImportVersion, usePolicies, useSaveBinding, useTeams } from '../data/queries'
 import { SAMPLE, applyPolicy, baseUrlOf, parseSpec, secretRef, slugify, upgradeTo31 } from '../domain/openapi'
 import type { FindingRef } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
+import { Button, buttonClass } from '@martia_es/react'
 
 const fmtKB = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB')
 interface Done { name: string; v: string; slug: string; owner: string; created: boolean; fs: [string, string][]; n: number; score: number }
@@ -34,6 +35,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
   const [ownerPick, setOwnerPick] = useState('')
   const [drag, setDrag] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
+  const navigate = useNavigate()
   const [serverErr, setServerErr] = useState('')
 
   // The teams you can publish for: yours (all of them for a platform admin). The service enforces it too.
@@ -91,7 +93,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
     run.mutate(
       { slug, owner: ex ? ex.owner : owner, name: sp.title!, desc: sp.desc || 'Imported contract.', v: sp.version!, auth: ['bearer'], ops, tags: sp.tags, fin, contract: text },
       { onError: (e) => setServerErr(e.message), onSuccess: () => { setServerErr(''); if (!ex) autoBind(slug, sp)
-        ; setDone({ name: sp.title!, v: sp.version!, slug, owner: ex ? ex.owner : owner, created: !ex, fs, n: ops.length, score }); toast(ex ? 'New version imported as a draft' : 'API imported as a draft') } },
+        ; setDone({ name: sp.title!, v: sp.version!, slug, owner: ex ? ex.owner : owner, created: !ex, fs, n: ops.length, score }); toast(ex ? 'New version imported as a draft' : 'API imported as a draft'); navigate(`/apis/${slug}/versions`) } },
     )
   }
 
@@ -101,7 +103,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
 
   const preview = done ? (
     <>
-      <div className="banner ok">{Icon.info()}<div className="stack" style={{ gap: 2 }}><b>Imported as a draft.</b><span>{done.name} {done.v} was {done.created ? 'created' : 'added as a new version'}. Nothing is visible to consumers until you publish it.</span></div></div>
+      <Banner kind="ok"><b>Imported as a draft.</b> {done.name} {done.v} was {done.created ? 'created' : 'added as a new version'}. Nothing is visible to consumers until you publish it.</Banner>
       <Card title="What happened" action={<span className="faint small" style={{ fontWeight: 500 }}>all or nothing</span>}>
         <div className="b stack" style={{ gap: 10 }}>
           <div className="row"><span className="ck ok">✓</span>Valid OpenAPI 3.1 with {done.n} operations</div>
@@ -116,7 +118,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
           <div className="pad faint small" style={{ borderTop: '1px solid var(--line)' }}>The selected team’s policy decides whether this score blocks the import.</div>
         </Card>
       )}
-      <div className="row"><Link className="btn pri" to={`/apis/${done.slug}/versions`}>Review and publish</Link><Link className="btn sec" to={`/apis/${done.slug}/try`}>Open endpoints</Link><button className="btn ghost" onClick={reset}>Import another</button></div>
+      <div className="row"><Link className={buttonClass({ variant: 'primary' })} to={`/apis/${done.slug}/versions`}>Review and publish</Link><Link className={buttonClass({ variant: 'outline' })} to={`/apis/${done.slug}/try`}>Open endpoints</Link><Button variant="ghost" onClick={reset}>Import another</Button></div>
     </>
   ) : st.empty ? (
     <Card title="What Mason does"><div className="b"><ol className="steps">
@@ -127,16 +129,16 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
   ) : (
     <>
       {serverErr && (
-        <div className="banner bad">{Icon.info()}<div className="stack" style={{ gap: 6 }}><b>The service refused this contract. Nothing was created.</b><span>{serverErr}</span></div></div>
+        <Banner kind="bad"><b>The service refused this contract. Nothing was created.</b> {serverErr}</Banner>
       )}
       {st.errs.length > 0 && (
-        <div className="banner bad">{Icon.info()}<div className="stack" style={{ gap: 6 }}>
+        <Banner kind="bad">
           <b>{st.errs.length} {st.errs.length === 1 ? 'problem' : 'problems'} to fix. Nothing will be created.</b>
           {st.errs.map((e, i) => <span key={i}><span className="mono">{e[0]}</span> · {e[1]}</span>)}
           {st.errs.some((e) => e[0] === 'openapi') && st.sp.ver && (
-            <div className="row"><button className="btn sm fix" onClick={() => { setText(upgradeTo31(text)); setDone(null) }}>Convert to 3.1</button><span className="help">Only changes the version number. Syntax specific to 3.0, like nullable, may still need fixing.</span></div>
+            <div className="row"><Button variant="danger" size="sm" onClick={() => { setText(upgradeTo31(text)); setDone(null) }}>Convert to 3.1</Button><span className="help">Only changes the version number. Syntax specific to 3.0, like nullable, may still need fixing.</span></div>
           )}
-        </div></div>
+        </Banner>
       )}
       <Card title="Checks" action={!st.errs.length && <Score n={st.score} />}>
         <div className="b stack" style={{ gap: 10 }}>
@@ -170,56 +172,56 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
 
   return (
     <>
-      {!embedded && <Crumb items={[{ to: '/', label: 'Catalog' }, { label: 'Import' }]} />}
+      {!embedded && <Crumb items={[{ to: '/catalog', label: 'Catalog' }, { label: 'Import' }]} />}
       {!embedded && <div className="ph"><div className="t"><h1>Import an API</h1><div className="muted">Add an OpenAPI 3.1 contract. You see what Mason found before anything is saved.</div></div></div>}
       <div className="imp">
-        <section className="card imp-form"><div className="b stack" style={{ gap: 26 }}>
+        <section className="card martia-card martia-card--flush imp-form"><div className="b stack" style={{ gap: 26 }}>
           <div className="stack" style={{ gap: 10 }}>
             <div className="lbl">1 · Contract</div>
             <div className="stack" style={{ gap: 10 }}>
-              <div className="seg" role="group" aria-label="Source">
-                {([['file', 'Upload a file'], ['url', 'From URL'], ['paste', 'Paste text']] as const).map(([k, l]) => <button key={k} className={cx(src === k && 'on')} onClick={() => setSrc(k)}>{l}</button>)}
+              <div className="seg martia-seg" role="group" aria-label="Source">
+                {([['file', 'Upload a file'], ['url', 'From URL'], ['paste', 'Paste text']] as const).map(([k, l]) => <button key={k} className={cx('martia-seg__item', src === k && 'on')} onClick={() => setSrc(k)}>{l}</button>)}
               </div>
               {src === 'url' ? (
                 <>
                   <div className="row" style={{ gap: 8 }}>
-                    <input className="input mono" style={{ flex: 1 }} type="url" value={url} placeholder="https://petstore3.swagger.io/api/v3/openapi.json" aria-label="Contract URL" autoComplete="off"
+                    <input className="martia-input mono" style={{ flex: 1 }} type="url" value={url} placeholder="https://petstore3.swagger.io/api/v3/openapi.json" aria-label="Contract URL" autoComplete="off"
                       onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadUrl()} />
-                    <button className="btn sec" disabled={!url.trim() || fetchUrl.isPending} onClick={loadUrl}>{fetchUrl.isPending ? 'Fetching…' : 'Fetch'}</button>
+                    <Button variant="outline" disabled={!url.trim() || fetchUrl.isPending} onClick={loadUrl}>{fetchUrl.isPending ? 'Fetching…' : 'Fetch'}</Button>
                   </div>
                   <span className="help">A link to the openapi.json or .yaml, or to its docs page (/docs, /swagger-ui). Mason finds the contract and shows it below before saving anything.</span>
-                  {fetchErr && <div className="banner bad">{Icon.info()}<span>{fetchErr}</span></div>}
+                  {fetchErr && <Banner kind="bad">{fetchErr}</Banner>}
                   {fetched && <div className="filec"><div className="stack" style={{ gap: 2, minWidth: 0 }}><b className="mono ell">{fetched}</b><span className="help">{fmtKB(text.length)} · {text.split('\n').length} lines</span></div></div>}
                 </>
               ) : src === 'paste' ? (
                 <>
-                  <textarea className="input mono" rows={13} spellCheck={false} placeholder={'openapi: 3.1.0\ninfo:\n  title: …'} value={text} onChange={(e) => { setText(e.target.value); setDone(null); setServerErr('') }} />
-                  <div className="row"><button className="btn ghost sm" onClick={() => { setText(SAMPLE); setFile(''); setSlugInput(null); setDone(null) }}>Load a sample</button><span className="sp" /><span className="help">YAML or JSON</span></div>
+                  <textarea className="martia-textarea mono" rows={13} spellCheck={false} placeholder={'openapi: 3.1.0\ninfo:\n  title: …'} value={text} onChange={(e) => { setText(e.target.value); setDone(null); setServerErr('') }} />
+                  <div className="row"><Button variant="ghost" size="sm" onClick={() => { setText(SAMPLE); setFile(''); setSlugInput(null); setDone(null) }}>Load a sample</Button><span className="sp" /><span className="help">YAML or JSON</span></div>
                 </>
               ) : file ? (
-                <div className="filec"><div className="stack" style={{ gap: 2, minWidth: 0 }}><b className="mono ell">{file}</b><span className="help">{fmtKB(text.length)} · {text.split('\n').length} lines</span></div><span className="sp" /><button className="btn ghost sm" onClick={reset}>Remove</button></div>
+                <div className="filec"><div className="stack" style={{ gap: 2, minWidth: 0 }}><b className="mono ell">{file}</b><span className="help">{fmtKB(text.length)} · {text.split('\n').length} lines</span></div><span className="sp" /><Button variant="ghost" size="sm" onClick={reset}>Remove</Button></div>
               ) : (
                 <>
                   <label className={cx('dz', drag && 'over')} onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); loadFile(e.dataTransfer.files[0]) }}>
                     {Icon.upload()}<b>Drop a contract here</b><span className="muted">or <u>browse</u> · .yaml, .yml or .json</span>
                     <input ref={fileInput} type="file" accept=".yaml,.yml,.json" hidden onChange={(e) => loadFile(e.target.files?.[0])} />
                   </label>
-                  <div className="row"><button className="btn ghost sm" onClick={() => { setText(SAMPLE); setSrc('paste'); setSlugInput(null); setDone(null) }}>Try a sample contract</button></div>
+                  <div className="row"><Button variant="ghost" size="sm" onClick={() => { setText(SAMPLE); setSrc('paste'); setSlugInput(null); setDone(null) }}>Try a sample contract</Button></div>
                 </>
               )}
             </div>
           </div>
           <div className="stack" style={{ gap: 14 }}>
             <div className="lbl">2 · Details</div>
-            <label className="f">Slug<input className="input mono" value={st.slug} onChange={(e) => setSlugInput(e.target.value)} placeholder="shipping-labels" autoComplete="off" /><span className="help">{hint}</span></label>
+            <label className="f">Slug<input className="martia-input mono" value={st.slug} onChange={(e) => setSlugInput(e.target.value)} placeholder="shipping-labels" autoComplete="off" /><span className="help">{hint}</span></label>
             <label className="f">Owner team
-              <select className="input" disabled={!!st.ex || !choices.length} value={st.ex ? st.ex.owner : owner} onChange={(e) => setOwnerPick(e.target.value)}>
+              <Select className="input" aria-label="Owner team" disabled={!!st.ex || !choices.length} value={st.ex ? st.ex.owner : owner} onChange={(e) => setOwnerPick(e.target.value)}>
                 {choices.map((t) => <option key={t.slug} value={t.slug}>{t.name} · {t.slug}</option>)}
-              </select>
+              </Select>
               <span className="help">{st.ex && !done ? 'Kept from the existing API.' : noTeam ? <>You are not on any team yet. <Link to="/teams">Create one in Teams</Link>, or ask an owner to add you.</> : 'The team people ask when the docs are not enough.'}</span>
             </label>
           </div>
-          <div className="row"><button className="btn pri" disabled={!ok} onClick={doImport}>Import as draft</button><span className="help">{why}</span></div>
+          <div className="row"><Button  disabled={!ok} onClick={doImport}>Import as draft</Button><span className="help">{why}</span></div>
         </div></section>
         <div className="stack" style={{ gap: 14, minWidth: 0 }}>{preview}</div>
       </div>

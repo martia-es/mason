@@ -7,15 +7,24 @@ from catalog.adapters.inbound.http.dependencies import current_principal
 from catalog.adapters.inbound.http.limits import BodyLimitMiddleware
 from catalog.adapters.inbound.http.routers import (
     apis,
+    auth,
+    consumer_tests,
     dependencies,
+    deployments,
+    designer,
+    discussions,
     docs,
+    drafts,
     environments,
+    example_sets,
     lint_policies,
+    notifications,
     operations,
     proxy,
     teams,
     variables,
     versions,
+    workflows,
 )
 from catalog.application.errors import Forbidden, NotAuthenticated
 from catalog.bootstrap.container import Container, build_container
@@ -41,6 +50,9 @@ def create_app(container: Container | None = None, http: HttpSettings | None = N
     for r in (
         apis.router,
         versions.router,
+        drafts.router,
+        deployments.router,
+        designer.router,
         docs.router,
         operations.router,
         environments.router,
@@ -50,8 +62,15 @@ def create_app(container: Container | None = None, http: HttpSettings | None = N
         proxy.router,
         teams.router,
         dependencies.router,
+        discussions.router,
+        consumer_tests.router,
+        example_sets.router,
+        notifications.router,
+        workflows.router,
     ):
         app.include_router(r, dependencies=secured)
+
+    app.include_router(auth.router)  # sign-in itself cannot require a session
 
     @app.exception_handler(NotAuthenticated)
     def _unauthenticated(_: Request, e: NotAuthenticated) -> JSONResponse:

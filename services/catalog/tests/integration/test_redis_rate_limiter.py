@@ -15,6 +15,7 @@ from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container
 from catalog.bootstrap.settings import load_proxy_settings
 from tests.proxy_support import CREDENTIALS, PROXY_CONTRACT, Upstream, running_upstream, wiring
+from tests.publishing import report_ci_success
 
 
 @pytest.fixture(scope="module")
@@ -124,6 +125,7 @@ def _app(upstream: Upstream, rl: RedisRateLimiter, **policy: int) -> TestClient:
     app.post(
         "/apis/import", json={"slug": "orders", "owner_team_id": "t", "contract": PROXY_CONTRACT}
     )
+    report_ci_success(app, "orders", "1.0.0")
     app.post("/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"})
     app.put(
         "/apis/orders/environments/dev",

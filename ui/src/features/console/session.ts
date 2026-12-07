@@ -19,7 +19,7 @@ interface Session {
 export const useSession = create<Session>((set) => ({
   left: 24,
   scenario: 'ok',
-  side: 'docs',
+  side: null,
   lang: 'curl',
   envByApi: {},
   spend: () => set((s) => ({ left: Math.max(0, s.left - 1) })),

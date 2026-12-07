@@ -38,9 +38,10 @@ class SqlOperationSearch:
         self._factory: sessionmaker[Session] = sessionmaker(engine, expire_on_commit=False)
 
     def search(self, query: OperationQuery) -> OperationPage:
+        eligible = (Lifecycle.PUBLISHED.value, Lifecycle.DEPRECATED.value)
         latest_published = (
             select(ApiVersionRow.id)
-            .where(ApiVersionRow.lifecycle == Lifecycle.PUBLISHED.value)
+            .where(ApiVersionRow.lifecycle.in_(eligible))
             .ext(distinct_on(ApiVersionRow.api_id))
             .order_by(
                 ApiVersionRow.api_id, ApiVersionRow.created_at.desc(), ApiVersionRow.version.desc()
@@ -74,7 +75,13 @@ class SqlOperationSearch:
             )
 
         base = (
-            select(OperationRow, ApiRow.slug, ApiRow.name, ApiVersionRow.version)
+            select(
+                OperationRow,
+                ApiRow.slug,
+                ApiRow.name,
+                ApiVersionRow.version,
+                ApiVersionRow.lifecycle,
+            )
             .join(ApiVersionRow, ApiVersionRow.id == OperationRow.api_version_id)
             .join(ApiRow, ApiRow.id == ApiVersionRow.api_id)
             .where(*conditions)
@@ -101,9 +108,9 @@ class SqlOperationSearch:
                     operation_id=op.operation_id,
                     summary=op.summary,
                     tags=list(op.tags),
-                    deprecated=op.deprecated,
+                    deprecated=op.deprecated or lifecycle == Lifecycle.DEPRECATED.value,
                 )
-                for op, slug, name, version in rows
+                for op, slug, name, version, lifecycle in rows
             ],
             total,
         )

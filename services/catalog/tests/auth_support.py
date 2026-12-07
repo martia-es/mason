@@ -53,3 +53,46 @@ def auth_wiring() -> AuthWiring:
 
 def bearer(sub: str, **kw: Any) -> dict[str, str]:
     return {"Authorization": f"Bearer {token(sub, **kw)}"}
+
+
+# ---------------- browser sign-in (BFF) ----------------
+
+CLIENT_ID = "mason-portal"
+
+
+class FakeIdp:
+    """Stands in for the identity provider's front and back channel; tokens are really signed."""
+
+    def __init__(self, sub: str = "alice", claims: dict[str, Any] | None = None) -> None:
+        self.sub, self.claims = sub, claims or {}
+        self.issued: dict[str, tuple[str, str]] = {}  # code -> (code_challenge, nonce)
+        self.logged_out_with: str | None = None
+
+    def authorization_url(self, state: str, nonce: str, code_challenge: str) -> str:
+        code = f"code-{len(self.issued)}"
+        self.issued[code] = (code_challenge, nonce)
+        return f"https://idp.example.com/authorize?state={state}&code={code}"
+
+    def exchange(self, code: str, code_verifier: str, nonce: str) -> Any:
+        import base64
+        import hashlib
+
+        from catalog.application.ports.outbound.oidc_client import SignInFailed, TokenSet
+
+        if code not in self.issued:
+            raise SignInFailed("unknown code")
+        challenge, issued_nonce = self.issued.pop(code)
+        expected = base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest())
+        if expected.rstrip(b"=").decode() != challenge or nonce != issued_nonce:
+            raise SignInFailed("PKCE or nonce mismatch")
+        return TokenSet(token(self.sub, claims=self.claims), f"id-token-of-{self.sub}")
+
+    def logout_url(self, id_token_hint: str) -> str | None:
+        self.logged_out_with = id_token_hint
+        return "https://idp.example.com/logout"
+
+
+def browser_wiring(idp: FakeIdp | None = None, **kw: Any) -> AuthWiring:
+    return AuthWiring(
+        enabled=True, verifier=verifier(), oidc_client=idp or FakeIdp(), secure_cookie=False, **kw
+    )

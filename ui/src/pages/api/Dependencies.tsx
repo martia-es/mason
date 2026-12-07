@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { Card, Chip, Empty } from '../../components/ui'
+import { Card, Chip, Empty, Select } from '../../components/ui'
 import { ModalActions, closeModal, openModal } from '../../components/overlay'
 import { useAddDep, useApis, useDeps, useRemoveDep } from '../../data/queries'
 import type { Api, Dependency } from '../../domain/types'
+import { Button } from '@martia_es/react'
 
 function AddDependency({ a, options }: { a: Api; options: Api[] }) {
   const add = useAddDep()
@@ -13,14 +14,14 @@ function AddDependency({ a, options }: { a: Api; options: Api[] }) {
     <>
       <h3 style={{ fontSize: 16 }}>Add API dependency</h3>
       <label className="f">API called by {a.name}
-        <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
+        <Select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
           {options.map((x) => <option key={x.slug} value={x.slug}>{x.name} · {x.slug}</option>)}
-        </select>
+        </Select>
       </label>
-      <label className="f">Reason<input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What does this API use it for?" /></label>
+      <label className="f">Reason<input className="martia-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What does this API use it for?" /></label>
       <ModalActions>
-        <button className="btn ghost" onClick={closeModal}>Cancel</button>
-        <button className="btn pri" onClick={() => { if (target) add.mutate({ api: a.slug, target, note: note.trim() || 'Dependency recorded by the owning team.' }); closeModal() }}>Add dependency</button>
+        <Button variant="ghost" onClick={closeModal}>Cancel</Button>
+        <Button  onClick={() => { if (target) add.mutate({ api: a.slug, target, note: note.trim() || 'Dependency recorded by the owning team.' }); closeModal() }}>Add dependency</Button>
       </ModalActions>
     </>
   )
@@ -43,7 +44,7 @@ export default function Dependencies() {
           <Link to={`/apis/${other?.slug}`} className="b">{other?.name ?? d.api}</Link>
           <span className="muted">{d.note}</span>
           {d.api === a.slug
-            ? <button className="btn ghost sm" onClick={() => remove.mutate({ api: a.slug, target: d.target })}>Remove</button>
+            ? <Button variant="ghost" size="sm" onClick={() => remove.mutate({ api: a.slug, target: d.target })}>Remove</Button>
             : <Chip>depends on this API</Chip>}
         </div>
       )
@@ -54,7 +55,7 @@ export default function Dependencies() {
       <div className="row wrap">
         <div className="ph"><div className="t"><h2>API dependencies</h2><p className="muted">Record which APIs this service calls, and see who relies on it before you change or retire it.</p></div></div>
         <span className="sp" />
-        <button className="btn pri" disabled={!options.length} onClick={() => openModal(<AddDependency a={a} options={options} />)}>Add dependency</button>
+        <Button  disabled={!options.length} onClick={() => openModal(<AddDependency a={a} options={options} />)}>Add dependency</Button>
       </div>
       <Card title="Depends on" count={deps.length}>{deps.length ? rows(deps) : <Empty>No dependencies declared.</Empty>}</Card>
       <Card title="Used by" count={inbound.length}>{inbound.length ? rows(inbound) : <Empty>No dependent APIs.</Empty>}</Card>

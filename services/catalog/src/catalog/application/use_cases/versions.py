@@ -12,14 +12,18 @@ from catalog.application.errors import (
 )
 from catalog.application.ports.outbound.api_repository import ApiRepository
 from catalog.application.ports.outbound.api_version_repository import ApiVersionRepository
+from catalog.application.ports.outbound.consumer_test_case_repository import (
+    ConsumerTestCaseRepository,
+)
 from catalog.application.ports.outbound.contract_validator import ContractValidator
 from catalog.application.ports.outbound.unit_of_work import UnitOfWorkFactory
 from catalog.domain.entities.api import Api, Lifecycle
 from catalog.domain.entities.api_version import ApiVersion
-from catalog.domain.exceptions import InvalidDeprecation
+from catalog.domain.exceptions import InvalidDeprecation, TestEvidenceRequired
 from catalog.domain.services import compat, linter
 from catalog.domain.services.hashing import contract_sha256
 from catalog.domain.services.lint_policy import LintPolicies
+from catalog.domain.services.operations import extract_operations
 from catalog.domain.services.semver import SemVer
 
 
@@ -210,8 +214,111 @@ class TransitionVersion:
         elif target is Lifecycle.RETIRED:
             found.retire(today=self._today(), force=options.force)
         else:
+            if target is Lifecycle.PUBLISHED and found.test_evidence is None:
+                raise TestEvidenceRequired(
+                    "CI test evidence is required before publishing this version"
+                )
             found.transition_to(target)
         self._versions.save_lifecycle(found)
+        return found
+
+
+@dataclass(frozen=True)
+class TestEvidenceCommand:
+    contract_sha256: str
+    covered_operations: list[str]
+    owner_tests_total: int
+    owner_tests_passed: int
+    consumer_tests_total: int = 0
+    consumer_tests_passed: int = 0
+    consumer_test_ids_sampled: list[str] | None = None
+    consumer_test_ids_passed: list[str] | None = None
+    consumer_sample_id: str | None = None
+    commit: str = ""
+    run_url: str = ""
+
+
+def validated_test_evidence(
+    contract: dict[str, Any], contract_hash: str, cmd: TestEvidenceCommand
+) -> dict[str, Any]:
+    if cmd.contract_sha256 != contract_hash:
+        raise TestEvidenceRequired("CI evidence contract_sha256 does not match this version")
+    expected = {f"{op.method} {op.path}" for op in extract_operations(contract)}
+    supplied = cmd.covered_operations
+    if len(set(supplied)) != len(supplied) or set(supplied) != expected:
+        missing = sorted(expected - set(supplied))
+        extra = sorted(set(supplied) - expected)
+        raise TestEvidenceRequired(
+            f"Every operation must be covered exactly once; missing={missing}, extra={extra}"
+        )
+    if cmd.owner_tests_total < len(expected) or cmd.owner_tests_passed != cmd.owner_tests_total:
+        raise TestEvidenceRequired("All owner tests must pass and cover every operation")
+    if (
+        cmd.consumer_tests_total < 0
+        or cmd.consumer_tests_passed != cmd.consumer_tests_total
+        or cmd.consumer_tests_passed < 0
+    ):
+        raise TestEvidenceRequired("All selected consumer tests must pass")
+    sampled = cmd.consumer_test_ids_sampled or []
+    passed = cmd.consumer_test_ids_passed or []
+    if len(set(sampled)) != len(sampled) or len(set(passed)) != len(passed):
+        raise TestEvidenceRequired("Consumer test IDs must be unique")
+    if len(sampled) != cmd.consumer_tests_total or set(sampled) != set(passed):
+        raise TestEvidenceRequired("Every sampled consumer test must pass")
+    return {
+        "contract_sha256": cmd.contract_sha256,
+        "covered_operations": sorted(supplied),
+        "owner_tests_total": cmd.owner_tests_total,
+        "owner_tests_passed": cmd.owner_tests_passed,
+        "consumer_tests_total": cmd.consumer_tests_total,
+        "consumer_tests_passed": cmd.consumer_tests_passed,
+        "consumer_test_ids_sampled": sorted(sampled),
+        "consumer_test_ids_passed": sorted(passed),
+        "consumer_sample_id": cmd.consumer_sample_id,
+        "commit": cmd.commit,
+        "run_url": cmd.run_url,
+        "recorded_at": datetime.now(UTC).isoformat(),
+    }
+
+
+class RecordTestEvidence:
+    """Record an authenticated CI attestation for the exact immutable contract."""
+
+    def __init__(
+        self, versions: ApiVersionRepository, consumer_cases: ConsumerTestCaseRepository
+    ) -> None:
+        self._versions = versions
+        self._consumer_cases = consumer_cases
+
+    def execute(self, slug: str, version: str, cmd: TestEvidenceCommand) -> ApiVersion:
+        found = GetVersion(self._versions).execute(slug, version)
+        if found.lifecycle is not Lifecycle.DRAFT:
+            raise TestEvidenceRequired("CI evidence can only be recorded for a draft version")
+        approved_ids = {
+            case.id for case in self._consumer_cases.list_for_api(slug, approved_only=True)
+        }
+        sampled_ids = set(cmd.consumer_test_ids_sampled or [])
+        if approved_ids and not sampled_ids:
+            raise TestEvidenceRequired(
+                "A consumer test sample is required because approved consumer cases exist"
+            )
+        if not sampled_ids.issubset(approved_ids):
+            raise TestEvidenceRequired("Sampled consumer tests must be approved cases of this API")
+        if sampled_ids and not cmd.consumer_sample_id:
+            raise TestEvidenceRequired("The CI report must reference the sample returned by Mason")
+        evidence = validated_test_evidence(found.contract, found.contract_sha256, cmd)
+        if sampled_ids and not self._consumer_cases.consume_sample(
+            cmd.consumer_sample_id or "",
+            slug,
+            version,
+            found.contract_sha256,
+            list(sampled_ids),
+        ):
+            raise TestEvidenceRequired(
+                "Consumer sample is unknown, already used, or does not match"
+            )
+        found.test_evidence = evidence
+        self._versions.save_test_evidence(found)
         return found
 
 

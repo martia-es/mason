@@ -1,14 +1,17 @@
 import base64
 import binascii
 import json
+import logging
 import re
 import time
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 from urllib.parse import quote, quote_plus, urlencode
 
 from catalog.application.errors import (
     ApiNotFound,
+    AuditUnavailable,
     ConsoleReadOnly,
     DestinationBlocked,
     EnvironmentNotFound,
@@ -40,6 +43,7 @@ from catalog.domain.services.auth_injection import build_injection, choose_requi
 from catalog.domain.services.content_types import is_textual
 from catalog.domain.services.multipart import InvalidMultipart, Part, build_multipart
 from catalog.domain.services.operations import find_operation, operation_security
+from catalog.domain.services.placeholders import placeholders, substitute
 from catalog.domain.services.redaction import MASK, Redactor
 from catalog.domain.services.schema_tools import resolve_refs
 
@@ -53,12 +57,15 @@ _FORBIDDEN_HEADERS = {
 _CLIP = 200
 _READONLY_METHODS = {"GET", "HEAD"}
 
+log = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class ProxyPolicy:
     enabled: bool = False  # off until authentication exists
     rate_per_api_per_minute: int = 60
     rate_per_client_per_minute: int = 30
+    rate_per_contract_fetch_per_minute: int = 10
     timeout_s: float = 10.0
     max_response_bytes: int = 1_048_576
     max_request_bytes: int = 262_144
@@ -147,6 +154,10 @@ class TryOperation:
     """
 
     @property
+    def enabled(self) -> bool:
+        return self._policy.enabled
+
+    @property
     def max_request_bytes(self) -> int:
         return self._policy.max_request_bytes
 
@@ -176,52 +187,88 @@ class TryOperation:
 
     def execute(self, cmd: TryCommand) -> TryResult:
         started = time.monotonic()
+        prepared = self._checked(cmd, started)
+        audit_id = self._begin(cmd)
         try:
-            result = self._run(cmd, started)
+            result = self._run(prepared, started)
         except Exception as e:
-            self._record(cmd, _outcome(e), None, started, _detail(e))
+            self._complete(audit_id, _outcome(e), None, started, _detail(e))
             raise
-        self._record(cmd, "ok", result.status, started, None)
+        self._complete(audit_id, "ok", result.status, started, None)
         return result
 
     def open_stream(self, cmd: TryCommand) -> StreamSession:
         """Same checks as `execute`; returns once the upstream headers arrive, body still unread."""
         started = time.monotonic()
+        prepared = self._checked(cmd, started)
+        audit_id = self._begin(cmd)
         try:
-            prepared = self._prepare(cmd)
             stream = self._forwarder.open(prepared.request)
         except Exception as e:
-            self._record(cmd, _outcome(e), None, started, _detail(e))
+            self._complete(audit_id, _outcome(e), None, started, _detail(e))
             raise
         return StreamSession(
             stream,
             prepared.redactor,
             self._policy.stream_max_seconds,
             self._policy.stream_max_bytes,
-            lambda outcome, status, detail: self._record(cmd, outcome, status, started, detail),
+            lambda outcome, status, detail: self._complete(
+                audit_id, outcome, status, started, detail
+            ),
             prepared.method,
             prepared.masked_url,
             prepared.masked_headers,
         )
 
+    def _checked(self, cmd: TryCommand, started: float) -> _Prepared:
+        """Validate the request. A rejection never reaches the network, so one record suffices."""
+        try:
+            return self._prepare(cmd)
+        except Exception as e:
+            self._record(cmd, _outcome(e), None, started, _detail(e))
+            raise
+
+    def _event(
+        self, cmd: TryCommand, outcome: str, status: int | None, started: float, detail: str | None
+    ) -> AuditEvent:
+        return AuditEvent(
+            action="proxy.request",
+            outcome=outcome,
+            actor=cmd.actor or cmd.client,
+            api_slug=_clip(cmd.slug),
+            version=_clip(cmd.version),
+            environment=_clip(cmd.environment),
+            method=_clip(cmd.method.upper()),
+            path=_clip(cmd.path),
+            status=status,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            detail=_clip(detail),
+        )
+
     def _record(
         self, cmd: TryCommand, outcome: str, status: int | None, started: float, detail: str | None
     ) -> None:
-        self._audit.record(
-            AuditEvent(
-                action="proxy.request",
-                outcome=outcome,
-                actor=cmd.actor or cmd.client,
-                api_slug=_clip(cmd.slug),
-                version=_clip(cmd.version),
-                environment=_clip(cmd.environment),
-                method=_clip(cmd.method.upper()),
-                path=_clip(cmd.path),
-                status=status,
-                duration_ms=int((time.monotonic() - started) * 1000),
-                detail=_clip(detail),
+        self._audit.record(self._event(cmd, outcome, status, started, detail))
+
+    def _begin(self, cmd: TryCommand) -> str:
+        """Audit the intent before sending. If it cannot be written, nothing is sent."""
+        try:
+            return self._audit.begin(self._event(cmd, "started", None, time.monotonic(), None))
+        except Exception as e:
+            log.error("audit unavailable, request not sent: %s", type(e).__name__)
+            raise AuditUnavailable("Audit trail unavailable") from e
+
+    def _complete(
+        self, audit_id: str, outcome: str, status: int | None, started: float, detail: str | None
+    ) -> None:
+        """The request already ran, so a failure here is logged, not raised: the event stays
+        "started", which reads as "result unknown"."""
+        try:
+            self._audit.complete(
+                audit_id, outcome, status, int((time.monotonic() - started) * 1000), _clip(detail)
             )
-        )
+        except Exception as e:  # noqa: BLE001 - the upstream call already happened
+            log.error("audit %s left at 'started': %s", audit_id, type(e).__name__)
 
     def _prepare(self, cmd: TryCommand) -> _Prepared:
         p = self._policy
@@ -259,6 +306,7 @@ class TryOperation:
         if not api.allowed:
             raise RateLimited(api.retry_after_s)
 
+        cmd = self._expand_variables(cmd)
         path = self._fill_path(cmd.path, cmd.path_params)
         headers = self._check_headers(cmd.headers)
         body = self._encode_body(cmd, headers)
@@ -312,8 +360,7 @@ class TryOperation:
             masked_headers={k: redactor.mask(v) for k, v in headers.items()},
         )
 
-    def _run(self, cmd: TryCommand, started: float) -> TryResult:
-        prepared = self._prepare(cmd)
+    def _run(self, prepared: _Prepared, started: float) -> TryResult:
         forwarded = self._forwarder.send(prepared.request)
         redactor = prepared.redactor
         content_type = next(
@@ -341,6 +388,45 @@ class TryOperation:
             request_method=prepared.method,
             request_url=prepared.masked_url,
             request_headers=prepared.masked_headers,
+        )
+
+    def _expand_variables(self, cmd: TryCommand) -> TryCommand:
+        """Fills `{{KEY}}` typed in the path, query, header values, body, form and text parts."""
+        found: list[str] = []
+
+        def collect(text: str) -> str:
+            found.extend(placeholders(text))
+            return text
+
+        self._rewrite(cmd, collect)
+        if not found:
+            return cmd
+        values = self._variables.for_request(cmd.slug, cmd.environment, list(dict.fromkeys(found)))
+        return self._rewrite(cmd, lambda text: substitute(text, values))
+
+    @staticmethod
+    def _rewrite(cmd: TryCommand, fn: Callable[[str], str]) -> TryCommand:
+        def walk(node: Any) -> Any:
+            if isinstance(node, str):
+                return fn(node)
+            if isinstance(node, list):
+                return [walk(x) for x in node]
+            if isinstance(node, dict):
+                return {k: walk(v) for k, v in node.items()}  # keys are never templates
+            return node
+
+        return replace(
+            cmd,
+            path_params=walk(cmd.path_params),
+            query=walk(cmd.query),
+            headers=walk(cmd.headers),
+            body=walk(cmd.body),
+            form=walk(cmd.form) if cmd.form is not None else None,
+            multipart=[
+                replace(p, value=fn(p.value)) if p.value is not None else p for p in cmd.multipart
+            ]
+            if cmd.multipart is not None
+            else None,
         )
 
     @staticmethod

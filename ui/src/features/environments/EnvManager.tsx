@@ -5,6 +5,7 @@ import { useAllVars, useBindings, useEnvs, useRemoveBinding, useSaveBinding, use
 import { ENV_POLICY, REF_OK, baseUrlOk, bindingStatus } from '../../domain/envs'
 import type { Api, Binding, GlobalEnv } from '../../domain/types'
 import { VarList, VarMatrix } from './Vars'
+import { Button, buttonClass } from '@martia_es/react'
 
 function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; binding?: Binding }) {
   const save = useSaveBinding()
@@ -29,14 +30,14 @@ function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; bindin
 
   return (
     <Card title={<><span className="mono">{env.name}</span><span className="faint" style={{ fontWeight: 500 }}>on this API</span></>}
-      action={binding && <button className="btn ghost sm" onClick={() => remove.mutate({ slug: api.slug, name: env.name })}>Remove from this API</button>}>
+      action={binding && <Button variant="ghost" size="sm" onClick={() => remove.mutate({ slug: api.slug, name: env.name })}>Remove from this API</Button>}>
       <div className="b stack" style={{ gap: 14 }}>
         <div className="row wrap" style={{ gap: 8 }}>
           <Chip cls={env.policy === 'open' ? 'c-grey' : 'c-sand'}>{pol.label}</Chip>
           <span className="muted small">{env.desc || pol.text}</span>
         </div>
         <label className="f">Base URL
-          <input className={cx('input mono', urlErr && 'bad')} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.internal/v1" autoComplete="off" />
+          <input className={cx('martia-input mono', urlErr && 'bad')} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.internal/v1" autoComplete="off" />
           <span className="help">Requests from the console go only here, and only to operations in the contract. You can use variables, such as <span className="mono">https://{'{{HOST}}'}/v2</span>.</span>
           {urlErr && <span className="help b">{urlErr}</span>}
         </label>
@@ -45,12 +46,12 @@ function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; bindin
           {api.auth.map((s) => (
             <label key={s} className="f">
               <span className="row"><Chip cls="c-grey" mono>{s}</Chip></span>
-              <input className={cx('input mono', credErr[s] && 'bad')} value={creds[s] ?? ''} onChange={(e) => setCreds({ ...creds, [s]: e.target.value })} placeholder="env://MASON_SECRET_…" autoComplete="off" />
+              <input className={cx('martia-input mono', credErr[s] && 'bad')} value={creds[s] ?? ''} onChange={(e) => setCreds({ ...creds, [s]: e.target.value })} placeholder="env://MASON_SECRET_…" autoComplete="off" />
               {credErr[s] && <span className="help b">{credErr[s]}</span>}
             </label>
           ))}
         </div>
-        <div className="row"><button className="btn pri" onClick={submit}>{binding ? 'Save changes' : 'Add to this API'}</button></div>
+        <div className="row"><Button  onClick={submit}>{binding ? 'Save changes' : 'Add to this API'}</Button></div>
       </div>
     </Card>
   )
@@ -68,14 +69,14 @@ export default function EnvManager({ api, sel, onSel, compact }: { api: Api; sel
 
   if (!envs.length)
     return (
-      <Card><div className="empty"><h3>No environments defined.</h3><p className="muted">Environments are shared by the whole platform. An administrator defines them first.</p><Link className="btn pri" to="/environments">Open Environments</Link></div></Card>
+      <Card><div className="empty martia-empty"><h3>No environments defined.</h3><p className="muted">Environments are shared by the whole platform. An administrator defines them first.</p><Link className={buttonClass({ variant: 'primary' })} to="/environments">Open Environments</Link></div></Card>
     )
 
   const env = envs.find((g) => g.name === sel) ?? envs.find((g) => bindings.some((b) => b.name === g.name)) ?? envs[0]
   const binding = bindings.find((b) => b.name === env.name)
 
   const list = (
-    <Card title="Environments" action={<Link className="btn ghost sm" to="/environments">Manage all →</Link>}>
+    <Card title="Environments" action={<Link className={buttonClass({ variant: 'ghost', size: 'sm' })} to="/environments">Manage all →</Link>}>
       {envs.map((g) => {
         const b = bindings.find((x) => x.name === g.name)
         const s = bindingStatus(api, b)
@@ -98,7 +99,7 @@ export default function EnvManager({ api, sel, onSel, compact }: { api: Api; sel
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="row two" style={{ gap: 14, alignItems: 'flex-start', display: 'grid', gridTemplateColumns: '380px minmax(0,1fr)' }}>{list}{editor}</div>
-      <VarMatrix scope={api.slug} title="Variables and secrets" hint={<>Only this API. {shared.length} shared <Link className="b" to="/environments" style={{ textDecoration: 'underline' }}>platform variables</Link> are also available; a key here overrides them. Use them as <span className="mono">{'{{KEY}}'}</span> in the base URL.</>} />
+      <VarMatrix scope={api.slug} shared={shared} title="Variables and secrets" hint={<>Rows marked <i>platform</i> are shared by every API and edited on the <Link className="b" to="/environments" style={{ textDecoration: 'underline' }}>Environments</Link> page; a key added here overrides them. Use them as <span className="mono">{'{{KEY}}'}</span> in the base URL.</>} />
     </div>
   )
 }

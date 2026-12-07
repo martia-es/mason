@@ -27,6 +27,7 @@ from tests.proxy_support import (
     running_upstream,
     wiring,
 )
+from tests.publishing import report_ci_success
 
 
 @pytest.fixture(scope="module")
@@ -76,6 +77,7 @@ def make(
         json={"slug": "orders", "owner_team_id": "t", "contract": PROXY_CONTRACT},
     )
     assert r.status_code == 201, r.text
+    report_ci_success(client, "orders", "1.0.0")
     client.post("/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"})
     r = client.put(
         "/apis/orders/environments/dev",
@@ -266,6 +268,12 @@ def test_header_injection_and_forbidden_headers(env: Env) -> None:
     assert ok.status_code == 200
     h = seen(env)["headers"]
     assert h["host"] == f"127.0.0.1:{env.up.port}" and h["x-custom"] == "1"
+
+
+def test_cookie_header_rejects_crlf_injection(env: Env) -> None:
+    bad = env.call(headers={"Cookie": "sid=ok\r\nX-Evil: 1"})
+    assert bad.status_code == 422
+    assert env.up.requests == []
 
 
 def test_request_body_size_limit(request: pytest.FixtureRequest, upstream: Upstream) -> None:

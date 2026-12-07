@@ -16,6 +16,7 @@ from tests.proxy_support import (
     running_upstream,
     wiring,
 )
+from tests.publishing import report_ci_success
 
 
 @pytest.fixture(scope="module")
@@ -34,6 +35,7 @@ def c(request: pytest.FixtureRequest, upstream: Upstream) -> TestClient:
         client = TestClient(create_app(build_sql_container(engine, proxy)))
     imp = {"slug": "orders", "owner_team_id": "t", "contract": PROXY_CONTRACT}
     assert client.post("/apis/import", json=imp).status_code == 201
+    report_ci_success(client, "orders", "1.0.0")
     client.post("/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"})
     env = {"base_url": upstream.base_url, "credentials": CREDENTIALS}
     assert client.put("/apis/orders/environments/dev", json=env).status_code == 200
@@ -118,6 +120,7 @@ def test_raw_mode_reports_truncation_as_an_sse_comment(upstream: Upstream) -> No
     c = TestClient(create_app(build_memory_container(proxy)))
     imp = {"slug": "orders", "owner_team_id": "t", "contract": PROXY_CONTRACT}
     c.post("/apis/import", json=imp)
+    report_ci_success(c, "orders", "1.0.0")
     c.post("/apis/orders/versions/1.0.0/lifecycle", json={"target": "published"})
     c.put(
         "/apis/orders/environments/dev",

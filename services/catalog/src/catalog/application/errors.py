@@ -31,6 +31,10 @@ class ProxyDisabled(Exception):
     pass
 
 
+class AuditUnavailable(Exception):
+    """The audit trail cannot be written, so the audited action is not performed."""
+
+
 class RateLimited(Exception):
     def __init__(self, retry_after_s: int) -> None:
         super().__init__(f"rate limited, retry in {retry_after_s}s")
@@ -131,3 +135,35 @@ class ContractFetchFailed(Exception):
 
 class ConsoleReadOnly(DestinationBlocked):
     """The environment's console rule is `readonly` and the method may change state."""
+
+
+class DraftNotFound(Exception):
+    pass
+
+
+class PromotionRefused(Exception):
+    """The environment's rules do not allow deploying that version."""
+
+
+class ExampleSetNotFound(Exception):
+    pass
+
+
+class ExampleSetConflict(Exception):
+    """Another set already has this name for the same operation and environment."""
+
+
+class ExampleSetsNotAllowed(Exception):
+    """The environment does not allow example data (e.g. production)."""
+
+
+class WorkflowNotFound(Exception):
+    pass
+
+
+class InvalidWorkflowRun(Exception):
+    """The workflow cannot be started as it is (unknown operation, version or environment)."""
+
+
+class TooManyRuns(Exception):
+    pass

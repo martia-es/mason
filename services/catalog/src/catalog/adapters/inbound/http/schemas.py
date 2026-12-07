@@ -1,10 +1,12 @@
 from datetime import date, datetime
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
 from catalog.domain.entities.api import Api, Lifecycle
 from catalog.domain.entities.api_version import ApiVersion
+from catalog.domain.entities.discussion import DiscussionMessage, DiscussionThread
+from catalog.domain.entities.notification import Notification
 from catalog.domain.entities.team import TeamRole
 
 
@@ -33,6 +35,93 @@ class DependencyResponse(BaseModel):
     api_slug: str
     depends_on_slug: str
     note: str
+    source: Literal["declared", "observed"] = "declared"
+    last_seen: datetime | None = None
+
+
+class DiscussionCreateRequest(BaseModel):
+    audience: Literal["team", "open"]
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=10_000)
+
+
+class DiscussionReplyRequest(BaseModel):
+    body: str = Field(min_length=1, max_length=10_000)
+
+
+class DiscussionMessageResponse(BaseModel):
+    id: str
+    author: str
+    author_name: str
+    body: str
+    created_at: datetime
+
+    @classmethod
+    def from_domain(cls, message: DiscussionMessage) -> "DiscussionMessageResponse":
+        return cls(
+            id=message.id,
+            author=message.author,
+            author_name=message.author_name,
+            body=message.body,
+            created_at=message.created_at,
+        )
+
+
+class DiscussionThreadResponse(BaseModel):
+    id: str
+    api_slug: str
+    audience: Literal["team", "open"]
+    title: str
+    created_by: str
+    created_by_name: str
+    created_at: datetime
+    messages: list[DiscussionMessageResponse]
+
+    @classmethod
+    def from_domain(cls, thread: DiscussionThread) -> "DiscussionThreadResponse":
+        return cls(
+            id=thread.id,
+            api_slug=thread.api_slug,
+            audience=thread.audience,
+            title=thread.title,
+            created_by=thread.created_by,
+            created_by_name=thread.created_by_name,
+            created_at=thread.created_at,
+            messages=[DiscussionMessageResponse.from_domain(m) for m in thread.messages],
+        )
+
+
+class NotificationResponse(BaseModel):
+    id: str
+    kind: str
+    api_slug: str
+    thread_id: str
+    audience: Literal["team", "open"]
+    actor: str
+    title: str
+    body: str
+    created_at: datetime
+    read_at: datetime | None
+
+    @classmethod
+    def from_domain(cls, notification: Notification) -> "NotificationResponse":
+        return cls(
+            id=notification.id,
+            kind=notification.kind,
+            api_slug=notification.api_slug,
+            thread_id=notification.thread_id,
+            audience=notification.audience,
+            actor=notification.actor,
+            title=notification.title,
+            body=notification.body,
+            created_at=notification.created_at,
+            read_at=notification.read_at,
+        )
+
+
+class NotificationListResponse(BaseModel):
+    items: list[NotificationResponse]
+    unread_count: int
 
 
 class TransitionRequest(BaseModel):
@@ -46,6 +135,69 @@ class VersionTransitionRequest(BaseModel):
         default=None, description="solo al deprecar: versión a la que migrar"
     )
     force: bool = Field(default=False, description="solo admin: retirar antes del sunset")
+
+
+class TestEvidenceRequest(BaseModel):
+    contract_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    covered_operations: list[str] = Field(min_length=1, max_length=1000)
+    owner_tests_total: int = Field(ge=1)
+    owner_tests_passed: int = Field(ge=0)
+    consumer_tests_total: int = Field(default=0, ge=0)
+    consumer_tests_passed: int = Field(default=0, ge=0)
+    consumer_test_ids_sampled: list[str] = Field(default=[], max_length=1000)
+    consumer_test_ids_passed: list[str] = Field(default=[], max_length=1000)
+    consumer_sample_id: str | None = Field(default=None, max_length=36)
+    commit: str = Field(default="", max_length=100)
+    run_url: str = Field(default="", max_length=2048)
+
+
+class ConsumerTestCaseRequest(BaseModel):
+    method: str = Field(pattern=r"(?i)^(get|put|post|delete|options|head|patch|trace)$")
+    path: str = Field(min_length=1, max_length=2048)
+    path_params: dict[str, str] = {}
+    query: dict[str, str | list[str]] = {}
+    body: Any = None
+    expected_status: int = Field(ge=100, le=599)
+    expected_body: Any = None
+
+
+class ExampleSetRequest(BaseModel):
+    environment: str = Field(min_length=1, max_length=32)
+    method: str = Field(pattern=r"(?i)^(get|put|post|delete|options|head|patch|trace)$")
+    path: str = Field(min_length=1, max_length=2048)
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+    path_params: dict[str, str] = Field(default={}, max_length=50)
+    query: dict[str, str] = Field(default={}, max_length=50)
+    headers: dict[str, str] = Field(default={}, max_length=50)
+    body: Any = None
+
+
+class ExampleSetResponse(BaseModel):
+    id: str
+    environment: str
+    method: str
+    path: str
+    name: str
+    description: str
+    path_params: dict[str, str]
+    query: dict[str, str]
+    headers: dict[str, str]
+    body: Any
+    updated_by: str
+    updated_at: datetime | None
+
+
+class ConsumerTestCaseResponse(BaseModel):
+    id: str
+    submitted_by: str
+    method: str
+    path: str
+    request: dict[str, Any]
+    expected_status: int
+    expected_body: Any
+    approved: bool
+    created_at: datetime | None
 
 
 class ApiResponse(BaseModel):
@@ -109,6 +261,7 @@ class VersionSummary(BaseModel):
     deprecated_at: datetime | None = None
     sunset: date | None = None
     successor: str | None = None
+    test_evidence: dict[str, Any] | None = None
 
     @classmethod
     def from_domain(cls, v: ApiVersion) -> "VersionSummary":
@@ -122,6 +275,7 @@ class VersionSummary(BaseModel):
             deprecated_at=v.deprecated_at,
             sunset=v.sunset,
             successor=v.successor,
+            test_evidence=v.test_evidence,
         )
 
 
@@ -177,6 +331,14 @@ class ParameterDocModel(BaseModel):
     example: Any = None
 
 
+class FieldDocModel(BaseModel):
+    path: str
+    type: str
+    required: bool
+    description: str
+    constraints: list[str]
+
+
 class BodyDocModel(BaseModel):
     media_type: str
     media_types: list[str]
@@ -184,6 +346,7 @@ class BodyDocModel(BaseModel):
     schema_: Any = Field(default=None, alias="schema")
     example: Any = None
     example_source: str
+    fields: list[FieldDocModel] = []
 
     model_config = {"populate_by_name": True}
 
@@ -195,6 +358,7 @@ class ResponseDocModel(BaseModel):
     schema_: Any = Field(default=None, alias="schema")
     example: Any = None
     example_source: str | None
+    fields: list[FieldDocModel] = []
 
     model_config = {"populate_by_name": True}
 
@@ -278,12 +442,18 @@ class EnvironmentResponse(BaseModel):
 class GlobalEnvironmentRequest(BaseModel):
     description: str = ""
     console_rule: Literal["open", "confirm", "readonly"] = "open"
+    requires_published: bool = False  # only published or deprecated versions can be deployed here
+    requires_deployed_in: str | None = None  # a version must have been deployed in this one first
+    allows_example_sets: bool = False  # owner teams may share example data for the console here
 
 
 class GlobalEnvironmentResponse(BaseModel):
     name: str
     description: str
     console_rule: Literal["open", "confirm", "readonly"]
+    requires_published: bool
+    requires_deployed_in: str | None
+    allows_example_sets: bool
 
 
 class VariableRequest(BaseModel):
@@ -334,6 +504,7 @@ class TryRequest(BaseModel):
     path: str  # path template exactly as in the contract
     path_params: dict[str, str] = {}
     query: dict[str, str | list[str]] = {}
+    cookies: dict[str, str] = {}
     headers: dict[str, str] = {}
     body: Any = None  # JSON value or raw text
     form: dict[str, str | list[str]] | None = None  # application/x-www-form-urlencoded
@@ -421,3 +592,61 @@ class MigrationItem(BaseModel):
     status: Literal["deprecated", "retired"]
     sunset: date | None
     successor: str | None
+
+
+class PatternFieldRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    type: Literal["string", "integer", "number", "boolean", "date", "datetime", "uuid", "enum"] = (
+        "string"
+    )
+    required: bool = False
+    enum: list[str] = []
+    description: str = Field(default="", max_length=500)
+
+
+class CrudPatternRequest(BaseModel):
+    pattern: Literal["crud"]
+    resource: str = Field(min_length=1, max_length=100)
+    fields: list[PatternFieldRequest] = Field(default=[], max_length=100)
+    operations: list[Literal["list", "get", "create", "update", "delete"]] = [
+        "list",
+        "get",
+        "create",
+        "update",
+        "delete",
+    ]
+    title: str = Field(default="", max_length=200)
+    version: str = Field(default="1.0.0", max_length=64)
+    description: str = Field(default="", max_length=2000)
+
+
+class _PatternBase(BaseModel):
+    title: str = Field(default="", max_length=200)
+    version: str = Field(default="1.0.0", max_length=64)
+    description: str = Field(default="", max_length=2000)
+
+
+class AsyncJobPatternRequest(_PatternBase):
+    pattern: Literal["async_job"]
+    resource: str = Field(min_length=1, max_length=100)
+    input_fields: list[PatternFieldRequest] = Field(default=[], max_length=100)
+    result_fields: list[PatternFieldRequest] = Field(default=[], max_length=100)
+    cancellable: bool = True
+
+
+class ActionPatternRequest(_PatternBase):
+    pattern: Literal["action"]
+    resource: str = Field(min_length=1, max_length=100)
+    verb: str = Field(min_length=1, max_length=64)
+    input_fields: list[PatternFieldRequest] = Field(default=[], max_length=100)
+    result_fields: list[PatternFieldRequest] = Field(default=[], max_length=100)
+
+
+PatternRequest = Annotated[
+    CrudPatternRequest | AsyncJobPatternRequest | ActionPatternRequest,
+    Field(discriminator="pattern"),
+]
+
+
+class GenerateContractResponse(BaseModel):
+    contract: dict[str, Any]

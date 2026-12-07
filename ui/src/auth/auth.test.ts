@@ -1,56 +1,68 @@
-import { describe, expect, it } from 'vitest'
-import { identityFrom, readConfig, syncAdmin, useAuth } from './auth'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { authEnabled, identityFrom, initAuth, loginUrl, logout, useAuth } from './auth'
 import { initialsOf } from './useCurrentUser'
 
 const on = { VITE_AUTH: 'oidc' }
-const profile = (p: Record<string, unknown>) => ({ profile: { sub: 'u1', iss: '', aud: '', exp: 0, iat: 0, ...p } }) as Parameters<typeof identityFrom>[0]
+const at = (search = '', pathname = '/apis/orders') => ({ pathname, search, hash: '', assign: vi.fn() }) as unknown as Location & { assign: ReturnType<typeof vi.fn> }
+const json = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status })
 
-describe('auth config', () => {
-  it('is off unless VITE_AUTH=oidc', () => {
-    expect(readConfig({})).toBeUndefined()
-    expect(readConfig({ VITE_AUTH: 'off', VITE_OIDC_AUTHORITY: 'x' })).toBeUndefined()
+afterEach(() => useAuth.setState({ identity: undefined }))
+
+describe('initAuth (Backend for Frontend)', () => {
+  it('is off unless VITE_AUTH=oidc, and then asks nothing', async () => {
+    const fetcher = vi.fn()
+    await expect(initAuth({}, fetcher)).resolves.toBe('ready')
+    expect(authEnabled()).toBe(false)
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
-  it('keycloak (the default) needs an authority and defaults the client', () => {
-    expect(() => readConfig(on)).toThrow(/VITE_OIDC_AUTHORITY/)
-    expect(readConfig({ ...on, VITE_OIDC_AUTHORITY: 'http://idp/realms/mason' })).toMatchObject({
-      provider: 'keycloak', authority: 'http://idp/realms/mason', clientId: 'mason-portal', token: 'access', scope: 'openid profile email',
-    })
+  it('reads who we are from the service, admin flag included', async () => {
+    await expect(initAuth(on, json(200, { subject: 'u1', name: 'Root', email: 'r@x.com', is_admin: true }), at())).resolves.toBe('ready')
+    expect(useAuth.getState().identity).toEqual({ subject: 'u1', name: 'Root', email: 'r@x.com', admin: true })
   })
 
-  it('entra derives its authority from the tenant and asks for the API scope and a refresh token', () => {
-    const env = { ...on, VITE_OIDC_PROVIDER: 'entra', VITE_OIDC_CLIENT_ID: 'cid', VITE_OIDC_TENANT: 't-1', VITE_OIDC_API_SCOPE: 'api://cid/access_as_user' }
-    expect(readConfig(env)).toMatchObject({
-      authority: 'https://login.microsoftonline.com/t-1/v2.0', token: 'access',
-      scope: 'openid profile email offline_access api://cid/access_as_user',
-    })
-    expect(() => readConfig({ ...env, VITE_OIDC_API_SCOPE: '' })).toThrow(/VITE_OIDC_API_SCOPE/)
-    expect(() => readConfig({ ...env, VITE_OIDC_TENANT: '' })).toThrow(/VITE_OIDC_TENANT/)
+  it('without a session sends the browser to the service login, coming back to the same page', async () => {
+    const loc = at('?tab=docs')
+    await expect(initAuth(on, json(401, { detail: 'Sign-in required' }), loc)).resolves.toBe('redirecting')
+    expect(loc.assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2Fapis%2Forders%3Ftab%3Ddocs')
   })
 
-  it('okta needs its authorization server and a client id', () => {
-    expect(() => readConfig({ ...on, VITE_OIDC_PROVIDER: 'okta', VITE_OIDC_CLIENT_ID: 'c' })).toThrow(/VITE_OIDC_AUTHORITY/)
-    expect(() => readConfig({ ...on, VITE_OIDC_PROVIDER: 'okta', VITE_OIDC_AUTHORITY: 'https://a.okta.com/oauth2/default' })).toThrow(/VITE_OIDC_CLIENT_ID/)
+  it('shows why a sign-in failed instead of looping back to the identity provider', async () => {
+    const fetcher = vi.fn()
+    await expect(initAuth(on, fetcher, at('?auth_error=sign_in_failed', '/'))).rejects.toThrow(/could not be verified/)
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
-  it('google sends the ID token, since it issues no JWT access token', () => {
-    expect(readConfig({ ...on, VITE_OIDC_PROVIDER: 'google', VITE_OIDC_CLIENT_ID: 'g.apps.googleusercontent.com', VITE_OIDC_CLIENT_SECRET: 's' })).toMatchObject({
-      authority: 'https://accounts.google.com', token: 'id', clientSecret: 's', extraQuery: { access_type: 'offline' },
-    })
+  it('reports a service that is down or broken', async () => {
+    await expect(initAuth(on, async () => { throw new TypeError('down') }, at())).rejects.toThrow(/reach the catalog/)
+    await expect(initAuth(on, json(500, {}), at())).rejects.toThrow(/500/)
+  })
+})
+
+describe('logout', () => {
+  it('ends the session with the CSRF header and follows the identity provider logout', async () => {
+    let init: RequestInit | undefined
+    const loc = { assign: vi.fn(), origin: 'http://localhost:5173' }
+    await logout(async (_u, i) => { init = i; return new Response(JSON.stringify({ logout_url: 'https://idp/logout' })) }, loc)
+    expect(init?.method).toBe('POST')
+    expect((init?.headers as Record<string, string>)['X-Mason-CSRF']).toBe('1')
+    expect(loc.assign).toHaveBeenCalledWith('https://idp/logout')
   })
 
-  it('rejects an unknown provider and lets the scope be overridden', () => {
-    expect(() => readConfig({ ...on, VITE_OIDC_PROVIDER: 'auth1' })).toThrow(/VITE_OIDC_PROVIDER/)
-    expect(readConfig({ ...on, VITE_OIDC_AUTHORITY: 'x', VITE_OIDC_SCOPE: 'openid' })?.scope).toBe('openid')
+  it('goes home when the provider has no logout page or the call fails', async () => {
+    const loc = { assign: vi.fn(), origin: 'http://localhost:5173' }
+    await logout(json(200, { logout_url: null }), loc)
+    await logout(async () => { throw new TypeError('down') }, loc)
+    expect(loc.assign.mock.calls).toEqual([['http://localhost:5173/'], ['http://localhost:5173/']])
   })
 })
 
 describe('identity', () => {
-  it('prefers the display name and falls back to an address-shaped username', () => {
-    expect(identityFrom(profile({ name: 'Root Admin', email: 'root@example.com' }))).toEqual({ subject: 'u1', name: 'Root Admin', email: 'root@example.com', admin: false })
-    expect(identityFrom(profile({ preferred_username: 'ana@corp.com' }))).toMatchObject({ name: 'ana@corp.com', email: 'ana@corp.com' })
-    expect(identityFrom(profile({ preferred_username: 'alice' }))).toMatchObject({ name: 'alice', email: '' })
-    expect(identityFrom(profile({})).name).toBe('u1')
+  it('falls back to the email, then the subject, for the display name', () => {
+    expect(identityFrom({ subject: 'u1', name: 'Alice Dev', email: 'a@x.com' })).toEqual({ subject: 'u1', name: 'Alice Dev', email: 'a@x.com', admin: false })
+    expect(identityFrom({ subject: 'u1', email: 'a@x.com' }).name).toBe('a@x.com')
+    expect(identityFrom({ subject: 'u1' }).name).toBe('u1')
+    expect(identityFrom({ subject: 'u1', is_admin: 'yes' as unknown as boolean }).admin).toBe(false)
   })
 
   it('builds initials', () => {
@@ -58,30 +70,8 @@ describe('identity', () => {
     expect(initialsOf('root')).toBe('R')
     expect(initialsOf('')).toBe('?')
   })
-})
 
-describe('admin flag comes from the service', () => {
-  const me = (body: unknown, ok = true): typeof fetch => async () => new Response(JSON.stringify(body), { status: ok ? 200 : 500 })
-
-  it('does nothing without a session token', async () => {
-    useAuth.setState({ identity: { subject: 'u1', name: 'A', email: '', admin: false } })
-    await syncAdmin('/api', me({ is_admin: true }))
-    expect(useAuth.getState().identity?.admin).toBe(false)
-  })
-
-  it('marks admins with the service answer and sends the bearer', async () => {
-    useAuth.setState({ identity: { subject: 'u1', name: 'A', email: '', admin: false } })
-    let sent = ''
-    await syncAdmin('/api', async (url, init) => { sent = `${url} ${(init?.headers as Record<string, string>).Authorization}`; return new Response(JSON.stringify({ is_admin: true })) }, 'tok')
-    expect(sent).toBe('/api/me Bearer tok')
-    expect(useAuth.getState().identity?.admin).toBe(true)
-  })
-
-  it('leaves the user as a regular one when the service fails or answers oddly', async () => {
-    useAuth.setState({ identity: { subject: 'u1', name: 'A', email: '', admin: false } })
-    await syncAdmin('/api', me({}, false), 'tok')
-    await syncAdmin('/api', me({ is_admin: 'yes' }), 'tok')
-    await syncAdmin('/api', async () => { throw new TypeError('down') }, 'tok')
-    expect(useAuth.getState().identity?.admin).toBe(false)
+  it('builds the login URL under the API base', () => {
+    expect(loginUrl('/x?y=1', '/api')).toBe('/api/auth/login?return_to=%2Fx%3Fy%3D1')
   })
 })

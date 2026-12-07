@@ -33,13 +33,27 @@ def test_crud_and_validation(env: Env) -> None:
     c = env.client
     # "dev" was adopted when the API environment was created
     assert c.get("/environments").json() == [
-        {"name": "dev", "description": "", "console_rule": "open"}
+        {
+            "name": "dev",
+            "description": "",
+            "console_rule": "open",
+            "requires_published": False,
+            "requires_deployed_in": None,
+            "allows_example_sets": False,
+        }
     ]
     r = c.put("/environments/prod", json={"description": "Producción", "console_rule": "readonly"})
     assert r.status_code == 200 and r.json()["console_rule"] == "readonly"
     c.put("/environments/prod", json={"console_rule": "confirm"})  # upsert
     prod = next(e for e in c.get("/environments").json() if e["name"] == "prod")
-    assert prod == {"name": "prod", "description": "", "console_rule": "confirm"}
+    assert prod == {
+        "name": "prod",
+        "description": "",
+        "console_rule": "confirm",
+        "requires_published": False,
+        "requires_deployed_in": None,
+        "allows_example_sets": False,
+    }
     assert c.put("/environments/prod", json={"console_rule": "nope"}).status_code == 422
     assert c.put("/environments/Bad_Name", json={}).status_code == 422
     assert c.put("/environments/x", json={"description": "d" * 501}).status_code == 422

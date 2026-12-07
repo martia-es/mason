@@ -9,6 +9,7 @@ from sqlalchemy import Engine
 from catalog.bootstrap.app_factory import create_app
 from catalog.bootstrap.container import build_memory_container, build_sql_container
 from tests import auth_support as a
+from tests.publishing import report_ci_success
 from tests.unit.test_compat import BASE
 
 TODAY = datetime.now(UTC).date()
@@ -40,6 +41,7 @@ def publish(c: TestClient, slug: str, version: str, headers: Any = None, team: s
         headers=headers,
     )
     assert r.status_code == 201, r.text
+    report_ci_success(c, slug, version, headers)
     r = c.post(
         f"/apis/{slug}/versions/{version}/lifecycle", json={"target": "published"}, headers=headers
     )

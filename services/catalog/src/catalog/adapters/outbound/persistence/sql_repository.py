@@ -128,8 +128,6 @@ class SqlApiRepository:
             )
         if query.tag:
             conditions.append(literal(query.tag) == any_(ApiRow.tags))
-        if query.lifecycle:
-            conditions.append(ApiRow.lifecycle == query.lifecycle.value)
         if query.owner_team_id:
             conditions.append(ApiRow.owner_team_id == query.owner_team_id)
         if query.visibility.teams is not None:
@@ -140,6 +138,8 @@ class SqlApiRepository:
                 )
             )
         with self._scope() as s:
+            if query.lifecycle:
+                conditions.append(ApiRow.lifecycle == query.lifecycle.value)
             total = s.execute(
                 select(func.count()).select_from(ApiRow).where(*conditions)
             ).scalar_one()

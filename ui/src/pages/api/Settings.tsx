@@ -5,16 +5,18 @@ import { ModalActions, closeModal, openModal, toast } from '../../components/ove
 import { useDeleteApi, useUpdateApi } from '../../data/queries'
 import type { Api } from '../../domain/types'
 import { urlOk } from '../../lib/html'
+import { MarkdownEditor } from '../../components/MarkdownEditor'
+import { Button, buttonClass } from '@martia_es/react'
 
 function DeleteDialog({ a }: { a: Api }) {
   const del = useDeleteApi()
   const navigate = useNavigate()
-  const go = () => del.mutate(a.slug, { onSuccess: () => { closeModal(); navigate('/') }, onError: (e) => { closeModal(); toast(e.message) } })
+  const go = () => del.mutate(a.slug, { onSuccess: () => { closeModal(); navigate('/catalog') }, onError: (e) => { closeModal(); toast(e.message) } })
   return (
     <>
       <p>“{a.name}” and its {a.versions.length} {a.versions.length === 1 ? 'version' : 'versions'} will disappear from the catalog, search and the test console.</p>
       <p className="help">Nothing is destroyed: you can restore it from <b>Catalog → Deleted</b>. The action is recorded in the audit log, and the slug <span className="mono">{a.slug}</span> stays reserved.</p>
-      <ModalActions><button className="btn ghost" onClick={closeModal}>Cancel</button><button className="btn pri" onClick={go} disabled={del.isPending}>Delete API</button></ModalActions>
+      <ModalActions><Button variant="ghost" onClick={closeModal}>Cancel</Button><Button  onClick={go} disabled={del.isPending}>Delete API</Button></ModalActions>
     </>
   )
 }
@@ -39,11 +41,11 @@ export default function Settings() {
     <>
     <Card title="API details">
       <div className="b stack" style={{ gap: 16, maxWidth: 720 }}>
-        <label className="f">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="f">Description<textarea className="input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
-        <label className="f">Tags<input className="input" value={tags} onChange={(e) => setTags(e.target.value)} /><span className="help">Separate tags with commas.</span></label>
-        <label className="f">Repository URL<input className="input mono" value={repo} onChange={(e) => setRepo(e.target.value)} /><span className="help">Optional source repository for this API.</span></label>
-        <div className="row"><button className="btn pri" onClick={save}>Save details</button><Link className="btn sec" to={`/apis/${a.slug}`}>Cancel</Link></div>
+        <label className="f">Name<input className="martia-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <div className="f"><span>Description</span><MarkdownEditor value={desc} onChange={setDesc} label="Description" rows={12} placeholder="What this API does, who it is for, useful links…" hint="Markdown supported: headings, **bold**, *italic*, `code`, lists and [links](https://…)" /></div>
+        <label className="f">Tags<input className="martia-input" value={tags} onChange={(e) => setTags(e.target.value)} /><span className="help">Separate tags with commas.</span></label>
+        <label className="f">Repository URL<input className="martia-input mono" value={repo} onChange={(e) => setRepo(e.target.value)} /><span className="help">Optional source repository for this API.</span></label>
+        <div className="row"><Button  onClick={save}>Save details</Button><Link className={buttonClass({ variant: 'outline' })} to={`/apis/${a.slug}`}>Cancel</Link></div>
       </div>
     </Card>
     <Card title="Delete this API">
@@ -51,7 +53,7 @@ export default function Settings() {
         {a.status === 'published'
           ? <span className="help">A published API has consumers. Deprecate it first, then it can be deleted.</span>
           : <span className="help">Moves the API and its versions to the trash. You can restore it later; it stays in the audit log.</span>}
-        <div className="row"><button className="btn sec" disabled={a.status === 'published'} onClick={() => openModal(<DeleteDialog a={a} />)}>Delete API…</button></div>
+        <div className="row"><Button variant="outline" disabled={a.status === 'published'} onClick={() => openModal(<DeleteDialog a={a} />)}>Delete API…</Button></div>
       </div>
     </Card>
     </>
