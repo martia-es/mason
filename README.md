@@ -41,3 +41,7 @@ See [`docs/pending.md`](docs/pending.md): known limitations and remaining work.
 ## Decisions made
 
 - Decided: self-hosted on Docker first, and REST/OpenAPI only at the start.
+
+## License
+
+[MIT](LICENSE) © 2026 Martia
