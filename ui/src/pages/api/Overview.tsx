@@ -7,7 +7,7 @@ import { ENV_POLICY } from '../../domain/envs'
 import { initials } from '../../domain/format'
 import { score, shown } from '../../domain/rules'
 import type { Api } from '../../domain/types'
-import { btnClass } from '../../components/ui'
+import { buttonClass } from '@martia_es/react'
 
 /** Which version runs in each environment (or, without deployment records, whether it is connected). */
 function Environments({ a }: { a: Api }) {
@@ -105,8 +105,8 @@ export default function Overview() {
               </div>
             ))}
             <div className="row" style={{ gap: 8 }}>
-              <Link className={btnClass('outline', 'sm', 'grow')} to={`/inbox?api=${a.slug}`}>Private message</Link>
-              <Link className={btnClass('outline', 'sm', 'grow')} to={`${base}/discussions`}>Ask publicly</Link>
+              <Link className={buttonClass({ variant: 'outline', size: 'sm', className: 'grow' })} to={`/inbox?api=${a.slug}`}>Private message</Link>
+              <Link className={buttonClass({ variant: 'outline', size: 'sm', className: 'grow' })} to={`${base}/discussions`}>Ask publicly</Link>
             </div>
           </div>
         </section>

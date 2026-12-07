@@ -7,8 +7,7 @@ import { DEPT } from '../data/seed'
 import { NEXT, NEXT_VERB, latestPub, shown } from '../domain/rules'
 import type { Api } from '../domain/types'
 import { Crumb } from './AppShell'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 function Notice({ a }: { a: Api }) {
   if (a.status === 'deprecated')
@@ -22,7 +21,7 @@ function Notice({ a }: { a: Api }) {
 
 export function NotFound({ what }: { what: string }) {
   return (
-    <div className="card"><div className="empty"><h3>No {what} found.</h3><Link className={btnClass('primary', null)} to="/catalog">Back to the catalog</Link></div></div>
+    <div className="card"><div className="empty"><h3>No {what} found.</h3><Link className={buttonClass({ variant: 'primary' })} to="/catalog">Back to the catalog</Link></div></div>
   )
 }
 
@@ -77,7 +76,7 @@ export default function ApiLayout() {
           </div>
           <span className="sp" />
           {nx && <Button variant="outline" size="sm" onClick={() => openModal(<StatusDialog api={a} />)}>{NEXT_VERB[nx]}{a.status === 'draft' ? '' : ' API'}…</Button>}
-          {a.status !== 'retired' && !within(`${base}/try`) && <Link className={btnClass('primary', 'sm')} to={`${base}/try`}>Try API</Link>}
+          {a.status !== 'retired' && !within(`${base}/try`) && <Link className={buttonClass({ variant: 'primary', size: 'sm' })} to={`${base}/try`}>Try API</Link>}
         </div>
         <nav className="tabs" aria-label="API sections">
           {sections.map((s) => (

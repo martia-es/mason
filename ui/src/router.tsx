@@ -12,7 +12,7 @@ import ApiEnvironments from './pages/api/ApiEnvironments'
 import Settings from './pages/api/Settings'
 import Console from './features/console/Console'
 import Environments from './pages/Environments'
-import { btnClass } from './components/ui'
+import { buttonClass } from '@martia_es/react'
 
 /** Rarely visited screens load on demand, so the first paint stays small. */
 const lazyPage = (load: () => Promise<{ default: React.ComponentType }>) => ({
@@ -55,7 +55,7 @@ export const routes = [
       { path: '/migrations', ...lazyPage(() => import('./pages/Migrations')) },
       { path: '/audit', ...lazyPage(() => import('./pages/Audit')) },
       { path: '/me', ...lazyPage(() => import('./pages/Me')) },
-      { path: '*', element: <div className="card"><div className="empty"><h3>Page not found.</h3><Link className={btnClass('primary', null)} to="/catalog">Back to the catalog</Link></div></div> },
+      { path: '*', element: <div className="card"><div className="empty"><h3>Page not found.</h3><Link className={buttonClass({ variant: 'primary' })} to="/catalog">Back to the catalog</Link></div></div> },
     ],
   },
 ]

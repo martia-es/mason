@@ -5,8 +5,7 @@ import { useAllVars, useBindings, useEnvs, useRemoveBinding, useSaveBinding, use
 import { ENV_POLICY, REF_OK, baseUrlOk, bindingStatus } from '../../domain/envs'
 import type { Api, Binding, GlobalEnv } from '../../domain/types'
 import { VarList, VarMatrix } from './Vars'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 function BindingEditor({ api, env, binding }: { api: Api; env: GlobalEnv; binding?: Binding }) {
   const save = useSaveBinding()
@@ -70,14 +69,14 @@ export default function EnvManager({ api, sel, onSel, compact }: { api: Api; sel
 
   if (!envs.length)
     return (
-      <Card><div className="empty"><h3>No environments defined.</h3><p className="muted">Environments are shared by the whole platform. An administrator defines them first.</p><Link className={btnClass('primary', null)} to="/environments">Open Environments</Link></div></Card>
+      <Card><div className="empty"><h3>No environments defined.</h3><p className="muted">Environments are shared by the whole platform. An administrator defines them first.</p><Link className={buttonClass({ variant: 'primary' })} to="/environments">Open Environments</Link></div></Card>
     )
 
   const env = envs.find((g) => g.name === sel) ?? envs.find((g) => bindings.some((b) => b.name === g.name)) ?? envs[0]
   const binding = bindings.find((b) => b.name === env.name)
 
   const list = (
-    <Card title="Environments" action={<Link className={btnClass('ghost', 'sm')} to="/environments">Manage all →</Link>}>
+    <Card title="Environments" action={<Link className={buttonClass({ variant: 'ghost', size: 'sm' })} to="/environments">Manage all →</Link>}>
       {envs.map((g) => {
         const b = bindings.find((x) => x.name === g.name)
         const s = bindingStatus(api, b)

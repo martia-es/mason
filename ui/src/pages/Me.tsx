@@ -3,8 +3,7 @@ import { useCurrentUser } from '../auth/useCurrentUser'
 import { Banner, Card, Chip } from '../components/ui'
 import { useTeams } from '../data/queries'
 import { Crumb } from '../layout/AppShell'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 export default function Me() {
   const me = useCurrentUser()
@@ -22,7 +21,7 @@ export default function Me() {
           </Link>
         ))}
       </Card>
-      <section className="card pad"><div className="row"><div><h2>Migration actions</h2><p className="muted" style={{ marginTop: 5 }}>Review deprecated APIs used by your team.</p></div><span className="sp" /><Link className={btnClass('primary', null)} to="/migrations">Open migrations</Link></div></section>
+      <section className="card pad"><div className="row"><div><h2>Migration actions</h2><p className="muted" style={{ marginTop: 5 }}>Review deprecated APIs used by your team.</p></div><span className="sp" /><Link className={buttonClass({ variant: 'primary' })} to="/migrations">Open migrations</Link></div></section>
       {!me.signedIn && <Banner kind="info"><b>Local mock identity.</b> The real service uses OIDC sign-in and role-based access.</Banner>}
     </>
   )

@@ -8,8 +8,7 @@ import { initials } from '../domain/format'
 import { slugify } from '../domain/openapi'
 import { Crumb } from '../layout/AppShell'
 import { NotFound } from '../layout/ApiLayout'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 function AddMember({ team, existing }: { team: string; existing: string[] }) {
   const add = useAddMember()
@@ -106,7 +105,7 @@ export default function Teams() {
             {!owned.length && <Empty>No APIs owned by this team.</Empty>}
           </Card>
         </div>
-        <div className="row"><Link className={btnClass('outline', null)} to="/teams">All teams</Link></div>
+        <div className="row"><Link className={buttonClass({ variant: 'outline' })} to="/teams">All teams</Link></div>
       </>
     )
   }

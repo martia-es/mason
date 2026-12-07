@@ -10,8 +10,7 @@ import { STATUS, shown } from '../domain/rules'
 import type { Api, Status, Team } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
 import { useHotkey } from '../lib/hooks'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 /** The people behind an API are the members of its owner team, owners first. */
 const peopleOf = (t?: Team) =>
@@ -114,7 +113,7 @@ export default function Catalog() {
       <div className="cat">
         <div className="cat__head">
           <div><h1>Catalog</h1><p className="muted">Everything the organisation publishes, in one place.</p></div>
-          <Link className={btnClass('primary', null)} to="/new">{Icon.plus()} New API</Link>
+          <Link className={buttonClass({ variant: 'primary' })} to="/new">{Icon.plus()} New API</Link>
         </div>
         <nav className="tabs catalog-tabs" aria-label="Catalog sections">
           <NavLink to="/catalog" end className={({ isActive }) => cx(isActive && !trash && 'on')}>APIs<em>{apis.length}</em></NavLink>
@@ -157,7 +156,7 @@ export default function Catalog() {
                     <p className="muted">Try another status or team, or clear the search.</p>
                     <div className="row">
                       <Button variant="outline" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
-                      <Link className={btnClass('ghost', null)} to={`/endpoints${q ? `?q=${encodeURIComponent(q)}` : ''}`}>Search operations instead</Link>
+                      <Link className={buttonClass({ variant: 'ghost' })} to={`/endpoints${q ? `?q=${encodeURIComponent(q)}` : ''}`}>Search operations instead</Link>
                     </div>
                   </div></div>
                 )}

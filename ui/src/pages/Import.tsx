@@ -7,8 +7,7 @@ import { useApis, useEnvs, useFetchContract, useImportVersion, usePolicies, useS
 import { SAMPLE, applyPolicy, baseUrlOf, parseSpec, secretRef, slugify, upgradeTo31 } from '../domain/openapi'
 import type { FindingRef } from '../domain/types'
 import { Crumb } from '../layout/AppShell'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 const fmtKB = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB')
 interface Done { name: string; v: string; slug: string; owner: string; created: boolean; fs: [string, string][]; n: number; score: number }
@@ -119,7 +118,7 @@ export default function Import({ embedded, initial }: { embedded?: boolean; init
           <div className="pad faint small" style={{ borderTop: '1px solid var(--line)' }}>The selected team’s policy decides whether this score blocks the import.</div>
         </Card>
       )}
-      <div className="row"><Link className={btnClass('primary', null)} to={`/apis/${done.slug}/versions`}>Review and publish</Link><Link className={btnClass('outline', null)} to={`/apis/${done.slug}/try`}>Open endpoints</Link><Button variant="ghost" onClick={reset}>Import another</Button></div>
+      <div className="row"><Link className={buttonClass({ variant: 'primary' })} to={`/apis/${done.slug}/versions`}>Review and publish</Link><Link className={buttonClass({ variant: 'outline' })} to={`/apis/${done.slug}/try`}>Open endpoints</Link><Button variant="ghost" onClick={reset}>Import another</Button></div>
     </>
   ) : st.empty ? (
     <Card title="What Mason does"><div className="b"><ol className="steps">

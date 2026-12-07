@@ -4,7 +4,7 @@ import { useApis, useDeps, useTeams } from '../data/queries'
 import { DEPT } from '../data/seed'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { Crumb } from '../layout/AppShell'
-import { btnClass } from '../components/ui'
+import { buttonClass } from '@martia_es/react'
 
 const cols = 'minmax(0,1.15fr) minmax(0,1.15fr) 130px 140px minmax(0,1fr)'
 
@@ -58,7 +58,7 @@ export default function Migrations() {
           ? `No API that ${teamName} uses is deprecated. Nothing to do.`
           : `${teamName} has not declared any dependencies yet, so there is nothing to watch.`}</Banner>
       )}
-      <Card title={`What ${teamName} depends on`} count={teamDeps.length} action={<Link to="/catalog" className={btnClass('ghost', 'sm')}>Open catalog</Link>}>
+      <Card title={`What ${teamName} depends on`} count={teamDeps.length} action={<Link to="/catalog" className={buttonClass({ variant: 'ghost', size: 'sm' })}>Open catalog</Link>}>
         <p className="muted" style={{ margin: 0, padding: '0 22px 14px' }}>APIs owned by {teamName} and the external APIs they call. If any of those gets deprecated, it shows up above. To add one, open your API and go to its <b>Dependencies</b> tab.</p>
         {teamDeps.length > 0 && <div className="tr th" style={{ gridTemplateColumns: '1fr 1fr auto' }}><span>Your API</span><span>Uses</span><span>Status</span></div>}
         {teamDeps.map((d) => (

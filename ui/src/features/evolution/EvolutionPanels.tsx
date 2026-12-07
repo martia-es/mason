@@ -4,8 +4,7 @@ import { Card, Chip, Empty, Select } from '../../components/ui'
 import { canEvolve, useDeployments, useDrafts, useEnvs, useOpenDraft, usePromote } from '../../data/queries'
 import { compareVersions } from '../../domain/drafts'
 import type { Api, DraftDetail, Version } from '../../domain/types'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 /** Opens an editable working copy of a published version, to evolve its contract. */
 export function EditContractButton({ api, version }: { api: Api; version: Version }) {
@@ -30,7 +29,7 @@ export function DraftsCard({ api }: { api: Api }) {
       {q.data.map((d) => (
         <div key={d.id} className="tr" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
           <span className="ell"><span className="mono b">from {d.base}</span> <span className="muted">· {d.author} · {new Date(d.updatedAt).toLocaleString()}</span></span>
-          <Link className={btnClass('outline', 'sm')} to={`/apis/${api.slug}/drafts/${d.id}`}>Continue</Link>
+          <Link className={buttonClass({ variant: 'outline', size: 'sm' })} to={`/apis/${api.slug}/drafts/${d.id}`}>Continue</Link>
         </div>
       ))}
     </Card>

@@ -17,8 +17,7 @@ import { ENCODING, accepts, encodeFields, encodingFor, fieldRows, fieldsFrom, fi
 import { ExampleData } from './ExampleData'
 import { MAX_UPLOAD, bodyInput, bodySpec, buildUrl, cookieHeader, cookieParams, extraHeaders, formRows, jsonText, paramValue, partRows, rawType, type Draft, type Hit, type Row } from './model'
 import { useSession, type SidePanel } from './session'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 interface Res { status: number; ms: number; size: number; body: unknown; method: string; url: string; hdr: string; curl: string; headers?: Record<string, string> }
 export type Result = ({ err?: undefined } & Res) | { err: ConsoleError } | null
@@ -322,7 +321,7 @@ export function RequestPane({ h, draft, setDraft, env }: { h: Hit; draft: Draft;
             )
           })}
         </div>
-        <div><Link className={btnClass('outline', 'sm')} to={`/apis/${a.slug}/environments${env ? `?env=${env.name}` : ''}`}>Manage environments</Link></div>
+        <div><Link className={buttonClass({ variant: 'outline', size: 'sm' })} to={`/apis/${a.slug}/environments${env ? `?env=${env.name}` : ''}`}>Manage environments</Link></div>
       </div>
     )
   return (

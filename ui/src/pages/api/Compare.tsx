@@ -5,7 +5,7 @@ import { repo } from '../../data/repository'
 import { useVersionDiff } from '../../data/queries'
 import { ContractDiff } from '../../features/evolution/ContractDiff'
 import type { Api, ChangeSeverity, ContractChange } from '../../domain/types'
-import { btnClass } from '../../components/ui'
+import { buttonClass } from '@martia_es/react'
 
 const SEV: Record<ChangeSeverity, { label: string; cls: string }> = {
   breaking: { label: 'Breaking', cls: 'bad' },
@@ -45,7 +45,7 @@ function PublishCheck({ a, breaking, warnings, total }: { a: Api; breaking: numb
           : warnings > 0 ? <Banner kind="warn"><b>Needs a decision.</b> {warnings} change{warnings > 1 ? 's' : ''} may affect clients. Review them before publishing.</Banner>
             : total > 0 ? <Banner><b>Backward compatible.</b> A minor version is enough.</Banner>
               : <Banner><b>No visible changes.</b> At most a patch version.</Banner>}
-        <Link className={btnClass('outline', null)} to={`/apis/${a.slug}/versions`}>Review lifecycle →</Link>
+        <Link className={buttonClass({ variant: 'outline' })} to={`/apis/${a.slug}/versions`}>Review lifecycle →</Link>
       </div>
     </Card>
   )
@@ -94,7 +94,7 @@ export default function Compare() {
     <>
       <div className="ph">
         <div className="t"><h2>Contract comparison</h2><div className="muted">Review the semantic changes between two imported versions.</div></div>
-        <span className="sp" /><Link className={btnClass('outline', null)} to={`/apis/${a.slug}/versions`}>Back to versions</Link>
+        <span className="sp" /><Link className={buttonClass({ variant: 'outline' })} to={`/apis/${a.slug}/versions`}>Back to versions</Link>
       </div>
       <section className="card pad">
         <div className="row wrap" style={{ gap: 12 }}>

@@ -6,8 +6,7 @@ import { useDeleteApi, useUpdateApi } from '../../data/queries'
 import type { Api } from '../../domain/types'
 import { urlOk } from '../../lib/html'
 import { MarkdownEditor } from '../../components/MarkdownEditor'
-import { Button } from '@martia_es/react'
-import { btnClass } from '../../components/ui'
+import { Button, buttonClass } from '@martia_es/react'
 
 function DeleteDialog({ a }: { a: Api }) {
   const del = useDeleteApi()
@@ -46,7 +45,7 @@ export default function Settings() {
         <div className="f"><span>Description</span><MarkdownEditor value={desc} onChange={setDesc} label="Description" rows={12} placeholder="What this API does, who it is for, useful links…" hint="Markdown supported: headings, **bold**, *italic*, `code`, lists and [links](https://…)" /></div>
         <label className="f">Tags<input className="input" value={tags} onChange={(e) => setTags(e.target.value)} /><span className="help">Separate tags with commas.</span></label>
         <label className="f">Repository URL<input className="input mono" value={repo} onChange={(e) => setRepo(e.target.value)} /><span className="help">Optional source repository for this API.</span></label>
-        <div className="row"><Button  onClick={save}>Save details</Button><Link className={btnClass('outline', null)} to={`/apis/${a.slug}`}>Cancel</Link></div>
+        <div className="row"><Button  onClick={save}>Save details</Button><Link className={buttonClass({ variant: 'outline' })} to={`/apis/${a.slug}`}>Cancel</Link></div>
       </div>
     </Card>
     <Card title="Delete this API">

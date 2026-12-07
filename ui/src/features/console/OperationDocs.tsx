@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { descOf } from '../../domain/samples'
 import type { Api, Operation } from '../../domain/types'
 import { Markdown } from '../../lib/Markdown'
-import { btnClass } from '../../components/ui'
+import { buttonClass } from '@martia_es/react'
 
 function authentication(auth: string[]) {
   if (!auth.length) return <p className="muted">This endpoint does not require credentials.</p>
@@ -51,7 +51,7 @@ export function OperationDocs({ a, o, expanded = true }: { a: Api; o: Operation;
               {o.doc?.body && <li>Send the request body as <span className="mono">{o.doc.body.mediaTypes.join(' or ') || o.doc.body.mediaType}</span>{o.doc.body.required ? ' (required).' : ' (optional).'}</li>}
               <li>Select <b>Send</b>. Mason combines the environment URL with the endpoint path and applies the configured authentication.</li>
             </ol>
-            <div><Link className={btnClass('ghost', 'sm')} to={`/apis/${a.slug}/environments`}>Manage environments and credentials →</Link></div>
+            <div><Link className={buttonClass({ variant: 'ghost', size: 'sm' })} to={`/apis/${a.slug}/environments`}>Manage environments and credentials →</Link></div>
             {o.stream && <p className="help">This endpoint keeps the connection open and delivers events as they arrive. Use the Stream action to read them.</p>}
           </div>
         </Card>

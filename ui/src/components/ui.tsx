@@ -6,11 +6,6 @@ import { tone } from '../domain/format'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
-export type BtnVariant = 'primary' | 'soft' | 'outline' | 'ghost' | 'danger'
-/** Clases de botón de @martia_es/react para elementos que no son <button> (p. ej. <Link>). */
-export const btnClass = (variant: BtnVariant, size: 'sm' | 'lg' | null = null, extra?: string) =>
-  cx('martia-btn', variant !== 'primary' && `martia-btn--${variant}`, size && `martia-btn--${size}`, extra)
-
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   const items = useMemo(() => {
     const textOf = (node: ReactNode): string => {
