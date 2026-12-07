@@ -27,25 +27,12 @@ p{margin:0}
 
 /* shell */
 .app{display:flex;height:100vh;overflow:hidden}
-.side{width:240px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:20px 12px 16px;gap:2px;background:#fff;overflow-y:auto}
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;letter-spacing:-.03em;padding:0 10px 26px}
-.brand img{width:26px;height:26px;border-radius:var(--radius-sm);object-fit:cover;display:block}
-.nav{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:var(--radius-sm);font-weight:500;color:var(--muted);position:relative;transition:background .15s,color .15s}
-.nav:hover{color:var(--ink);background:var(--chipbg)}
-.nav.on{color:var(--accent-deep);background:var(--accent-soft);font-weight:600}
-.nav-group{display:flex;flex-direction:column;gap:1px;margin-bottom:6px}
-.nav-title{padding:12px 12px 4px;font-size:11.5px;font-weight:600;color:var(--faint);letter-spacing:.01em}
-.side.collapsed .nav-title{display:none}
-.nav svg{flex:none}
-.side .foot{margin-top:auto;padding:14px 12px 0;color:var(--faint);font-size:12px}
-.side{transition:width .18s}
-.side .foot{padding:14px 0 0}
-.side .collapse{display:flex;align-items:center;gap:12px;height:38px;width:100%;padding:0 12px;border:0;background:none;border-radius:var(--radius-sm);font:inherit;font-weight:500;color:var(--faint);cursor:pointer}
-.side .collapse:hover{color:var(--ink);background:var(--chipbg)}
-.side.collapsed{width:60px;padding:22px 8px 18px}
-.side.collapsed .lbl,.side.collapsed .brand span{display:none}
-.side.collapsed .brand{padding:0 0 26px;justify-content:center}
-.side.collapsed .nav,.side.collapsed .collapse{justify-content:center;padding:0}
+/* Barra lateral: la estructura y el aspecto son de la librería (Sidebar rail soft); aquí, el botón de plegar y el logo con enlace. */
+.martia-sidebar .collapse{display:flex;align-items:center;gap:12px;height:38px;width:100%;padding:0 12px;border:0;background:none;border-radius:var(--radius-sm);font:inherit;font-weight:500;color:var(--faint);cursor:pointer}
+.martia-sidebar .collapse:hover{color:var(--ink);background:var(--chipbg)}
+.martia-sidebar--collapsed .collapse{justify-content:center;padding:0}
+.martia-sidebar--collapsed .collapse .lbl{display:none}
+.martia-sidebar__logo a{display:block;line-height:0}
 
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 56px;border-bottom:1px solid var(--line);background:#fff}
@@ -79,15 +66,8 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-weight:500;color:v
 .cat-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .cat-filter{width:auto;height:36px;flex:none;min-width:150px}
 .cat-filter .env-picker{height:36px;min-width:150px;max-width:none;justify-content:space-between;font-size:14px}
-.cat-filter .env-picker-name{font-size:14px;font-weight:400}
-.cat-filter .env-menu{width:100%;min-width:190px}
 .custom-select{width:100%;min-width:0}
-.custom-select .env-menu{width:100%;min-width:220px;max-height:min(320px,50vh);overflow-y:auto;overscroll-behavior:contain}
-.custom-select .env-menu-item{min-height:34px;padding-top:7px;padding-bottom:7px;line-height:1.35}
-.custom-select .env-picker{width:100%;height:38px;max-width:none;justify-content:space-between;border-radius:var(--radius-sm);font:inherit}
-.custom-select .env-picker:disabled{cursor:not-allowed;opacity:.55}
-.custom-select .env-picker.select-like{background-color:#fff!important}
-.picker-group-label{padding:7px 9px 3px;color:var(--faint);font-size:11px;font-weight:600}
+.custom-select .env-picker{height:38px;min-width:0;max-width:none}
 .cat-trash{margin-left:auto}
 .bigsearch input{flex:1;border:0;outline:0;background:none;min-width:0;color:var(--ink);font-size:14.5px}
 .dom{height:32px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;font-weight:500;color:var(--ink2);display:inline-flex;gap:8px;align-items:center;cursor:pointer;text-transform:capitalize;transition:border-color .15s,color .15s}
@@ -111,7 +91,6 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-weight:500;color:v
 
 /* surfaces */
 .card{min-width:0;overflow:hidden;--martia-card-pad:0}
-.card:has(.env-picker-wrap.is-open){overflow:visible;position:relative;z-index:30}
 .card>.h{display:flex;align-items:center;gap:10px;padding:18px 22px;font-weight:600;font-size:15px;letter-spacing:-.015em}
 .card>.b{padding:0 22px 22px}
 .pad{padding:22px}
@@ -206,7 +185,7 @@ a.tr:hover,.tr.hov:hover{background:var(--sunken)}
 .upd{font-size:12px;color:var(--faint)}
 .gfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .stretch::after{content:"";position:absolute;inset:0;z-index:1}
-@media (max-width:900px){.side{width:60px;padding:18px 8px}.side .lbl,.brand span{display:none}.side .collapse{display:none}.nav.on::before{left:-8px}.top{padding:0 20px}.content{padding:28px 20px 56px}}
+@media (max-width:900px){.martia-sidebar--rail{width:60px;padding:18px 8px}.martia-sidebar--rail .martia-nav__label,.martia-sidebar--rail .martia-sidebar__brand-name{display:none}.martia-sidebar--rail .martia-nav__item{justify-content:center;padding:0}.martia-sidebar .collapse{display:none}.top{padding:0 20px}.content{padding:28px 20px 56px}}
 @media (max-width:760px){.card{overflow-x:auto}.card .tr{min-width:640px}.gal{grid-template-columns:1fr}.stats{display:grid;grid-template-columns:1fr 1fr}.stat{flex:none;padding:16px 18px;border-left:0;border-top:1px solid var(--line)}.stat:nth-child(-n+2){border-top:0}.stat:nth-child(even){border-left:1px solid var(--line)}.stat b{font-size:28px}.seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.sect{flex-wrap:wrap}.two{grid-template-columns:1fr!important}.api-start{grid-template-columns:1fr}.api-start a{padding:14px 18px}.tabs{gap:16px;flex-wrap:wrap}h1{font-size:23px}}
 
 /* workspace: endpoints tree + playground + response */
@@ -240,20 +219,6 @@ a.tr:hover,.tr.hov:hover{background:var(--sunken)}
 .ep-req{flex:1 1 52%;min-height:0;overflow:auto;padding:16px 24px 0}
 .ep-resp{flex:1 1 40%;min-height:210px;overflow:auto;border-top:1px solid var(--line);padding:6px 32px 22px;background:#fff}
 .urlbar{display:flex;gap:8px;align-items:center}
-.env-picker-wrap{position:relative;flex:none;z-index:5}
-.env-picker-wrap.is-open{z-index:40}
-.env-picker{height:40px;min-width:132px;max-width:190px;padding:0 12px;display:flex;align-items:center;gap:9px;border:1px solid var(--line2);border-radius:4px;background:#fff;color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
-.env-picker.select-like{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%236d6d6a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4.5 4 4 4-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important}
-.env-picker:hover,.env-picker[aria-expanded=true]{border-color:#a9aaa8;box-shadow:0 1px 3px #1717170d}
-.env-picker-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
-.env-picker>svg{display:none}
-.env-picker-dot{width:8px;height:8px;border-radius:50%;background:#79a98b;box-shadow:0 0 0 3px #79a98b1c;flex:none}
-.env-menu-dismiss{position:fixed;inset:0;z-index:-1;border:0;background:transparent}
-.env-menu{position:absolute;top:calc(100% + 6px);left:0;width:220px;padding:5px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 28px #1717171c;z-index:20}
-.env-menu-item,.env-menu-manage{width:100%;min-height:36px;padding:0 9px;display:flex;align-items:center;gap:9px;border:0;border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left;text-decoration:none;cursor:pointer}
-.env-menu-item:hover,.env-menu-manage:hover{background:#f4f4f2}
-.env-menu-check{margin-left:auto;color:var(--muted);font-size:12px}
-.env-menu-manage{margin-top:5px;padding-top:6px;padding-bottom:6px;border-top:1px solid var(--line);border-radius:0;color:var(--muted)}
 .step{display:flex;align-items:center;gap:10px;font-weight:600}
 .step__icon{display:inline-grid;place-items:center;width:18px;height:18px;flex:none;border-radius:50%}
 .step__icon svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -775,3 +740,9 @@ a.stat:hover .stat__value{color:var(--accent-deep)}
 .tabs .martia-tab em{font-style:normal;color:var(--faint);margin-left:6px;font-weight:400}
 .tabs button.tab{text-transform:capitalize}
 .tabs button.tab em{font:500 11px var(--mono);color:var(--ink2);background:var(--chipbg);border-radius:var(--radius-sm);padding:1px 6px;margin-left:8px}
+
+/* Selector con menú: el aspecto y el menú son de la librería (SelectMenu); aquí, los tamaños de cada sitio. */
+.env-picker{height:40px;min-width:132px;max-width:190px}
+.env-switcher .martia-sm{width:auto;flex:none}
+.env-menu-manage{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:0 9px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--muted);font:inherit;font-size:13px;text-align:left;text-decoration:none;cursor:pointer}
+.env-menu-manage:hover{background:var(--chipbg);color:var(--ink)}
