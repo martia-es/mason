@@ -65,9 +65,9 @@ jobs:
       - run: docker build -t mason-catalog:ci services/catalog
       - name: Starts and responds
         run: |
-          docker run -d --name c -p 8000:8000 mason-catalog:ci
+          docker run -d --name catalog -p 8000:8000 mason-catalog:ci
           for i in $(seq 1 20); do curl -sf localhost:8000/health && exit 0; sleep 1; done
-          docker logs c; exit 1
+          docker logs catalog; exit 1
       - name: Refuses to start the proxy without authentication
         run: |
           ! docker run --rm -e MASON_PROXY_ENABLED=true mason-catalog:ci 2>&1 | grep -q "Application startup complete"
